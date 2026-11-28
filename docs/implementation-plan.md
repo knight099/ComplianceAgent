@@ -106,3 +106,5 @@ The personal-data SOP registry now accepts immutable, effective-dated approvals 
 Source-bound relays can now pull signed OPA bundles containing the approved SOP and v1 Rego evaluator. The next milestone is to correlate repeated excess-access observations into one incident and track independent verification across subsequent reviews.
 
 Operations now groups retained PostgreSQL personal-data findings into access incidents and links opening and verification receipts. The next step is assigning an incident owner and recording investigation and manual remediation activity against that history.
+
+Access incidents now support self-assignment, investigation notes and manual remediation history attributed to named operators. Next, introduce a scoped remediation proposal tied to the affected grant and evidence revision for independent review before execution.

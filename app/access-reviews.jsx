@@ -5,7 +5,7 @@ const endpoint = "/api/v1/access-reviews";
 const label = run => [run.source, run.policy_id, "v" + run.version, run.observed_at].join(" · ");
 const key = row => JSON.stringify([row.employeeId, row.resource]);
 
-function useReviewData(url) {
+function useReviewData(url, keepWhileRefreshing = false) {
   const [result, setResult] = useState(null);
   useEffect(() => {
     if (!url) return;
@@ -23,16 +23,71 @@ function useReviewData(url) {
     load();
     return () => controller.abort();
   }, [url]);
-  return url && result?.url === url ? result : {};
+  return url && result && (result.url === url || keepWhileRefreshing) ? result : {};
+}
+
+const activityLabels = {
+  take_ownership: "Took ownership",
+  investigation: "Investigation",
+  manual_remediation: "Manual remediation",
+};
+
+function IncidentActivity({incident, onSaved}) {
+  const [type, setType] = useState("investigation");
+  const [note, setNote] = useState("");
+  const [attempt, setAttempt] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function submit(event) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const entry = attempt ?? {id:crypto.randomUUID(), review:incident.opening_review,
+        employee:incident.employee, resource:incident.resource, type, note};
+      setAttempt(entry);
+      const response = await fetch("/api/v1/access-incidents", {method:"POST",
+        headers:{"Content-Type":"application/json"}, body:JSON.stringify(entry)});
+      if (!response.ok) throw Error("Could not save activity (" + response.status + ").");
+      setNote("");
+      setAttempt(null);
+      onSaved();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return <>
+    <p>Owner · {incident.owner ?? "Unassigned"}</p>
+    {incident.activity?.length > 0 && <ol aria-label="Incident history">
+      {incident.activity.map(entry => <li key={entry.id}>{activityLabels[entry.type]} · {entry.actor} · {entry.recorded_at}
+        {entry.note && <p>{entry.note}</p>}</li>)}
+    </ol>}
+    {incident.can_record && <form onSubmit={submit}>
+      <fieldset disabled={busy}><legend>Record incident activity</legend>
+        <label>Activity <select value={type} onChange={e => {setType(e.target.value); setAttempt(null);}}>
+          <option value="investigation">Investigation</option>
+          <option value="take_ownership">Take ownership</option>
+          <option value="manual_remediation">Manual remediation</option>
+        </select></label>
+        <label>Note <textarea value={note} maxLength={2000} required={type !== "take_ownership"}
+          onChange={e => {setNote(e.target.value); setAttempt(null);}} /></label>
+        <button type="submit">{busy ? "Saving…" : "Save activity"}</button>
+      </fieldset>
+      {error && <p role="alert">{error}</p>}
+    </form>}
+  </>;
 }
 
 export default function AccessReviews() {
   const [refresh, setRefresh] = useState(0);
+  const [activityRefresh, setActivityRefresh] = useState(0);
   const [selected, setSelected] = useState("");
   const [replayId, setReplayId] = useState("");
   const [baseline, setBaseline] = useState("");
   const index = useReviewData(endpoint + "?refresh=" + refresh);
-  const incidents = useReviewData("/api/v1/access-incidents?refresh=" + refresh);
+  const incidents = useReviewData("/api/v1/access-incidents?refresh=" + refresh + "-" + activityRefresh, true);
   const runs = index.data ?? [];
   const current = runs.find(run => run.id === selected) ?? runs[0];
   const older = current ? runs.filter(run => run.source === current.source && run.policy_id === current.policy_id &&
@@ -54,6 +109,7 @@ export default function AccessReviews() {
         <summary>{incident.verified_at ? "Verified closed" : "Open"} · {incident.employee} · {incident.resource.join(".")}</summary>
         <p>{incident.source} · Policy {incident.policy_id} · Database role {incident.account}</p>
         <p>{incident.findings} excess-access findings · First seen {incident.opened_at} · Last seen {incident.last_excess_at}</p>
+        <IncidentActivity incident={incident} onSaved={() => setActivityRefresh(value => value + 1)} />
         <button onClick={() => { setSelected(incident.opening_review); setBaseline(""); }}>View opening review</button>
         {incident.verified_at && <p>Access removal verified {incident.verified_at} · <button onClick={() => {
           setSelected(incident.verification_review); setBaseline("");

@@ -1,4 +1,4 @@
-import { GET as incidents } from "../../app/api/v1/access-incidents/route.js";
+import { GET as incidents, POST as recordActivity } from "../../app/api/v1/access-incidents/route.js";
 import { GET as bundle } from "../../app/api/v1/policy-bundles/route.js";
 import { bundleRevision } from "../../lib/policy-bundle.mjs";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
@@ -191,6 +191,25 @@ test("dedicated logins run operations and monitoring without access to migration
   assert.equal(open.opening_review,openId);
   assert.equal(open.findings,2);
   assert.equal(open.verified_at,null);
+  const entry = {id:randomUUID(),review:openId,employee:open.employee,resource:open.resource,type:"take_ownership",note:""};
+  const record = (body, auth=req.headers) => {
+    const headers = new Headers(auth);
+    headers.set("content-type","application/json");
+    return recordActivity(new Request(endpoint,{method:"POST",headers,body:JSON.stringify(body)}));
+  };
+  assert.equal((await record(entry,{})).status,401);
+  assert.equal((await record({...entry,type:"close"})).status,400);
+  assert.equal((await record({...entry,type:"investigation"})).status,400);
+  assert.equal((await record(entry,outsideHeaders)).status,404);
+  assert.equal((await record(entry)).status,201);
+  assert.equal((await record(entry)).status,200);
+  assert.equal((await record({...entry,note:"different"})).status,409);
+  assert.equal((await record({...entry,id:randomUUID(),type:"manual_remediation",note:"DBA removed the grant"})).status,201);
+  const [worked] = await history();
+  assert.equal(worked.owner,"runtime-reviewer");
+  assert.equal(worked.verified_at,null);
+  assert.equal(worked.activity.length,2);
+  assert.equal(worked.activity[1].note,"DBA removed the grant");
   await save(await collect(12000,["reader"]));
   const closedId = await save(await collect(10000,[])); // late verification splits the recurrence
   const [reopened,closed] = await history();
@@ -198,6 +217,15 @@ test("dedicated logins run operations and monitoring without access to migration
   assert.equal(reopened.verification_review,null);
   assert.equal(closed.verification_review,closedId);
   assert.equal(closed.opening_review,openId);
+  assert.equal(closed.activity.length,2);
+  assert.equal(reopened.owner,null);
+  assert.deepEqual(reopened.activity,[]);
+  await save(await collect(500,["reader"]));
+  const earlierOpening = (await history()).find(episode => episode.verified_at);
+  assert.notEqual(earlierOpening.opening_review,openId);
+  assert.equal(earlierOpening.owner,worked.owner);
+  assert.equal(earlierOpening.activity.length,2);
+  assert.equal((await record({...entry,review:closedId})).status,404);
   assert.deepEqual(await (await incidents(new Request(endpoint,{headers:outsideHeaders}))).json(),[]);
   assert.equal((await incidents(new Request(endpoint))).status,401);
   const receipt = await saveEvidence({ source: "runtime-device" }, org);
