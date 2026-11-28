@@ -37,6 +37,7 @@ Read top down alongside the [2.0 system design](complyos-2-system-design.md). Ea
 - [x] Track collection-health alert episodes, acknowledge them and retry signed webhook delivery. [Alerts](../lib/collection-alerts.mjs)
 - [x] Group PostgreSQL excess-access findings into episodes and show the opening and fresh no-grant verification reviews in Operations.
 - [x] Let named operators take ownership and record investigation and manual remediation history on a personal-data access incident.
+- [x] Bind a direct PostgreSQL SELECT removal proposal to a current finding and require a separate authorized approver.
 - [ ] Correlate access violations into durable incidents with stable fingerprints, ownership, evidence, coverage-aware risk, prioritization and lifecycle history.
 
 ## 13–15. AI, remediation and end-to-end workflows

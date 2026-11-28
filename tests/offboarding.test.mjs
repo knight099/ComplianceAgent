@@ -29,6 +29,10 @@ test("PostgreSQL role graph distinguishes inherited access, absence and fresh re
       ["RETAINED", "NO_SCOPED_GRANT"],
     );
     assert.deepEqual(first.results[0].evidence.tableGrantees, ["readers"]);
+    assert.equal(first.results[0].evidence.directTableSelect,false);
+    await db.exec("GRANT SELECT ON restricted TO employee_one");
+    assert.equal((await inspect()).results[0].evidence.directTableSelect,true);
+    await db.exec("REVOKE SELECT ON restricted FROM employee_one");
     await db.exec("REVOKE readers FROM employee_one");
     assert.equal((await inspect()).results[0].decision, "NO_SCOPED_GRANT");
   } finally {

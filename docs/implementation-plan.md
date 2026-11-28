@@ -108,3 +108,5 @@ Source-bound relays can now pull signed OPA bundles containing the approved SOP 
 Operations now groups retained PostgreSQL personal-data findings into access incidents and links opening and verification receipts. The next step is assigning an incident owner and recording investigation and manual remediation activity against that history.
 
 Access incidents now support self-assignment, investigation notes and manual remediation history attributed to named operators. Next, introduce a scoped remediation proposal tied to the affected grant and evidence revision for independent review before execution.
+
+PostgreSQL direct SELECT removal proposals now support immutable, evidence-bound targets and independent approval or rejection. The next step is a durable execution queue with a fresh preflight check, idempotent dispatch, reconciliation and independent post-change verification.

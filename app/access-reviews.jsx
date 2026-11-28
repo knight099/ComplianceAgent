@@ -88,6 +88,20 @@ export default function AccessReviews() {
   const [baseline, setBaseline] = useState("");
   const index = useReviewData(endpoint + "?refresh=" + refresh);
   const incidents = useReviewData("/api/v1/access-incidents?refresh=" + refresh + "-" + activityRefresh, true);
+  const proposals = useReviewData("/api/v1/grant-proposals?refresh=" + refresh + "-" + activityRefresh, true);
+  const [proposalMessage, setProposalMessage] = useState("");
+  const [savingProposal, setSavingProposal] = useState(false);
+  async function submitProposal(input) {
+    setSavingProposal(true);
+    try {
+      const response = await fetch("/api/v1/grant-proposals",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify(input)});
+      if (!response.ok) throw Error(await response.json());
+      setProposalMessage(input.action === "propose" ? "Proposal recorded for independent review." : "Decision recorded.");
+      setActivityRefresh(value => value + 1);
+    } catch (error) { setProposalMessage(error.message); }
+    finally { setSavingProposal(false); }
+  }
   const runs = index.data ?? [];
   const current = runs.find(run => run.id === selected) ?? runs[0];
   const older = current ? runs.filter(run => run.source === current.source && run.policy_id === current.policy_id &&
@@ -114,6 +128,24 @@ export default function AccessReviews() {
         {incident.verified_at && <p>Access removal verified {incident.verified_at} · <button onClick={() => {
           setSelected(incident.verification_review); setBaseline("");
         }}>View verification review</button></p>}
+      </details>)}
+    </section>
+    <section id="grant-proposals">
+      <h3>Grant-removal proposals</h3>
+      {proposalMessage && <p role="status">{proposalMessage}</p>}
+      {proposals.error && <p role="alert">Grant proposals unavailable. Refresh reviews to retry.</p>}
+      {proposals.data?.proposals.length === 0 && <p>No proposals submitted.</p>}
+      {proposals.data?.proposals.map(p => <details key={p.id}>
+        <summary>{p.status} · Remove SELECT from {p.account} on {p.resource.join(".")}</summary>
+        <p>Source {p.source} · Employee {p.employee} · Policy {p.policy_id} v{p.version}</p>
+        <p>Proposed by {p.proposer} · {p.created_at}</p>
+        <button onClick={() => {setSelected(p.review_id); setBaseline("");}}>View supporting review</button>
+        {!p.current && <p>The supporting review is no longer current.</p>}
+        {p.reviewer && <p>Reviewed by {p.reviewer} · {p.decided_at}</p>}
+        {p.can_decide && <>
+          <button disabled={savingProposal || !p.current} onClick={() => submitProposal({id:p.id,action:"approved"})}>Approve grant removal</button>
+          <button disabled={savingProposal} onClick={() => submitProposal({id:p.id,action:"rejected"})}>Reject proposal</button>
+        </>}
       </details>)}
     </section>
     {(index.error || latest.error || prior.error) && <p role="alert">Access review unavailable. Refresh to retry.</p>}
@@ -158,6 +190,9 @@ export default function AccessReviews() {
         </section>}
         {row.exception && <p>Exception {row.exception.reference} · Approved by {row.exception.approver} · Expires {row.exception.until}</p>}
         {prior.data && <p>Previous outcome {before.get(key(row))?.outcome ?? "Outside earlier scope"} · Previous observed access {before.get(key(row))?.observed ?? "unknown"}</p>}
+        {proposals.data?.can_propose && row.outcome === "EXCESS_ACCESS" && row.evidence.directTableSelect === true &&
+          <button disabled={savingProposal} onClick={() => submitProposal({action:"propose",review:current.id,
+            employee:row.employeeId,resource:row.resource})}>Propose removing direct SELECT from {row.databaseRole}</button>}
         <pre>{JSON.stringify(row.evidence, null, 2)}</pre>
       </details>)}
       {prior.data?.rows.filter(row => !now.has(key(row))).map(row => <p key={key(row)}>
