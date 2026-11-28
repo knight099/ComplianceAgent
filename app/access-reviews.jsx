@@ -32,6 +32,7 @@ export default function AccessReviews() {
   const [replayId, setReplayId] = useState("");
   const [baseline, setBaseline] = useState("");
   const index = useReviewData(endpoint + "?refresh=" + refresh);
+  const incidents = useReviewData("/api/v1/access-incidents?refresh=" + refresh);
   const runs = index.data ?? [];
   const current = runs.find(run => run.id === selected) ?? runs[0];
   const older = current ? runs.filter(run => run.source === current.source && run.policy_id === current.policy_id &&
@@ -45,6 +46,20 @@ export default function AccessReviews() {
   return <section id="personal-data">
     <h2>Personal-data access reviews</h2>
     <button onClick={() => setRefresh(value => value + 1)}>Refresh reviews</button>
+    <section id="access-incidents">
+      <h3>Excess-access incidents</h3>
+      {incidents.error && <p role="alert">Incidents unavailable. Refresh reviews to retry.</p>}
+      {incidents.data?.length === 0 && <p>No excess-access findings in collected reviews.</p>}
+      {incidents.data?.map(incident => <details key={JSON.stringify([incident.opening_review, incident.employee, incident.resource])}>
+        <summary>{incident.verified_at ? "Verified closed" : "Open"} · {incident.employee} · {incident.resource.join(".")}</summary>
+        <p>{incident.source} · Policy {incident.policy_id} · Database role {incident.account}</p>
+        <p>{incident.findings} excess-access findings · First seen {incident.opened_at} · Last seen {incident.last_excess_at}</p>
+        <button onClick={() => { setSelected(incident.opening_review); setBaseline(""); }}>View opening review</button>
+        {incident.verified_at && <p>Access removal verified {incident.verified_at} · <button onClick={() => {
+          setSelected(incident.verification_review); setBaseline("");
+        }}>View verification review</button></p>}
+      </details>)}
+    </section>
     {(index.error || latest.error || prior.error) && <p role="alert">Access review unavailable. Refresh to retry.</p>}
     {index.data && !runs.length && <p>No policy reviews submitted yet.</p>}
     {current && <>

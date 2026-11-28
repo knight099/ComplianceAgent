@@ -1,3 +1,4 @@
+import { GET as incidents } from "../../app/api/v1/access-incidents/route.js";
 import { GET as bundle } from "../../app/api/v1/policy-bundles/route.js";
 import { bundleRevision } from "../../lib/policy-bundle.mjs";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
@@ -156,6 +157,49 @@ test("dedicated logins run operations and monitoring without access to migration
   await organizationTransaction("assessment", org, async client => {
     await assert.rejects(client.query("DELETE FROM policy_revisions"), {code:"42501"});
   });
+  const start = Date.now() - 60000;
+  const incidentPolicy = {...policy, id:"incident-test"};
+  const collect = async (offset, grants) => {
+    const time = new Date(start + offset);
+    return buildAccessReport({...scope,hrObserved:time.toISOString()}, incidentPolicy, async () => ({
+      rows:[{resource_known:true,identity_known:true,readable_as:grants,paths:[],grantees:[]}]
+    }), time);
+  };
+  const save = async report => {
+    const response = await submit(report);
+    assert.equal(response.status,200);
+    return (await response.json()).id;
+  };
+  const history = async () => (await (await incidents(req)).json()).filter(row => row.policy_id === incidentPolicy.id);
+  const opening = await collect(1000,["reader"]);
+  const openId = await save(opening);
+  await save(opening);
+  await save(await collect(5000,["reader"]));
+  const partial = await collect(6000,[]);
+  partial.rows[0].evidence.observations.find(o => o.kind === "postgres.catalog-select").coverage = "partial";
+  await save(partial);
+  const wrongAccount = await collect(7000,[]);
+  wrongAccount.rows[0].databaseRole = "other-account";
+  await save(wrongAccount);
+  await save({...await collect(8000,[]),rows:[]});
+  const stale = await collect(9000,[]);
+  stale.rows[0].evidence.observations.find(o => o.kind === "postgres.catalog-select").observedAt = opening.observedAt;
+  await save(stale);
+  // An opposing finding at the same instant prevents an ambiguous closure.
+  await save(await collect(5000,[]));
+  const [open] = await history();
+  assert.equal(open.opening_review,openId);
+  assert.equal(open.findings,2);
+  assert.equal(open.verified_at,null);
+  await save(await collect(12000,["reader"]));
+  const closedId = await save(await collect(10000,[])); // late verification splits the recurrence
+  const [reopened,closed] = await history();
+  assert.equal(reopened.findings,1);
+  assert.equal(reopened.verification_review,null);
+  assert.equal(closed.verification_review,closedId);
+  assert.equal(closed.opening_review,openId);
+  assert.deepEqual(await (await incidents(new Request(endpoint,{headers:outsideHeaders}))).json(),[]);
+  assert.equal((await incidents(new Request(endpoint))).status,401);
   const receipt = await saveEvidence({ source: "runtime-device" }, org);
   assert.equal((await evidenceById(receipt, org)).observation.source, "runtime-device");
   const batch = { id: randomUUID(), source: "runtime-source", policy: "hr.postgres.offboarding/v1",

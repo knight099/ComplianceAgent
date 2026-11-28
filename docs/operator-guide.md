@@ -338,3 +338,9 @@ Use this mode for source-bound named relay credentials. Each relay runs a local 
    ```
 
 OPA polls every 5–15 seconds and verifies the release signature before activation. Each managed review checks the active revision at the beginning and end of collection. If OPA still holds an older revision, the registry is unreachable, or the approved archive has yet to arrive, wait for publication and retry. Only submit output from a successful run. Existing file-based collection remains available.
+
+### Investigate a personal-data access incident
+
+Open **Access incidents** from the dashboard. Expand an incident to see the employee, database account, table, source, policy, finding count and collection dates. **View opening review** selects the original assessment below. After an administrator removes access, collect and upload another review of the same account and table. **View verification review** shows the evidence used to close the incident.
+
+Repeated excess-access findings stay in one episode until a later, complete PostgreSQL check observes no scoped read grant and the policy expects none. Omitted rows, changed accounts, partial coverage, approved exceptions and policy changes that permit continued access leave the episode open. Conflicting reports at the same collection time cannot verify closure. Excess access detected after closure opens a new episode. Operations reconstructs this history from retained reviews in collection order, including reviews uploaded late.

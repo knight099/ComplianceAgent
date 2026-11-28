@@ -35,6 +35,7 @@ Read top down alongside the [2.0 system design](complyos-2-system-design.md). Ea
 - [x] Run the versioned personal-data access outcome rule in an optional relay-side OPA service and retain its revision in Operations.
 - [ ] Build a policy registry and OPA evaluation with change-triggered and scheduled runs. Persist coverage, errors, stale evidence, exceptions and applicability independently.
 - [x] Track collection-health alert episodes, acknowledge them and retry signed webhook delivery. [Alerts](../lib/collection-alerts.mjs)
+- [x] Group PostgreSQL excess-access findings into episodes and show the opening and fresh no-grant verification reviews in Operations.
 - [ ] Correlate access violations into durable incidents with stable fingerprints, ownership, evidence, coverage-aware risk, prioritization and lifecycle history.
 
 ## 13–15. AI, remediation and end-to-end workflows

@@ -9,6 +9,7 @@ import OverviewResults from "./overview-results";
 const design = "https://github.com/knight099/ComplianceAgent/blob/main/docs/complyos-2-system-design.md";
 const navigation = [
   ["Overview", LayoutGrid, "/"],
+  ["Access incidents", ShieldAlert, "/operations#access-incidents"],
   ["Collection alerts", ShieldAlert, "/operations#alerts"],
   ["Enterprise graph", Network, "/operations"],
   ["Regulations", BookOpen, design + "#10-regulatory-intelligence-engine"],
