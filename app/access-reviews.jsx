@@ -97,7 +97,7 @@ export default function AccessReviews() {
       const response = await fetch("/api/v1/grant-proposals",{method:"POST",headers:{"Content-Type":"application/json"},
         body:JSON.stringify(input)});
       if (!response.ok) throw Error(await response.json());
-      setProposalMessage(input.action === "propose" ? "Proposal recorded for independent review." : "Decision recorded.");
+      setProposalMessage(input.action === "propose" ? "Proposal recorded for independent review." : input.action === "queue" ? "Execution queued." : "Decision recorded.");
       setActivityRefresh(value => value + 1);
     } catch (error) { setProposalMessage(error.message); }
     finally { setSavingProposal(false); }
@@ -142,6 +142,10 @@ export default function AccessReviews() {
         <button onClick={() => {setSelected(p.review_id); setBaseline("");}}>View supporting review</button>
         {!p.current && <p>The supporting review is no longer current.</p>}
         {p.reviewer && <p>Reviewed by {p.reviewer} · {p.decided_at}</p>}
+        {p.can_queue && <button disabled={savingProposal} onClick={() => submitProposal({id:p.id,action:"queue"})}>Queue approved removal</button>}
+        {p.execution_state && <p>Execution · {(p.verification_result || p.execution_state).replaceAll("_"," ")}
+          {p.outcome && " · " + p.outcome.replaceAll("_"," ")}</p>}
+        {p.verification_review && <button onClick={() => {setSelected(p.verification_review); setBaseline("");}}>View post-change review</button>}
         {p.can_decide && <>
           <button disabled={savingProposal || !p.current} onClick={() => submitProposal({id:p.id,action:"approved"})}>Approve grant removal</button>
           <button disabled={savingProposal} onClick={() => submitProposal({id:p.id,action:"rejected"})}>Reject proposal</button>

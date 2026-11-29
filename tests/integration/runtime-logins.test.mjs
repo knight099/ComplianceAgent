@@ -1,8 +1,10 @@
+import { executeGrant } from "../../lib/execute-grant.mjs";
+import { POST as executorAction } from "../../app/api/v1/grant-executions/route.js";
 import { GET as proposalQueue, POST as proposalAction } from "../../app/api/v1/grant-proposals/route.js";
 import { GET as incidents, POST as recordActivity } from "../../app/api/v1/access-incidents/route.js";
 import { GET as bundle } from "../../app/api/v1/policy-bundles/route.js";
 import { bundleRevision } from "../../lib/policy-bundle.mjs";
-import { mkdtemp, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { GET as registry, POST as approve } from "../../app/api/v1/policy-registry/route.js";
@@ -186,6 +188,9 @@ test("dedicated logins run operations and monitoring without access to migration
   const dbFact=candidate.rows[0].evidence.observations.find(o=>o.kind==="postgres.catalog-select");
   dbFact.observedAt=candidate.observedAt;
   candidate.rows[0].evidence.directTableSelect=true;
+  await admin.query("CREATE ROLE reader; CREATE TABLE public.kyc (id integer); GRANT SELECT ON public.kyc TO reader");
+  const fingerprint=(await admin.query("SELECT current_database() AS database,'public.kyc'::regclass::oid::text AS \"tableOid\",'reader'::regrole::oid::text AS \"roleOid\"")).rows[0];
+  candidate.rows[0].evidence.grantTarget=fingerprint;
   target.review=await save(candidate);
   const submitted=await act(target);
   assert.equal(submitted.status,201);
@@ -199,6 +204,40 @@ test("dedicated logins run operations and monitoring without access to migration
   assert.equal((await act(approveGrant,approverHeaders)).status,200);
   assert.equal((await act({...approveGrant,action:"rejected"},approverHeaders)).status,409);
   assert.deepEqual((await (await proposalQueue(new Request(endpoint,{headers:outsideHeaders}))).json()).proposals,[]);
+  const executorToken=await issue(admin,"relay","remover",scope.source,undefined,org);
+  const jobRequest=(params, token=executorToken)=>executorAction(new Request("http://localhost/api/v1/grant-executions?"+new URLSearchParams(params),
+    {method:"POST",headers:{authorization:"Bearer "+token}}));
+  process.env.REMEDIATION_EXECUTORS=JSON.stringify({[org]:["remover"]});
+  assert.equal((await postReview(new Request(endpoint,{method:"POST",headers:{authorization:"Bearer "+executorToken},
+    body:JSON.stringify(candidate)}))).status,403);
+  assert.equal((await jobRequest({action:"claim"},relaySecret)).status,403);
+  assert.equal((await act({action:"queue",id},approverHeaders)).status,201);
+  assert.equal((await act({action:"queue",id},approverHeaders)).status,200);
+  const job=await (await jobRequest({action:"claim"})).json();
+  assert.equal(job.proposal_id,id);
+  assert.equal(await (await jobRequest({action:"claim"})).json(),null);
+  await admin.query(await readFile("relay/grant-executor-setup.sql","utf8"));
+  const targetClient=await admin.connect();
+  try {
+    const authorize=async ()=>(await (await jobRequest({action:"preflight",lease:job.lease})).json()).authorized;
+    assert.equal(await executeGrant(targetClient,{...job,target:{...job.target,tableOid:"0"}},authorize),"precondition_failed");
+    assert.equal(await executeGrant(targetClient,job,async()=>false),"precondition_failed");
+    await targetClient.query("GRANT SELECT(id) ON public.kyc TO reader");
+    assert.equal(await executeGrant(targetClient,job,authorize),"precondition_failed");
+    await targetClient.query("REVOKE SELECT(id) ON public.kyc FROM reader");
+    assert.equal(await executeGrant(targetClient,job,authorize),"revoked");
+    assert.equal((await targetClient.query("SELECT has_table_privilege('reader','public.kyc','SELECT') AS granted")).rows[0].granted,false);
+    // Lose the response after the target commit. A new grant must survive reconciliation.
+    await targetClient.query("GRANT SELECT ON public.kyc TO reader");
+    await admin.query("UPDATE grant_executions SET lease_until=now() WHERE proposal_id=$1",[id]);
+    const retry=await (await jobRequest({action:"claim"})).json();
+    assert.equal(retry.attempts,2);
+    assert.equal((await jobRequest({action:"finish",lease:job.lease,outcome:"revoked"})).status,409);
+    assert.equal(await executeGrant(targetClient,retry,()=>assert.fail("Reconciliation must not perform a second write")),"revoked");
+    assert.equal((await targetClient.query("SELECT has_table_privilege('reader','public.kyc','SELECT') AS granted")).rows[0].granted,true);
+    assert.equal((await jobRequest({action:"finish",lease:retry.lease,outcome:"revoked"})).status,200);
+    assert.equal((await jobRequest({action:"finish",lease:retry.lease,outcome:"revoked"})).status,200);
+  } finally { targetClient.release(); }
   candidate.observedAt=new Date(start+300).toISOString();
   dbFact.observedAt=candidate.observedAt;
   target.review=await save(candidate);
@@ -206,9 +245,20 @@ test("dedicated logins run operations and monitoring without access to migration
   await save({...candidate,observedAt:new Date(start+400).toISOString(),rows:[]});
   assert.equal((await act({id:nextProposal.id,action:"approved"},approverHeaders)).status,409);
   assert.equal((await act({id:nextProposal.id,action:"rejected"},approverHeaders)).status,201);
+  const postChange=await buildAccessReport(scope,{...policy,id:candidate.policy.id},(sql,params)=>admin.query(sql,params));
+  const postId=await save(postChange);
   const queue=(await (await proposalQueue(req)).json()).proposals;
   assert.equal(queue.find(p=>p.id===id).account,candidate.rows[0].databaseRole);
+  assert.equal(queue.find(p=>p.id===id).verification_result,"access_remains");
+  assert.equal(queue.find(p=>p.id===id).verification_review,postId);
   assert.equal(queue.find(p=>p.id===id).reviewer,"remediation-reviewer");
+  await admin.query("REVOKE SELECT ON public.kyc FROM reader");
+  const verifiedReview=await buildAccessReport(scope,{...policy,id:candidate.policy.id},(sql,params)=>admin.query(sql,params));
+  const verifiedId=await save(verifiedReview);
+  const verifiedQueue=await (await proposalQueue(req)).json();
+  const verifiedJob=verifiedQueue.proposals.find(p=>p.id===id);
+  assert.equal(verifiedJob.verification_result,"verified_removed");
+  assert.equal(verifiedJob.verification_review,verifiedId);
   const history = async () => (await (await incidents(req)).json()).filter(row => row.policy_id === incidentPolicy.id);
   const opening = await collect(1000,["reader"]);
   const openId = await save(opening);

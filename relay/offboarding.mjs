@@ -34,9 +34,10 @@ WITH RECURSIVE target AS (SELECT c.oid,c.relowner,c.relacl FROM pg_catalog.pg_cl
  JOIN principal ON principal.oid=p.oid WHERE EXISTS(SELECT FROM table_acl WHERE grantee=0)
  )
 SELECT EXISTS(SELECT FROM target) AS resource_known, EXISTS(SELECT FROM principal) AS identity_known,
+ jsonb_build_object('database',current_database(),'tableOid',(SELECT oid::text FROM target),'roleOid',(SELECT oid::text FROM principal)) AS grant_target,
  EXISTS(SELECT FROM target t,principal p,table_acl a WHERE a.grantee=p.oid AND t.relowner<>p.oid) AS direct_table_select,
- ARRAY(SELECT r.rolname FROM reachable r,target t WHERE pg_catalog.has_any_column_privilege(r.oid,t.oid,'SELECT') ORDER BY r.rolname) AS readable_as,
- ARRAY(SELECT DISTINCT coalesce(g.rolname,'PUBLIC') FROM table_acl a
+ ARRAY(SELECT r.rolname::text FROM reachable r,target t WHERE pg_catalog.has_any_column_privilege(r.oid,t.oid,'SELECT') ORDER BY r.rolname) AS readable_as,
+ ARRAY(SELECT DISTINCT coalesce(g.rolname::text,'PUBLIC') FROM table_acl a
  LEFT JOIN pg_catalog.pg_roles g ON g.oid=a.grantee WHERE (a.grantee=0 OR EXISTS(SELECT FROM reachable r WHERE pg_catalog.pg_has_role(r.oid,a.grantee,'USAGE')))) AS grantees,
  (SELECT coalesce(jsonb_agg(roles ORDER BY roles),'[]'::jsonb)
  FROM (SELECT roles FROM witnesses ORDER BY roles LIMIT 32) shown) AS paths,
@@ -117,6 +118,7 @@ export async function collectReadPrivileges(feed, query, now, directory, termina
             decision = fact.readable_as.length ? "RETAINED" : "NO_SCOPED_GRANT";
             postgresCoverage = fact.path_limit_reached ? "partial" : "observed";
             Object.assign(evidence, {
+              grantTarget: fact.grant_target,
               directTableSelect: fact.direct_table_select === true,
               readableAs: fact.readable_as,
               tableGrantees: fact.grantees,

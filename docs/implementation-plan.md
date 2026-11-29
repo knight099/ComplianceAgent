@@ -110,3 +110,5 @@ Operations now groups retained PostgreSQL personal-data findings into access inc
 Access incidents now support self-assignment, investigation notes and manual remediation history attributed to named operators. Next, introduce a scoped remediation proposal tied to the affected grant and evidence revision for independent review before execution.
 
 PostgreSQL direct SELECT removal proposals now support immutable, evidence-bound targets and independent approval or rejection. The next step is a durable execution queue with a fresh preflight check, idempotent dispatch, reconciliation and independent post-change verification.
+
+The PostgreSQL pilot now supports explicitly queued direct SELECT revocations, short-lived relay leases, a target-side transactional receipt and an independent post-change access review. Next, schedule the read-only verification collection automatically when the execution receipt arrives.

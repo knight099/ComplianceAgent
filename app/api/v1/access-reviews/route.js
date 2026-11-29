@@ -1,3 +1,4 @@
+import { isGrantExecutor } from "../../../../lib/grant-executor-identity.mjs";
 import { createHash } from "node:crypto";
 import { authenticate, requireOperator } from "../../../../lib/auth.mjs";
 import { scopedQuery } from "../../../../lib/store.mjs";
@@ -7,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 export async function POST(req) {
   const relay = await authenticate(req, "relay");
-  if (!relay) return new Response(null, { status: 403 });
+  if (!relay || isGrantExecutor(relay)) return new Response(null, { status: 403 });
   const chunks = [];
   let bytes = 0;
   for await (const chunk of req.body || []) {

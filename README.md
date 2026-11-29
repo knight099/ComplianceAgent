@@ -59,7 +59,7 @@ Use this sequence for a read-only pilot. The example follows one question from t
 
 7. **Review the report.** Save the upload receipt. In **Operations → Personal-data access reviews**, open the assessment and expand the employee/table row. Compare expected access with the observed grant, its evidence and any exception. For a local review, open the generated JSON file in **Reports**. If the Marketing employee still has read access, the result can be `EXCESS_ACCESS`. If the HR evidence is stale, the result is `INSUFFICIENT_EVIDENCE`; collect fresh evidence before drawing a conclusion. Review the Intune report and device receipts separately for laptop controls. [Report review and comparison](docs/operator-guide.md#save-a-personal-data-review-in-operations)
 
-8. **Correct access and verify.** The reviewer identifies the grant path and hands the finding to the database owner. The owner follows the company's change process to remove the obsolete grant or document an approved exception. Run step 6 again and compare the earlier and later assessments in Operations. Close the finding only when fresh evidence covers the same employee and table and supports the expected access. Today's relay and endpoint agents collect evidence; the administrator performs the change. [Pilot verification procedure](docs/read-only-pilot.md#compare-collection-history)
+8. **Correct access and verify.** The reviewer identifies the grant path and hands the finding to the database owner. The owner follows the company's change process to remove the obsolete grant or document an approved exception. Run step 6 again and compare the earlier and later assessments in Operations. Close the finding only when fresh evidence covers the same employee and table and supports the expected access. For an approved direct PostgreSQL SELECT grant, an organization can also configure a dedicated executor and queue the removal in Operations. The read-only collector verifies the result. [Pilot verification procedure](docs/read-only-pilot.md#compare-collection-history)
 
 ### Planned automation
 
@@ -121,6 +121,7 @@ Check the first signed bundle or upload receipt for the enrolled device. A macOS
 - [Automatically deliver signed access policies to enterprise relays](docs/operator-guide.md#deliver-a-signed-access-policy-to-relays)
 - [Take ownership of an access incident, record changes and verify removal](docs/operator-guide.md#investigate-a-personal-data-access-incident)
 - [Propose a PostgreSQL grant removal for independent approval](docs/operator-guide.md#review-a-proposed-postgresql-grant-removal)
+- [Queue an approved removal and verify the result](docs/operator-guide.md#execute-an-approved-postgresql-grant-removal)
 - [Compare Saviynt governance records with database access](docs/operator-guide.md#compare-saviynt-approvals-with-observed-access)
 - [Connect your own AI model](docs/operator-guide.md#connect-your-own-model)
 - [Configure enterprise operator API authentication](docs/operator-guide.md#use-an-enterprise-identity-provider-for-operator-apis)
