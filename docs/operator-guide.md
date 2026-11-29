@@ -366,3 +366,38 @@ Apply migration 019 and update the relay before collecting a new access review. 
 6. **Awaiting verification** requests another access review from the independent collector. Run the usual read-only access-report and upload commands after execution. The proposal links the resulting review and shows **verified removed**, **access remains**, or **inconclusive**. An inherited or public grant can keep access open after the direct grant is removed.
 
 The executor commits its receipt in the same target transaction as the privilege change. If reporting is interrupted, a subsequent invocation can reclaim the job after the two-minute lease expires and return the stored outcome. Recovery only reconciles the receipt. A missing receipt produces **needs review**. Investigate the target and collect fresh evidence before proposing another change.
+
+### Schedule independent verification after execution
+
+Apply control-plane migration 021. A successful execution receipt makes the proposal eligible for collection immediately. A separate read-only relay polls for its own source and policy. It uses the same configured HR scope, PostgreSQL login, policy and optional directory checks as the regular access review. The executor credential cannot claim this work.
+
+On the collector host, run one poll with the usual collection arguments and the new leading flag:
+
+```sh
+node relay/access-report.mjs --verify-next /secure/policy.json /secure/hr-scope.json
+```
+
+The command exits quietly if no check is due. When work is available it collects fresh evidence and uploads the review. Operations links the receipt to the proposal. An interrupted run becomes eligible again after five minutes. An inconclusive review is eligible for a follow-up after fifteen minutes. A conclusive finding of remaining access stays open for investigation.
+
+For continuous polling on Linux, install the release and dependencies in `/opt/complyos` and give the `complyos` service account read access to the collection inputs. Set these entries in a protected `/etc/complyos/verification.env` on that host:
+
+```ini
+CONTROL_URL=https://complyos.example.org
+RELAY_TOKEN=<source-bound read-only relay token>
+SOURCE_DATABASE_URL=<read-only PostgreSQL connection>
+POLICY_INPUT=/secure/policy.json
+HR_INPUT=/secure/hr-scope.json
+SCOPE_INPUT=
+DIRECTORY_FLAG=
+```
+
+Use an absolute CSV scope path in `SCOPE_INPUT` when the HR feed requires it. Set `DIRECTORY_FLAG=--entra` and configure the usual token for directory matching. For signed policies set `POLICY_INPUT=--signed-policy` and supply the existing OPA settings. The host needs Node.js 24 in the service PATH. Install and enable the timer once per configured collection scope (use separate service instances for additional scopes):
+
+```sh
+sudo install -m 0644 relay/systemd/complyos-verification.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now complyos-verification.timer
+journalctl -u complyos-verification.service
+```
+
+The timer polls approximately once a minute. Other schedulers can run the same one-shot command.

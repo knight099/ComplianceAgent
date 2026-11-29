@@ -1,0 +1,13 @@
+[Unit]
+Description=Collect requested ComplyOS post-remediation access reviews
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=complyos
+WorkingDirectory=/opt/complyos
+EnvironmentFile=/etc/complyos/verification.env
+ExecStart=/usr/bin/env node relay/access-report.mjs --verify-next ${POLICY_INPUT} ${HR_INPUT} $SCOPE_INPUT $DIRECTORY_FLAG
+NoNewPrivileges=true
+PrivateTmp=true

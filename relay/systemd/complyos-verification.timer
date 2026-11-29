@@ -1,0 +1,10 @@
+[Unit]
+Description=Poll for independent ComplyOS verification requests
+
+[Timer]
+OnBootSec=30s
+OnUnitInactiveSec=1min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

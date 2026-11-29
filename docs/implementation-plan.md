@@ -112,3 +112,5 @@ Access incidents now support self-assignment, investigation notes and manual rem
 PostgreSQL direct SELECT removal proposals now support immutable, evidence-bound targets and independent approval or rejection. The next step is a durable execution queue with a fresh preflight check, idempotent dispatch, reconciliation and independent post-change verification.
 
 The PostgreSQL pilot now supports explicitly queued direct SELECT revocations, short-lived relay leases, a target-side transactional receipt and an independent post-change access review. Next, schedule the read-only verification collection automatically when the execution receipt arrives.
+
+Successful execution receipts now schedule an independent read-only review, including receipts awaiting verification at upgrade. A source-bound collector polls, retries interrupted work and uploads the supporting evidence. Next, expose overdue verification requests and their retry history in Operations.

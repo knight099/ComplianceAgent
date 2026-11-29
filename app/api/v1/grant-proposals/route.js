@@ -24,20 +24,7 @@ export async function GET(req) {
     FROM grant_proposals p JOIN access_reviews r ON r.organization_id=p.organization_id AND r.id=p.review_id
     LEFT JOIN grant_decisions d ON d.organization_id=p.organization_id AND d.proposal_id=p.id
     LEFT JOIN grant_executions x ON x.organization_id=p.organization_id AND x.proposal_id=p.id
-    LEFT JOIN LATERAL (
-      SELECT coalesce(min(v.id) FILTER (WHERE item->>'observed'='read'),min(v.id)) AS review_id,
-        CASE WHEN bool_and(coalesce(item->>'outcome'='AS_EXPECTED' AND item->>'observed'='none'
-          AND obs->>'coverage'='observed' AND obs->>'observedAt'=v.report->>'observedAt'
-          AND item->'evidence'->'grantTarget'=x.target,false)) THEN 'verified_removed'
-          WHEN bool_or(item->>'observed'='read') THEN 'access_remains' ELSE 'inconclusive' END AS result
-      FROM access_reviews v CROSS JOIN LATERAL jsonb_array_elements(v.report->'rows') item
-      CROSS JOIN LATERAL jsonb_array_elements(item->'evidence'->'observations') obs
-      WHERE x.state='awaiting_verification' AND v.organization_id=p.organization_id AND v.source=x.source
-        AND v.submitted_by<>x.relay AND v.observed_at>x.finished_at AND v.observed_at<=statement_timestamp()
-        AND v.report->'policy'->>'id'=r.report->'policy'->>'id' AND item->>'employeeId'=p.employee
-        AND item->'resource'=p.resource AND item->>'databaseRole'=p.account AND obs->>'kind'='postgres.catalog-select'
-      GROUP BY v.observed_at ORDER BY v.observed_at DESC LIMIT 1
-    ) verification ON true
+    LEFT JOIN grant_verification_results verification ON verification.organization_id=p.organization_id AND verification.proposal_id=p.id
     WHERE p.organization_id=$1 ORDER BY p.created_at DESC,p.id`,[operator.organization_id]);
   return reply({can_propose:individual(), proposals:rows.map(p => ({...p,can_queue:mayDecide(operator) && p.status==="approved" && p.current && p.target_recorded && !p.execution_state,can_decide:mayDecide(operator) && p.proposer!==operator.name && p.status==="pending"}))});
 }

@@ -1,3 +1,4 @@
+import { POST as requestVerification } from "../../app/api/v1/verification-requests/route.js";
 import { executeGrant } from "../../lib/execute-grant.mjs";
 import { POST as executorAction } from "../../app/api/v1/grant-executions/route.js";
 import { GET as proposalQueue, POST as proposalAction } from "../../app/api/v1/grant-proposals/route.js";
@@ -213,6 +214,11 @@ test("dedicated logins run operations and monitoring without access to migration
   assert.equal((await jobRequest({action:"claim"},relaySecret)).status,403);
   assert.equal((await act({action:"queue",id},approverHeaders)).status,201);
   assert.equal((await act({action:"queue",id},approverHeaders)).status,200);
+  const poll = (token=relaySecret,policyId=candidate.policy.id) => requestVerification(new Request(
+    "http://localhost/api/v1/verification-requests?"+new URLSearchParams({policy:policyId}),
+    {method:"POST",headers:{authorization:"Bearer "+token}}));
+  assert.equal((await poll(executorToken)).status,403);
+  assert.equal(await (await poll()).json(),null);
   const job=await (await jobRequest({action:"claim"})).json();
   assert.equal(job.proposal_id,id);
   assert.equal(await (await jobRequest({action:"claim"})).json(),null);
@@ -238,6 +244,14 @@ test("dedicated logins run operations and monitoring without access to migration
     assert.equal((await jobRequest({action:"finish",lease:retry.lease,outcome:"revoked"})).status,200);
     assert.equal((await jobRequest({action:"finish",lease:retry.lease,outcome:"revoked"})).status,200);
   } finally { targetClient.release(); }
+  assert.equal(await (await poll(otherOrg)).json(),null);
+  assert.equal(await (await poll(relaySecret,"unrelated-policy")).json(),null);
+  const polls=await Promise.all([poll(),poll()].map(async response=>(await response).json()));
+  assert.equal(polls.filter(Boolean).length,1);
+  assert.equal(polls.find(Boolean).proposal_id,id);
+  assert.equal(polls.find(Boolean).employee,candidate.rows[0].employeeId);
+  await admin.query("UPDATE grant_executions SET verification_requested_at=now()-interval '6 minutes' WHERE proposal_id=$1",[id]);
+  assert.equal((await (await poll()).json()).proposal_id,id);
   candidate.observedAt=new Date(start+300).toISOString();
   dbFact.observedAt=candidate.observedAt;
   target.review=await save(candidate);
@@ -245,6 +259,12 @@ test("dedicated logins run operations and monitoring without access to migration
   await save({...candidate,observedAt:new Date(start+400).toISOString(),rows:[]});
   assert.equal((await act({id:nextProposal.id,action:"approved"},approverHeaders)).status,409);
   assert.equal((await act({id:nextProposal.id,action:"rejected"},approverHeaders)).status,201);
+  const incomplete=await collect(Date.now()-start,[]);
+  incomplete.policy=candidate.policy;
+  incomplete.rows[0].evidence.observations.find(o=>o.kind==="postgres.catalog-select").coverage="partial";
+  await save(incomplete);
+  await admin.query("UPDATE grant_executions SET verification_requested_at=NULL WHERE proposal_id=$1",[id]);
+  assert.equal(await (await poll()).json(),null); // inconclusive observations have a longer retry interval
   const postChange=await buildAccessReport(scope,{...policy,id:candidate.policy.id},(sql,params)=>admin.query(sql,params));
   const postId=await save(postChange);
   const queue=(await (await proposalQueue(req)).json()).proposals;
@@ -255,6 +275,8 @@ test("dedicated logins run operations and monitoring without access to migration
   await admin.query("REVOKE SELECT ON public.kyc FROM reader");
   const verifiedReview=await buildAccessReport(scope,{...policy,id:candidate.policy.id},(sql,params)=>admin.query(sql,params));
   const verifiedId=await save(verifiedReview);
+  await admin.query("UPDATE grant_executions SET verification_requested_at=NULL WHERE proposal_id=$1",[id]);
+  assert.equal(await (await poll()).json(),null);
   const verifiedQueue=await (await proposalQueue(req)).json();
   const verifiedJob=verifiedQueue.proposals.find(p=>p.id===id);
   assert.equal(verifiedJob.verification_result,"verified_removed");
