@@ -114,3 +114,5 @@ PostgreSQL direct SELECT removal proposals now support immutable, evidence-bound
 The PostgreSQL pilot now supports explicitly queued direct SELECT revocations, short-lived relay leases, a target-side transactional receipt and an independent post-change access review. Next, schedule the read-only verification collection automatically when the execution receipt arrives.
 
 Successful execution receipts now schedule an independent read-only review, including receipts awaiting verification at upgrade. A source-bound collector polls, retries interrupted work and uploads the supporting evidence. Next, expose overdue verification requests and their retry history in Operations.
+
+Operations now flags unresolved verification requests 15 minutes after execution and shows the latest collector claims and retry reasons. Next, notify the responsible operator when verification becomes overdue and deduplicate notifications until the condition clears.

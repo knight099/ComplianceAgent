@@ -401,3 +401,9 @@ journalctl -u complyos-verification.service
 ```
 
 The timer polls approximately once a minute. Other schedulers can run the same one-shot command.
+
+### Find overdue verification requests
+
+Apply migration 022. In **Operations → Grant-removal proposals**, choose **Show overdue verifications**. A removal is overdue when 15 minutes have elapsed since the executor recorded its result and the independent review is still missing or inconclusive. A retry keeps the original deadline. A conclusive review clears the overdue flag, including when it confirms that access remains. Inspect the incident for follow-up on retained access.
+
+Expand a proposal to see the deadline, when a collector can next claim the work, and the **Verification collection history**. The history shows the latest 20 accepted claims with server timestamps, collector identities and retry reasons. A claim records that a collector picked up work. The linked post-change review provides the evidence of the outcome. On upgrade, only the last pre-upgrade claim time can be recovered. The list refreshes every minute while work is pending. Use **Refresh reviews** to check immediately.

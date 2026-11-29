@@ -15,8 +15,14 @@ export async function GET(req) {
   const operator = await requireOperator(req);
   if (operator instanceof Response) return operator;
   const {rows} = await scopedQuery("assessment",operator.organization_id,`
-    SELECT p.*, r.source,r.report->'policy'->>'id' AS policy_id,r.report->'policy'->>'version' AS version,
+    SELECT p.*, statement_timestamp() AS checked_at,r.source,r.report->'policy'->>'id' AS policy_id,r.report->'policy'->>'version' AS version,
       x.state AS execution_state,x.outcome,x.attempts,x.finished_at,verification.review_id AS verification_review,verification.result AS verification_result,
+      coalesce(log.entries,'[]'::jsonb) AS verification_attempts,
+      CASE WHEN x.state='awaiting_verification' AND (verification.result IS NULL OR verification.result='inconclusive')
+        THEN x.finished_at + interval '15 minutes' END AS verification_due_at,
+      CASE WHEN x.state='awaiting_verification' AND (verification.result IS NULL OR verification.result='inconclusive')
+        THEN greatest(x.finished_at,x.verification_requested_at+interval '5 minutes',verification.observed_at+interval '15 minutes')
+        END AS next_collection_at,
       EXISTS (SELECT FROM jsonb_array_elements(r.report->'rows') item WHERE item->>'employeeId'=p.employee AND item->'resource'=p.resource AND item->'evidence'->'grantTarget' ? 'tableOid') AS target_recorded,
       coalesce(d.decision,'pending') AS status,d.reviewer,d.decided_at,
       EXISTS (SELECT FROM actionable_grants g WHERE g.organization_id=p.organization_id
@@ -25,6 +31,12 @@ export async function GET(req) {
     LEFT JOIN grant_decisions d ON d.organization_id=p.organization_id AND d.proposal_id=p.id
     LEFT JOIN grant_executions x ON x.organization_id=p.organization_id AND x.proposal_id=p.id
     LEFT JOIN grant_verification_results verification ON verification.organization_id=p.organization_id AND verification.proposal_id=p.id
+    LEFT JOIN LATERAL (
+      SELECT jsonb_agg(jsonb_build_object('requested_at',a.requested_at,'collector',a.collector,'reason',a.reason)
+        ORDER BY a.requested_at DESC) AS entries
+      FROM (SELECT requested_at,collector,reason FROM verification_attempts
+        WHERE organization_id=p.organization_id AND proposal_id=p.id ORDER BY requested_at DESC LIMIT 20) a
+    ) log ON true
     WHERE p.organization_id=$1 ORDER BY p.created_at DESC,p.id`,[operator.organization_id]);
   return reply({can_propose:individual(), proposals:rows.map(p => ({...p,can_queue:mayDecide(operator) && p.status==="approved" && p.current && p.target_recorded && !p.execution_state,can_decide:mayDecide(operator) && p.proposer!==operator.name && p.status==="pending"}))});
 }

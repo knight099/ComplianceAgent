@@ -40,6 +40,7 @@ Read top down alongside the [2.0 system design](complyos-2-system-design.md). Ea
 - [x] Bind a direct PostgreSQL SELECT removal proposal to a current finding and require a separate authorized approver.
 - [x] Dispatch approved direct PostgreSQL SELECT removals to a source-bound executor, reconcile lost acknowledgments, and link independent verification.
 - [x] Schedule an independent post-change review and retry interrupted or inconclusive collections.
+- [x] Surface overdue verification and tenant-scoped collector claim history in Operations.
 - [ ] Correlate access violations into durable incidents with stable fingerprints, ownership, evidence, coverage-aware risk, prioritization and lifecycle history.
 
 ## 13–15. AI, remediation and end-to-end workflows

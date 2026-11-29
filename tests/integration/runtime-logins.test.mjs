@@ -161,7 +161,7 @@ test("dedicated logins run operations and monitoring without access to migration
   await organizationTransaction("assessment", org, async client => {
     await assert.rejects(client.query("DELETE FROM policy_revisions"), {code:"42501"});
   });
-  const start = Date.now() - 60000;
+  const start = Date.now() - 30 * 60000;
   const incidentPolicy = {...policy, id:"incident-test"};
   const collect = async (offset, grants) => {
     const time = new Date(start + offset);
@@ -252,6 +252,17 @@ test("dedicated logins run operations and monitoring without access to migration
   assert.equal(polls.find(Boolean).employee,candidate.rows[0].employeeId);
   await admin.query("UPDATE grant_executions SET verification_requested_at=now()-interval '6 minutes' WHERE proposal_id=$1",[id]);
   assert.equal((await (await poll()).json()).proposal_id,id);
+  const loadProposal = async () => (await (await proposalQueue(req)).json()).proposals.find(p=>p.id===id);
+  const pending = await loadProposal();
+  assert.deepEqual(pending.verification_attempts.map(a=>a.reason),["retry","initial"]);
+  assert.ok(pending.verification_attempts.every(a=>a.collector==="runtime-relay"));
+  assert.ok(Date.parse(pending.next_collection_at)>Date.parse(pending.checked_at));
+  assert.ok(Date.parse(pending.verification_due_at)>Date.parse(pending.checked_at));
+  await admin.query("UPDATE grant_executions SET finished_at=now()-interval '16 minutes' WHERE proposal_id=$1",[id]);
+  const delayed = await loadProposal();
+  assert.ok(delayed.verification_due_at);
+  assert.ok(Date.parse(delayed.verification_due_at)<=Date.parse(delayed.checked_at));
+  await admin.query("UPDATE grant_executions SET finished_at=$2 WHERE proposal_id=$1",[id,pending.finished_at]);
   candidate.observedAt=new Date(start+300).toISOString();
   dbFact.observedAt=candidate.observedAt;
   target.review=await save(candidate);
@@ -259,6 +270,13 @@ test("dedicated logins run operations and monitoring without access to migration
   await save({...candidate,observedAt:new Date(start+400).toISOString(),rows:[]});
   assert.equal((await act({id:nextProposal.id,action:"approved"},approverHeaders)).status,409);
   assert.equal((await act({id:nextProposal.id,action:"rejected"},approverHeaders)).status,201);
+  await admin.query("UPDATE grant_executions SET finished_at=now()-interval '22 minutes',verification_requested_at=NULL WHERE proposal_id=$1",[id]);
+  const oldPartial=await collect(12 * 60000,[]); // observed 18 minutes ago
+  oldPartial.policy=candidate.policy;
+  oldPartial.rows[0].evidence.observations.find(o=>o.kind==="postgres.catalog-select").coverage="partial";
+  await save(oldPartial);
+  assert.equal((await (await poll()).json()).proposal_id,id);
+  assert.equal((await loadProposal()).verification_attempts[0].reason,"inconclusive");
   const incomplete=await collect(Date.now()-start,[]);
   incomplete.policy=candidate.policy;
   incomplete.rows[0].evidence.observations.find(o=>o.kind==="postgres.catalog-select").coverage="partial";
@@ -279,6 +297,8 @@ test("dedicated logins run operations and monitoring without access to migration
   assert.equal(await (await poll()).json(),null);
   const verifiedQueue=await (await proposalQueue(req)).json();
   const verifiedJob=verifiedQueue.proposals.find(p=>p.id===id);
+  assert.equal(verifiedJob.verification_due_at,null);
+  assert.equal(verifiedJob.verification_attempts.length,3);
   assert.equal(verifiedJob.verification_result,"verified_removed");
   assert.equal(verifiedJob.verification_review,verifiedId);
   const history = async () => (await (await incidents(req)).json()).filter(row => row.policy_id === incidentPolicy.id);

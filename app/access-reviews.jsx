@@ -26,6 +26,14 @@ function useReviewData(url, keepWhileRefreshing = false) {
   return url && result && (result.url === url || keepWhileRefreshing) ? result : {};
 }
 
+const attemptLabels = {
+  initial: "First collection request",
+  retry: "Retry after an unanswered request",
+  inconclusive: "Follow-up after inconclusive evidence",
+  legacy: "Last request recorded before the history upgrade",
+};
+const overdue = p => p.verification_due_at && Date.parse(p.verification_due_at) <= Date.parse(p.checked_at);
+
 const activityLabels = {
   take_ownership: "Took ownership",
   investigation: "Investigation",
@@ -89,6 +97,15 @@ export default function AccessReviews() {
   const index = useReviewData(endpoint + "?refresh=" + refresh);
   const incidents = useReviewData("/api/v1/access-incidents?refresh=" + refresh + "-" + activityRefresh, true);
   const proposals = useReviewData("/api/v1/grant-proposals?refresh=" + refresh + "-" + activityRefresh, true);
+  const [overdueOnly, setOverdueOnly] = useState(false);
+  const proposalRows = proposals.data?.proposals ?? [];
+  const lateProposals = proposalRows.filter(overdue);
+  const monitoring = proposalRows.some(p => p.verification_due_at || ["queued","leased"].includes(p.execution_state));
+  useEffect(() => {
+    if (!monitoring) return;
+    const timer = setInterval(() => setRefresh(value => value + 1), 60000);
+    return () => clearInterval(timer);
+  }, [monitoring]);
   const [proposalMessage, setProposalMessage] = useState("");
   const [savingProposal, setSavingProposal] = useState(false);
   async function submitProposal(input) {
@@ -135,8 +152,11 @@ export default function AccessReviews() {
       {proposalMessage && <p role="status">{proposalMessage}</p>}
       {proposals.error && <p role="alert">Grant proposals unavailable. Refresh reviews to retry.</p>}
       {proposals.data?.proposals.length === 0 && <p>No proposals submitted.</p>}
-      {proposals.data?.proposals.map(p => <details key={p.id}>
-        <summary>{p.status} · Remove SELECT from {p.account} on {p.resource.join(".")}</summary>
+      {proposalRows.length > 0 && <label><input type="checkbox" checked={overdueOnly}
+        onChange={event => setOverdueOnly(event.target.checked)} /> Show overdue verifications ({lateProposals.length})</label>}
+      {overdueOnly && proposals.data && lateProposals.length === 0 && <p>No overdue verifications.</p>}
+      {(overdueOnly ? lateProposals : proposalRows).map(p => <details key={p.id}>
+        <summary>{overdue(p) && "Verification overdue · "}{p.status} · Remove SELECT from {p.account} on {p.resource.join(".")}</summary>
         <p>Source {p.source} · Employee {p.employee} · Policy {p.policy_id} v{p.version}</p>
         <p>Proposed by {p.proposer} · {p.created_at}</p>
         <button onClick={() => {setSelected(p.review_id); setBaseline("");}}>View supporting review</button>
@@ -145,6 +165,15 @@ export default function AccessReviews() {
         {p.can_queue && <button disabled={savingProposal} onClick={() => submitProposal({id:p.id,action:"queue"})}>Queue approved removal</button>}
         {p.execution_state && <p>Execution · {(p.verification_result || p.execution_state).replaceAll("_"," ")}
           {p.outcome && " · " + p.outcome.replaceAll("_"," ")}</p>}
+        {p.verification_due_at && <p>Verification due {p.verification_due_at} · {Date.parse(p.next_collection_at) <= Date.parse(p.checked_at)
+          ? "Eligible for collection now" : "Next eligible collection " + p.next_collection_at}</p>}
+        {p.execution_state === "awaiting_verification" && !p.verification_attempts?.length && <p>No collection requests recorded.</p>}
+        {p.verification_attempts?.length > 0 && <details>
+          <summary>Verification collection history</summary>
+          <ol>{p.verification_attempts.map(entry => <li key={entry.requested_at}>
+            {entry.requested_at} · {attemptLabels[entry.reason]}{entry.collector && " · " + entry.collector}
+          </li>)}</ol>
+        </details>}
         {p.verification_review && <button onClick={() => {setSelected(p.verification_review); setBaseline("");}}>View post-change review</button>}
         {p.can_decide && <>
           <button disabled={savingProposal || !p.current} onClick={() => submitProposal({id:p.id,action:"approved"})}>Approve grant removal</button>
