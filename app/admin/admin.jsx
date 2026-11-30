@@ -220,6 +220,63 @@ export default function Admin() {
         )}
       </Panel>
 
+      <Panel title="Evidence retention and legal hold">
+        <p>
+          Set how long each kind of evidence is kept. Older records are deleted once a day, except anything under an active
+          legal hold. Every deletion is recorded in the evidence vault. Leave a period empty to keep that evidence forever.
+        </p>
+        <table>
+          <thead><tr><th>Evidence</th><th>Keep for (days)</th><th>Last changed</th></tr></thead>
+          <tbody>
+            {Object.entries(data.retention.categories).map(([id, label]) => {
+              const p = data.retention.policies.find((x) => x.category === id);
+              return (
+                <tr key={id}>
+                  <td>{label}</td>
+                  <td>
+                    <form onSubmit={(e) => { e.preventDefault(); const v = e.target.elements.days.value.trim(); run({ op: "set_retention", category: id, days: v === "" ? null : Number(v) }); }}>
+                      <input name="days" type="number" min="30" max="3650" defaultValue={p?.days ?? ""} placeholder="forever" style={{ width: 90 }} />{" "}
+                      <button disabled={busy}>Save</button>
+                    </form>
+                  </td>
+                  <td>{p ? when(p.updated_at) + " by " + p.updated_by : "—"}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        <p>
+          <button disabled={busy} onClick={() => run({ op: "retention_preview" }, (r) => setShown({ title: "Retention preview (nothing deleted)",
+            body: r.result.length ? r.result.map((x) => `${data.retention.categories[x.category]}: ${x.purged} would be deleted, ${x.held} held, ${x.referenced} still in use`).join("\n") : "No retention periods are set." }))}>
+            Preview what would be deleted
+          </button>
+        </p>
+        <h3>Legal holds</h3>
+        <form onSubmit={(e) => { e.preventDefault(); const f = e.target.elements; run({ op: "place_hold", name: f.holdName.value, reason: f.holdReason.value,
+          scope: f.holdScope.value === "all" ? "all" : f.holdScope.value + ":" + f.holdTarget.value.trim() }); e.target.reset(); }}>
+          <label>Name <input name="holdName" placeholder="Litigation 2026-14" required /></label>{" "}
+          <label>Covers <select name="holdScope"><option value="all">All evidence</option><option value="employee">One employee</option><option value="source">One source</option></select></label>{" "}
+          <label>Employee ID or source <input name="holdTarget" placeholder="EMP104 or github:acme" /></label>{" "}
+          <label>Reason <input name="holdReason" placeholder="Requested by legal" /></label>{" "}
+          <button disabled={busy}>Place hold</button>
+        </form>
+        <table>
+          <thead><tr><th>Hold</th><th>Covers</th><th>Placed</th><th>Status</th></tr></thead>
+          <tbody>
+            {data.retention.holds.map((h) => (
+              <tr key={h.id}>
+                <td>{h.name}<br /><small>{h.reason}</small></td>
+                <td>{h.scope === "all" ? "All evidence" : h.scope}</td>
+                <td>{when(h.created_at)} by {h.created_by}</td>
+                <td>{h.released_at ? "Released " + when(h.released_at) + " by " + h.released_by : (
+                  <button disabled={busy} onClick={() => confirm("Release hold " + h.name + "?") && run({ op: "release_hold", id: h.id })}>Release</button>
+                )}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Panel>
+
       <Panel title="Settings history">
         <table>
           <thead><tr><th>When</th><th>Who</th><th>Change</th><th>Target</th></tr></thead>

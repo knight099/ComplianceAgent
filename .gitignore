@@ -8,3 +8,4 @@ evidence/
 !/app/api/v1/evidence/
 *.pem
 backups/
+.complyos-admin

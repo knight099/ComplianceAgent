@@ -6,6 +6,28 @@ ComplyOS helps security teams check who still has permission to read sensitive P
 
 *The running dashboard with illustrative collection data. A new installation shows an empty inventory until its first collection.*
 
+## Run it locally with one command
+
+Install [Docker](https://docs.docker.com/get-docker/), then:
+
+```sh
+git clone https://github.com/knight099/ComplianceAgent.git
+cd ComplianceAgent
+./setup.sh
+```
+
+The first run creates private secrets in `.env`, builds and starts everything, and waits until it is healthy. It then prints the address (http://localhost:3000) and an administrator password, shown once. Later runs just start ComplyOS again.
+
+| Command | What it does |
+| --- | --- |
+| `./setup.sh` | Start ComplyOS (first run: secrets and administrator) |
+| `./setup.sh demo` | Start the guided sales demo with sample data |
+| `./setup.sh stop` | Stop everything (data is kept) |
+| `./setup.sh status` | Show what is running |
+| `./setup.sh reset` | Delete all local data and start fresh (asks first) |
+
+On Windows, run it from WSL.
+
 ## Present ComplyOS in five minutes
 
 **For a sales or stakeholder presentation**, run the guided demo. With Node.js 24 installed, run these commands from the repository root and open [the demo](http://127.0.0.1:3100).

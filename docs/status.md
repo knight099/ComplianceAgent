@@ -67,7 +67,7 @@ Status of `main` on 30 November 2026, mapped onto the target architecture. For w
 | Access graph | PostgreSQL role and grant paths, stored per assessment, with row-level security. | Graph across HR, Entra, AWS, GitHub. Time-travel queries. |
 | Policy engine | Policy-to-checklist agent (AI or rules) with citations. JSON evaluator, OPA Rego rule, approved policy registry with effective dates, signed bundles delivered to relays, historical replay. | Rules for controls other than personal-data access. |
 | AI investigator | Incident investigation agent with read-only tools, aliases, citations and proposal-only actions. Aggregate summaries. Audit trail of all AI calls. Planner accuracy harness. | Qualification against a live model on real incidents. Investigation across systems beyond PostgreSQL. |
-| Risk detection and evidence store | Access incidents, owners and notes, collection alerts, evidence receipts, per-organization isolation, and an evidence vault: database-enforced hash chain over all evidence and decisions, signed checkpoints, auditor export and offline verification. | Retention rules and legal hold. |
+| Risk detection and evidence store | Access incidents, owners and notes, collection alerts, evidence receipts, per-organization isolation, and an evidence vault: database-enforced hash chain over all evidence and decisions, signed checkpoints, auditor export and offline verification. | — |
 
 ## Outcomes
 

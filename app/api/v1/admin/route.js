@@ -2,6 +2,7 @@ import { requireOperator } from "../../../../lib/auth.mjs";
 import { readJson } from "../../../../lib/read-json.mjs";
 import { createScimToken, listScimTokens, revokeScimToken, ScimError } from "../../../../lib/scim.mjs";
 import { samlConfig } from "../../../../lib/saml.mjs";
+import { RetentionError, placeHold, releaseHold, retentionStatus, runRetention, setPolicy } from "../../../../lib/retention.mjs";
 import {
   AdminError, adminEvents, connectSystem, connectionStatus, connections, enrollLaptop, inviteOperator, isAdmin,
   listIdentities, revokeIdentity, updateOperator,
@@ -31,6 +32,7 @@ export async function GET(req) {
     catalog: Object.fromEntries(Object.entries(connections).map(([k, c]) => [k, { label: c.label, ask: c.ask }])),
     laptopEnrollment: Boolean(process.env.DEVICE_KEYS_FILE),
     scimTokens: await listScimTokens(operator.organization_id),
+    retention: await retentionStatus(operator.organization_id),
     scimUrl: (process.env.PUBLIC_URL || new URL(req.url).origin).replace(/\/$/, "") + "/scim/v2",
     sso: (() => {
       try {
@@ -58,10 +60,15 @@ export async function POST(req) {
       case "enroll": return reply(await enrollLaptop(operator, value), 201);
       case "create_scim_token": return reply({ name: value.name, token: await createScimToken(operator, value.name) }, 201);
       case "revoke_scim_token": return reply({ revoked: await revokeScimToken(operator, value.name) });
+      case "set_retention": return reply(await setPolicy(operator, value));
+      case "place_hold": return reply(await placeHold(operator, value), 201);
+      case "release_hold": return reply(await releaseHold(operator, value));
+      case "retention_preview": return reply({ result: await runRetention(operator.organization_id, operator.name, true) });
+      case "retention_run": return reply({ result: await runRetention(operator.organization_id, operator.name, false) });
       default: return reply({ error: "Unknown operation" }, 400);
     }
   } catch (e) {
-    if (e instanceof AdminError || e instanceof ScimError) return reply({ error: e.message }, e.status);
+    if (e instanceof AdminError || e instanceof ScimError || e instanceof RetentionError) return reply({ error: e.message }, e.status);
     if (e.code === "23505") return reply({ error: "That name is already in use" }, 409);
     throw e;
   }

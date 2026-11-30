@@ -439,6 +439,26 @@ Each audit report PDF also states the vault's size and head hash at the time it 
 
 Records that existed before the upgrade are added once, in a fixed order, the first time migration 032 runs.
 
+## Evidence retention and legal hold
+
+In **Settings → Evidence retention and legal hold**, an administrator sets how long each kind of evidence is kept, from 30 to 3,650 days:
+- laptop and device evidence;
+- database access reviews;
+- leaver checks;
+- Microsoft 365 sharing reviews;
+- the AI activity log.
+
+Leave a period empty to keep that evidence forever, which is the default. Removing a period never deletes anything.
+
+Once a day, the collection monitor deletes records older than their period, except:
+
+- **Records under an active legal hold.** A hold covers all evidence, one employee (`employee:EMP104`, any record mentioning that ID), or one source (`source:github:acme`). Holds stay until someone releases them.
+- **Records still in use**, for example a database review that an open incident or removal refers to.
+
+**Preview what would be deleted** shows the counts without deleting anything. Each deletion is first written to the evidence vault as a *purge* entry, with the category, period and who ran it. The vault therefore still verifies after authorized deletions, while a record deleted any other way is still reported as tampering. Placing, releasing and changing holds and periods is recorded in the vault too.
+
+Decisions, removals, approvals, issued reports, settings history and the vault itself are not deleted by retention.
+
 ## Health checks and upgrades
 
 `GET /api/health` needs no sign-in. It returns `{"status":"ok","database":"ok"}` with status 200 when the app can reach PostgreSQL, and 503 otherwise. Point your load balancer or uptime monitor at it. The Docker image uses it as its container health check.
