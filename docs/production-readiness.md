@@ -84,7 +84,7 @@ Every AI feature follows the same rules. Each is enforced in code and covered by
 | --- | --- |
 | AI never acts on its own | Agents can only read and recommend. Recommendations come from a fixed list and still go through two-person approval. |
 | Answers are checked | Replies must match a JSON schema. One repair attempt, then the rule-based result is used and labelled. Plans can only use catalog checks and real document lines. Investigator findings without a valid tool citation are removed. |
-| Personal data stays inside | People and accounts are replaced by aliases before reaching the model. Emails, phone numbers, Aadhaar, PAN and keys are masked in documents. Free-text notes are never sent. |
+| Personal data stays inside | A privacy guard inside the model client masks personal data and secrets in every message, for every feature, and cannot be turned off. People and accounts are aliases; team, group and policy names are reduced to the kind of access; notes are never sent; organization name lists can be masked with `AI_REDACT_TERMS_FILE`. A canary test plants personal data from SQL, AWS, GitHub, laptop scans and documents and proves none reaches the model. See [what the AI can see](operator-guide.md#what-the-ai-can-and-cannot-see). |
 | Prompt injection has no effect | Tool results are marked as untrusted data, identifiers are aliased, and no model output can trigger an action. |
 | Bounded cost and time | At most 6 model turns and 10 tool calls per investigation, 30–45 s timeouts, 90 s overall deadline. |
 | Outages degrade gracefully | Retries with backoff on 429 and 5xx (honours `Retry-After`). Circuit breaker after 5 failures. `AI_DISABLED=1` turns every model call off. Rule fallbacks keep each feature working. |

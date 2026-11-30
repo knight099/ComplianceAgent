@@ -60,6 +60,7 @@ export async function POST(req) {
     mode: result.mode,
     outcome: result.fallback ? "fallback: " + result.fallback : "ok",
     modelCalls: result.modelCalls ?? 0,
+    masked: result.masked ?? 0,
     latencyMs: Date.now() - started,
     requestId: req.headers.get("x-request-id"),
   });

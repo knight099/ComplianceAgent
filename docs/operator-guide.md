@@ -133,6 +133,28 @@ The model sees people and database accounts only as aliases such as `Person-1` a
 
 API: `POST /api/v1/access-incidents/investigate` with `{"review","employee","resource"}` and optionally `provider`, `model` and `key`.
 
+## What the AI can and cannot see
+
+Every model call goes through one privacy guard inside the model client. No feature can skip it, and it cannot be turned off.
+
+| Source | What reaches the model | What never reaches the model |
+| --- | --- | --- |
+| PostgreSQL access reviews | Outcome (for example excess access), expected and observed access level, data classification, number and type of grant paths, freshness | Employee IDs, database role names (replaced by `Person-1`, `Account-1`), table contents, salaries or any row data |
+| HR | Employment status (active or terminated), how fresh the HR file is | Names, employee IDs, HR record contents |
+| GitHub and AWS IAM | Whether access remains and the kind of access (team membership, active access key, console password, attached policy) | Logins, IAM user names, team, group and policy names, key IDs, AWS account numbers |
+| Laptop content scans | Nothing is sent to AI today. The scan itself never collects file contents or matched values. | Files, file names, matched values |
+| Policy documents (audit plan) | The policy text, with personal data masked | Emails, phones, Aadhaar, PAN, card numbers, keys and passwords in the text |
+| Incident notes | Nothing | Free-text notes are never sent |
+| AI summary | Count ranges such as `10-49` | Exact counts, IDs, timestamps |
+
+**The guard masks**, in every message and tool result: email addresses, phone numbers, Aadhaar (checksum-checked), PAN, payment cards (Luhn-checked), US SSN, IBAN, 12-digit account numbers, IP addresses, private keys, AWS keys, GitHub, Slack and JWT tokens, bearer tokens, passwords in connection strings, and `password=` / `api_key=` style values. It also masks every real identifier from the case (employee IDs, roles, logins, IAM users, operator names), in case one appears somewhere unexpected.
+
+**Names.** People's names have no fixed pattern. To mask them in policy documents or anywhere else, put a list of names (one per line, for example exported from HR) in a file inside the app's data volume and set `AI_REDACT_TERMS_FILE`, for example `/app/.data/redact-terms.txt`.
+
+**Proof.** The test `tests/privacy-guard.test.mjs` plants an email, phone number, Aadhaar, PAN, card, SSN, IBAN, AWS account and key, GitHub token, JWT, database password, IP address, employee ID, database role, GitHub login, IAM user, operator name and a person's name in SQL evidence, AWS and GitHub results, laptop-scan text and policy documents. It then checks that none of them appear in any request sent to the model.
+
+The **AI activity log** shows how many values were masked in each request.
+
 ## Review and control AI use
 
 - **AI activity log.** Operations → AI activity log, or `GET /api/v1/ai-activity`. It lists every AI request in your organization: who made it, the operation, model, result and duration. Prompts, replies and keys are not stored.
