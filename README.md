@@ -121,7 +121,7 @@ The planned consolidated report will show findings, supporting evidence and cove
 | Remote management | Microsoft Configuration Manager, ManageEngine, Tanium | IT can distribute the collector scripts through its existing deployment process. Native inventory and remote-action connectors are planned. |
 | VPN / Zero Trust | Zscaler, GlobalProtect, Netskope | Native connectors for device posture and network access decisions are planned. |
 | IT asset management | ServiceNow, Lansweeper | Export the issued laptops in scope and convert the export to the dated inventory JSON used below. Native APIs are planned. [Inventory file format](docs/laptop-audit.md#run-the-intune-audit) |
-| Security monitoring (SIEM) | Splunk, Microsoft Sentinel | To forward collection-health alerts, configure `ALERT_WEBHOOK_URL` and `ALERT_WEBHOOK_SECRET` on the monitor. Your receiver must verify the signature and forward the event to your SIEM. Native Splunk and Sentinel connectors are planned. [Webhook setup](docs/read-only-pilot.md#deliver-transitions-to-an-approved-webhook) |
+| Security monitoring (SIEM) and ticketing | Splunk, Microsoft Sentinel, ServiceNow, Jira | Native integrations: the event stream goes to Splunk and Sentinel. Alerts and access removals become tickets that update and close themselves. [Integrations](docs/integrations.md) |
 
 **Run an Intune laptop audit.** On the relay host, use Node.js 24 and supply a Microsoft Graph token in `INTUNE_ACCESS_TOKEN` with the read-only permission `DeviceManagementManagedDevices.Read.All`. Prepare an inventory with the export time, each issued laptop’s asset ID and its Entra device ID where known. From the repository root, run:
 
@@ -166,6 +166,7 @@ Check the first signed bundle or upload receipt for the enrolled device. A macOS
 - [Operations runbook: HTTPS, backups, restore, upgrades](docs/runbook.md)
 - [Host ComplyOS for several customers](docs/hosting.md)
 - [High availability and monitoring](docs/high-availability.md)
+- [SIEM and ticketing integrations](docs/integrations.md)
 - [Install the Go relay](agent/README.md) · [macOS laptops](docs/laptop-audit.md#macos-laptops)
 - [Build an audit plan from your policies with AI](docs/operator-guide.md#build-an-audit-plan-from-policies)
 - [Audit laptop encryption, check vendor coverage and install the IT collector](docs/laptop-audit.md)

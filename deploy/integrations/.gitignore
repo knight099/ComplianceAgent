@@ -1,0 +1,5 @@
+# Your integrations file and secret files stay on the server.
+*
+!.gitignore
+!example.json
+!sentinel-dcr.json

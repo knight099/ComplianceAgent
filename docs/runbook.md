@@ -32,7 +32,9 @@ Write routes are rate-limited per client address: 60 relay uploads, 120 device u
 
 ## Monitor
 
-Set `METRICS_TOKEN` and use the Prometheus setup in `deploy/monitoring/`, which has 12 ready alert rules. See [high availability and monitoring](high-availability.md).
+Set `METRICS_TOKEN` and use the Prometheus setup in `deploy/monitoring/`, which has 13 ready alert rules. See [high availability and monitoring](high-availability.md).
+
+SIEM and ticketing delivery: `docker compose exec collection-monitor node scripts/integrations.mjs status`, or **Settings → SIEM and ticketing**. See [integrations](integrations.md).
 
 ## Back up
 

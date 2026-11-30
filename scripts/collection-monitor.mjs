@@ -3,6 +3,8 @@ import { sweep } from "../lib/collection-alerts.mjs";
 import { database } from "../lib/store.mjs";
 import { webhookConfig, deliverNext } from "../lib/alert-webhook.mjs";
 import { runRetention } from "../lib/retention.mjs";
+import { loadIntegrations } from "../lib/integrations.mjs";
+import { runIntegrations } from "../lib/integration-sync.mjs";
 const organization = process.env.COMPLYOS_MONITOR_ORGANIZATION ?? "installation";
 const config = webhookConfig(
   process.env.ALERT_WEBHOOK_URL,
@@ -10,6 +12,14 @@ const config = webhookConfig(
   organization,
 );
 const once = process.argv.includes("--once");
+// SIEM and ticketing integrations. A configuration error is reported but does not stop alerting.
+let integrations = [];
+try {
+  integrations = loadIntegrations();
+  if (integrations.length) console.log(JSON.stringify({ message: "integrations enabled", organization, integrations: integrations.map((c) => c.id + ":" + c.type) }));
+} catch (e) {
+  console.error(JSON.stringify({ level: "error", message: "integrations disabled: " + e.message, organization }));
+}
 // Several monitors may run for failover; a session-level advisory lock lets exactly one work.
 const lockClient = once ? null : await database().connect();
 async function leader() {
@@ -38,6 +48,16 @@ try {
     } catch (e) {
       if (once) throw e;
       console.error("Collection monitor sweep failed:", e.code || e.name);
+    }
+    if (integrations.length) {
+      try {
+        for (const r of await runIntegrations(organization, integrations))
+          if (r.error) console.error(JSON.stringify({ level: "error", message: "integration delivery failed", organization, integration: r.id, error: r.error }));
+          else if (r.sent) console.log(JSON.stringify({ message: "integration delivered", organization, integration: r.id, items: r.sent }));
+      } catch (e) {
+        if (once) throw e;
+        console.error("Integration run failed:", e.code || e.name);
+      }
     }
     // Apply the retention policy once a day (no policy configured means nothing is deleted).
     if (!once && Date.now() - lastRetention > 24 * 3600 * 1000) {

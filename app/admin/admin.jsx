@@ -297,6 +297,30 @@ export default function Admin() {
         </table>
       </Panel>
 
+      <Panel title="SIEM and ticketing">
+        <p>
+          Splunk and Microsoft Sentinel receive every evidence-vault entry and collection alert. ServiceNow and Jira get a ticket
+          for each open alert and each access removal, updated at every step and closed when it is resolved, verified, rejected
+          or expired. The collection monitor delivers them every minute. Configure them in the integrations file (see docs/integrations.md).
+        </p>
+        {data.integrations?.length ? (
+          <table>
+            <thead><tr><th>Integration</th><th>Delivered</th><th>Last success</th><th>Open tickets</th><th>Status</th></tr></thead>
+            <tbody>
+              {data.integrations.map((i) => (
+                <tr key={i.id}>
+                  <td>{i.id} <small>({i.kind})</small></td>
+                  <td>{i.sent}</td>
+                  <td>{when(i.last_success_at)}</td>
+                  <td>{["servicenow", "jira"].includes(i.kind) ? i.open_tickets : "—"}</td>
+                  <td>{i.consecutive_failures ? <span style={{ color: "var(--critical)" }}>Failing ({i.consecutive_failures}): {i.last_error}</span> : "OK"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : <p><small>No integrations have run yet.</small></p>}
+      </Panel>
+
       <Panel title="Settings history">
         <table>
           <thead><tr><th>When</th><th>Who</th><th>Change</th><th>Target</th></tr></thead>

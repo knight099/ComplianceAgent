@@ -24,6 +24,11 @@ die() { echo "error: $*" >&2; exit 1; }
 valid() { [[ "$1" =~ ^[a-z][a-z0-9-]{1,30}$ ]] || die "customer names use lowercase letters, digits and dashes (2-31 characters)"; }
 tc() { # docker compose for one customer
   local t=$1; shift
+  # Each customer has its own integrations folder (SIEM and ticketing settings and secrets).
+  if [ -f "$root/tenants/$t/.env" ] && ! grep -q '^INTEGRATIONS_DIR=' "$root/tenants/$t/.env"; then
+    install -d -m 755 "$root/tenants/$t/integrations"
+    echo "INTEGRATIONS_DIR=$root/tenants/$t/integrations" >> "$root/tenants/$t/.env"
+  fi
   docker compose --project-directory "$repo" --env-file "$root/tenants/$t/.env" -p "complyos-$t" \
     -f "$repo/compose.yaml" -f "$repo/deploy/hosted/tenant.override.yaml" "$@"
 }

@@ -8,6 +8,7 @@ import {
   AdminError, adminEvents, connectSystem, connectionStatus, connections, enrollLaptop, inviteOperator, isAdmin,
   listIdentities, revokeIdentity, updateOperator,
 } from "../../../../lib/admin.mjs";
+import { integrationStatus } from "../../../../lib/integration-sync.mjs";
 
 export const dynamic = "force-dynamic";
 const reply = (body, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -35,6 +36,7 @@ export async function GET(req) {
     scimTokens: await listScimTokens(operator.organization_id),
     retention: await retentionStatus(operator.organization_id),
     relayKeys: await listRelayKeys(operator.organization_id),
+    integrations: await integrationStatus(operator.organization_id).catch(() => []),
     scimUrl: (process.env.PUBLIC_URL || new URL(req.url).origin).replace(/\/$/, "") + "/scim/v2",
     sso: (() => {
       try {

@@ -48,8 +48,11 @@ services:
       COMPLYOS_MONITOR_ORGANIZATION: ${COMPLYOS_MONITOR_ORGANIZATION:-installation}
       ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
       ALERT_WEBHOOK_SECRET: ${ALERT_WEBHOOK_SECRET:-}
+      INTEGRATIONS_FILE: ${INTEGRATIONS_FILE:-}
+      PUBLIC_URL: ${PUBLIC_URL:-}
       DATABASE_URL: postgres://complyos_worker:${WORKER_DB_PASSWORD:?set WORKER_DB_PASSWORD}@db/complyos
     command: ["node", "scripts/collection-monitor.mjs"]
+    volumes: ["${INTEGRATIONS_DIR:-./deploy/integrations}:/etc/complyos/integrations:ro"]
     healthcheck: {disable: true}
     restart: unless-stopped
     depends_on:

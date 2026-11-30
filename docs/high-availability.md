@@ -56,7 +56,7 @@ echo "$METRICS_TOKEN" > deploy/monitoring/metrics-token
 docker compose -f compose.yaml -f compose.ha.yaml -f deploy/monitoring/compose.monitoring.yaml up -d
 ```
 
-`alerts.yml` has 12 alerts, all validated with `promtool`:
+`alerts.yml` has 13 alerts, all validated with `promtool`:
 - an app replica down, or no replica up;
 - database down, or its connection pool exhausted;
 - event loop overloaded;
@@ -65,7 +65,8 @@ docker compose -f compose.yaml -f compose.ha.yaml -f deploy/monitoring/compose.m
 - executors repeatedly losing contact;
 - an overdue verification;
 - no relay reporting for 24 hours;
-- the evidence vault not sealed for 2 days.
+- the evidence vault not sealed for 2 days;
+- SIEM or ticketing delivery failing for 30 minutes.
 
 Point `alertmanager.yml` at your on-call tool. Logs are already JSON with request IDs, so they can go straight into your log platform.
 

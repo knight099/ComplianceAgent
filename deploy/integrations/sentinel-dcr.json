@@ -1,0 +1,194 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "description": "ComplyOS_CL table, data collection endpoint and rule for the ComplyOS Sentinel integration."
+  },
+  "parameters": {
+    "workspaceName": {
+      "type": "string",
+      "metadata": {
+        "description": "Log Analytics workspace that Microsoft Sentinel uses"
+      }
+    },
+    "location": {
+      "type": "string",
+      "defaultValue": "[resourceGroup().location]"
+    },
+    "retentionInDays": {
+      "type": "int",
+      "defaultValue": 365
+    }
+  },
+  "variables": {
+    "stream": "Custom-ComplyOS_CL",
+    "workspaceId": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]"
+  },
+  "resources": [
+    {
+      "type": "Microsoft.OperationalInsights/workspaces/tables",
+      "apiVersion": "2022-10-01",
+      "name": "[concat(parameters('workspaceName'), '/ComplyOS_CL')]",
+      "properties": {
+        "retentionInDays": "[parameters('retentionInDays')]",
+        "schema": {
+          "name": "ComplyOS_CL",
+          "columns": [
+            {
+              "name": "TimeGenerated",
+              "type": "datetime"
+            },
+            {
+              "name": "EventId",
+              "type": "string"
+            },
+            {
+              "name": "Category",
+              "type": "string"
+            },
+            {
+              "name": "Action",
+              "type": "string"
+            },
+            {
+              "name": "Severity",
+              "type": "string"
+            },
+            {
+              "name": "Organization",
+              "type": "string"
+            },
+            {
+              "name": "Actor",
+              "type": "string"
+            },
+            {
+              "name": "Subject",
+              "type": "string"
+            },
+            {
+              "name": "Details",
+              "type": "dynamic"
+            },
+            {
+              "name": "VaultSeq",
+              "type": "long"
+            },
+            {
+              "name": "EntryHash",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Insights/dataCollectionEndpoints",
+      "apiVersion": "2022-06-01",
+      "name": "complyos-dce",
+      "location": "[parameters('location')]",
+      "properties": {
+        "networkAcls": {
+          "publicNetworkAccess": "Enabled"
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Insights/dataCollectionRules",
+      "apiVersion": "2022-06-01",
+      "name": "complyos-dcr",
+      "location": "[parameters('location')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.OperationalInsights/workspaces/tables', parameters('workspaceName'), 'ComplyOS_CL')]",
+        "[resourceId('Microsoft.Insights/dataCollectionEndpoints', 'complyos-dce')]"
+      ],
+      "properties": {
+        "dataCollectionEndpointId": "[resourceId('Microsoft.Insights/dataCollectionEndpoints', 'complyos-dce')]",
+        "streamDeclarations": {
+          "Custom-ComplyOS_CL": {
+            "columns": [
+              {
+                "name": "TimeGenerated",
+                "type": "datetime"
+              },
+              {
+                "name": "EventId",
+                "type": "string"
+              },
+              {
+                "name": "Category",
+                "type": "string"
+              },
+              {
+                "name": "Action",
+                "type": "string"
+              },
+              {
+                "name": "Severity",
+                "type": "string"
+              },
+              {
+                "name": "Organization",
+                "type": "string"
+              },
+              {
+                "name": "Actor",
+                "type": "string"
+              },
+              {
+                "name": "Subject",
+                "type": "string"
+              },
+              {
+                "name": "Details",
+                "type": "dynamic"
+              },
+              {
+                "name": "VaultSeq",
+                "type": "long"
+              },
+              {
+                "name": "EntryHash",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "destinations": {
+          "logAnalytics": [
+            {
+              "workspaceResourceId": "[variables('workspaceId')]",
+              "name": "workspace"
+            }
+          ]
+        },
+        "dataFlows": [
+          {
+            "streams": [
+              "Custom-ComplyOS_CL"
+            ],
+            "destinations": [
+              "workspace"
+            ],
+            "transformKql": "source",
+            "outputStream": "Custom-ComplyOS_CL"
+          }
+        ]
+      }
+    }
+  ],
+  "outputs": {
+    "endpoint": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Insights/dataCollectionEndpoints', 'complyos-dce'), '2022-06-01').logsIngestion.endpoint]"
+    },
+    "ruleId": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Insights/dataCollectionRules', 'complyos-dcr'), '2022-06-01').immutableId]"
+    },
+    "ruleResourceId": {
+      "type": "string",
+      "value": "[resourceId('Microsoft.Insights/dataCollectionRules', 'complyos-dcr')]"
+    }
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "integrations": [
+    {
+      "id": "splunk",
+      "type": "splunk",
+      "url": "https://splunk.example.com:8088",
+      "tokenFile": "/etc/complyos/integrations/splunk-hec-token",
+      "index": "compliance"
+    },
+    {
+      "id": "sentinel",
+      "type": "sentinel",
+      "tenantId": "00000000-0000-0000-0000-000000000000",
+      "clientId": "11111111-1111-1111-1111-111111111111",
+      "clientSecretFile": "/etc/complyos/integrations/sentinel-client-secret",
+      "endpoint": "https://complyos-dce-abcd.westeurope-1.ingest.monitor.azure.com",
+      "ruleId": "dcr-00000000000000000000000000000000",
+      "stream": "Custom-ComplyOS_CL"
+    },
+    {
+      "id": "servicenow",
+      "type": "servicenow",
+      "url": "https://acme.service-now.com",
+      "username": "complyos.integration",
+      "passwordFile": "/etc/complyos/integrations/servicenow-password",
+      "table": "incident",
+      "assignmentGroup": "Information Security",
+      "resolveFields": { "state": "6", "close_code": "Solution provided" }
+    },
+    {
+      "id": "jira",
+      "type": "jira",
+      "url": "https://acme.atlassian.net",
+      "email": "complyos-bot@acme.com",
+      "tokenFile": "/etc/complyos/integrations/jira-api-token",
+      "project": "SEC",
+      "issueType": "Task",
+      "subjects": ["access_removal"],
+      "identifiers": true
+    }
+  ]
+}

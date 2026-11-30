@@ -74,7 +74,7 @@ The guided demo promises these. Build them first so the product matches the demo
 | 3.6 ✅ | Data discovery: automatic classification of PostgreSQL tables and SharePoint/OneDrive libraries on the relay (names and sampled values, categories only), with unreviewed sensitive tables flagged. |
 | 3.7 ✅ | Framework mapping: SOC 2, ISO 27001:2022, PCI DSS 4.0 and DPDP built in, with live coverage in the app and audit report; RBI and other frameworks via organization-uploaded mappings (template provided). |
 | 3.8 ✅ | High availability: stateless replicas behind a health-checked load balancer, monitor failover, database-backed device keys, documented RPO/RTO with managed PostgreSQL; Prometheus metrics, Caddy HTTP metrics and 12 alert rules; failover tested in CI with zero failed requests. Distributed tracing not added. |
-| 3.9 | Native SIEM and ticketing: Splunk, Sentinel, ServiceNow, Jira |
+| 3.9 ✅ | Native SIEM and ticketing: Splunk HEC and Sentinel (Logs Ingestion API, ARM template) receive the evidence-vault and alert stream. ServiceNow and Jira tickets follow every alert and removal to closure, without duplicates after a crash. Retries back off, and status shows in Settings and metrics. Still to do: qualification on customer instances. |
 
 ## AI robustness
 

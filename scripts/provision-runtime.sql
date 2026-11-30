@@ -28,4 +28,4 @@ GRANT EXECUTE ON FUNCTION public.authenticate_session(text), public.authenticate
 GRANT EXECUTE ON FUNCTION public.relay_enroll(text,text,text,text,text), public.authenticate_relay_key(text,text) TO complyos_app;
 GRANT EXECUTE ON FUNCTION public.device_key(text), public.metrics_snapshot() TO complyos_app;
 GRANT complyos_evidence, complyos_assessment, complyos_alert_reader TO complyos_app WITH INHERIT FALSE;
-GRANT complyos_monitor, complyos_delivery TO complyos_worker WITH INHERIT FALSE;
+GRANT complyos_monitor, complyos_delivery, complyos_integration TO complyos_worker WITH INHERIT FALSE;

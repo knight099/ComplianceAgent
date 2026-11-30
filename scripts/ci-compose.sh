@@ -59,6 +59,18 @@ test "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $RELAY_
 read_api /api/v1/classifications | jq -e 'any(.[]; .source == "ci-source" and .unreviewedSensitive == ["public.customers"])'
 docker compose exec -T collection-monitor node scripts/collection-monitor.mjs --once
 read_api /api/collection-alerts | jq -e '.checked_at != null'
+# SIEM delivery works with the monitor's own database login (vault events reach a stub Splunk).
+docker compose exec -T collection-monitor node --input-type=module -e '
+import { runIntegrations } from "./lib/integration-sync.mjs";
+const seen = [];
+const fetchImpl = async (url, o) => { seen.push(...o.body.split("\n").map((l) => JSON.parse(l).event)); return new Response("{\"code\":0}"); };
+const [r] = await runIntegrations("installation", [{ id: "ci-splunk", type: "splunk", url: "https://splunk.invalid", token: "t", sourcetype: "complyos:event", history: true }], { fetchImpl });
+if (r.error || !r.sent || !seen.some((e) => e.category === "evidence")) { console.error(JSON.stringify(r)); process.exit(1); }
+const [again] = await runIntegrations("installation", [{ id: "ci-splunk", type: "splunk", url: "https://splunk.invalid", token: "t", sourcetype: "complyos:event", history: true }], { fetchImpl });
+if (again.sent !== 0) process.exit(1);
+console.log("integrations: delivered", r.sent, "events");
+process.exit(0);'
+test "$(docker compose exec -T db psql -U complyos -tAc "SELECT sent>0 AND consecutive_failures=0 FROM integration_status WHERE integration='ci-splunk'")" = t
 docker compose down
 start
 read_api /api/v1/assessments | jq -e --arg id "$id" 'any(.[]; .id == $id and .source == "ci-source")'
