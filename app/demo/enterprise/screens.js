@@ -16,7 +16,5 @@ export const demoScreens = {
 };
 
 export function demoLink(screen) {
-  return (
-    "/demo/enterprise" + (screen === "overview" ? "" : "?screen=" + screen)
-  );
+  return "/demo/enterprise" + (screen === "overview" ? "" : "/" + screen);
 }

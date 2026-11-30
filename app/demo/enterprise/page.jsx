@@ -1,8 +1,11 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import Session from "./session";
-export const dynamic = "force-dynamic";
+import { demoLink, demoScreens } from "./screens";
+
 export default async function Page({ searchParams }) {
   if (process.env.COMPLYOS_MOCK_DEMO !== "1") notFound();
   const { screen } = await searchParams;
-  return <Session screen={screen || "overview"} />;
+  if (Object.hasOwn(demoScreens, screen) && screen !== "overview")
+    redirect(demoLink(screen));
+  return <Session screen="overview" />;
 }

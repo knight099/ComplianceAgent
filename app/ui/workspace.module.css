@@ -53,3 +53,7 @@
   .layout { display: block; min-height: 0; }
   .content { padding: 0; }
 }
+
+.demoLabel { color: var(--muted); font-size: 13px; margin-right: 8px; }
+.navigation a[aria-current="page"] { box-shadow: inset 3px 0 var(--passing); }
+@media (max-width: 360px) { .demoLabel { font-size: 11px; } }
