@@ -130,6 +130,12 @@ Check the first signed bundle or upload receipt for the enrolled device. A macOS
 | AI model | Configure approved endpoints in `AI_ENDPOINTS` and model IDs in `AI_MODELS` on the app. In **AI Copilot**, select the provider and model, enter the key if required, and choose **Test connection**. [Model setup](docs/operator-guide.md#connect-your-own-model) |
 | Enterprise operator sign-in | Configure the issuer, API audience, signing-key URL and operator memberships in `OIDC_CONFIG_FILE`, set `AUTH_MODE=oidc` and recreate the app. Browser sign-in also requires a configured login gateway. [OIDC and gateway setup](docs/operator-guide.md#use-an-enterprise-identity-provider-for-operator-apis) |
 
+## Project status
+
+![ComplyOS architecture coloured by build status](docs/diagrams/architecture-status.svg)
+
+[What is built today](docs/status.md) · [Production readiness and build plan](docs/production-readiness.md)
+
 ## Guides
 
 - [Audit laptop encryption, check vendor coverage and install the IT collector](docs/laptop-audit.md)

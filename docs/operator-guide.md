@@ -116,6 +116,17 @@ Set `RELAY_SPOOL_DIR` to persistent storage accessible only to the relay service
 
 The relay queries PostgreSQL catalogs and does not read table contents or modify privileges. This implementation is for one organization per deployment. Separate databases, ingestion credentials and operator credentials are required for independent organizations. OIDC, per-relay PKI and approved remediation are future work.
 
+## Health checks and upgrades
+
+`GET /api/health` needs no sign-in. It returns `{"status":"ok","database":"ok"}` with status 200 when the app can reach PostgreSQL, and 503 otherwise. Point your load balancer or uptime monitor at it. The Docker image uses it as its container health check.
+
+The app container runs as the unprivileged `node` user. After upgrading an installation whose `evidence` volume was created by an older root-run image, change its owner once:
+
+```sh
+docker compose run --rm --user root --entrypoint chown app -R node:node /app/.data
+docker compose up -d
+```
+
 ## Verification
 
 Run `npm test` for signed-bundle checks and a PostgreSQL-backed role membership, revocation and migration test. Run `npm run build` for the application build.

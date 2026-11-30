@@ -13,7 +13,11 @@ This review draws on public product screenshots, vendor help pages and published
 | Sprinto | Control Health groups results into setup, work needed and readiness. Its Monitoring table gives operators filters and check-level actions. | Give missing evidence its own visible state and route it to the person who can refresh the source. Show a small set of actionable checks with an understandable scope. [Control Health](https://docs.sprinto.com/dashboard/control-health-dashboard) · [Monitoring table](https://docs.sprinto.com/monitoring/dashboard-actions/working-with-the-monitoring-table) |
 | Veza | Access Intelligence leads with risks and their severity. Access Reviews show how access is granted, prior decisions and scoped remediation. The published features also describe verification of revoked access. | Open a focused case with human-readable access paths, then offer a graph for deeper investigation. Put the approval, execution and independent verification in one timeline. [Dashboard example](https://cdn.veza.com/content/uploads/Access-Intelligence.pdf) · [Access Reviews](https://veza.com/wp-content/uploads/2025/04/Access-Reviews-Veza-Mar-2025.pdf) |
 
-## Current ComplyOS experience
+## Status (30 November 2026)
+
+The guided demo now implements the P0 and P1 items below as a six-step story (policies, plan, audit, findings, fix and verify, report). One change from this plan: the demo **starts at step 1 instead of a pre-seeded audit**, so presenters tell the story in order. The remaining work is applying the same flow to the live workspace with real APIs ([item 2.9](production-readiness.md#stage-2--paid-launch-target-23-months)) and running the five-user usability test below. The sections that follow are the original review.
+
+## Current ComplyOS experience (before the guided demo)
 
 The mock workspace now supports a complete offboarding case on one page. Its home screen starts before an audit, so a first-time visitor has to run it before seeing a concrete issue. Results and actions are still organized around a single case, and outstanding file-sharing and device findings appear as text. Policy citations, original findings and action history are nested under the same disclosure. Export leads to a JSON file, which is useful for tooling and harder to present to a manager. These findings come from the current screen and workflow implementation. [Mock workspace](../app/demo/enterprise/session.jsx) · [Presenter guide](live-demo.md#fully-simulated-enterprise-presentation)
 

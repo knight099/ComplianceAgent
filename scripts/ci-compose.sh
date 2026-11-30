@@ -21,6 +21,8 @@ read_api() {
 docker compose build
 start
 read_api /api/v1/assessments | jq -e 'length == 0'
+curl -fsS "$base/api/health" | jq -e '.status == "ok" and .database == "ok"'
+test "$(docker compose exec -T app id -u)" != 0
 id=$(cat /proc/sys/kernel/random/uuid)
 body=$(jq -nc --arg id "$id" --arg now "$(date -u +%FT%TZ)" \
   '{id:$id,source:"ci-source",observed:$now,policy:"hr.postgres.offboarding/v1",results:[{employeeId:"ci-employee",role:"ci-role",resource:"ci-table",decision:"RETAINED",evidence:{}}]}')

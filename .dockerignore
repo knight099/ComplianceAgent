@@ -5,3 +5,7 @@ node_modules
 evidence
 .env*
 *.pem
+docs
+tests
+*.md
+!README.md

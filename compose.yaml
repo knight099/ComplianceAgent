@@ -6,6 +6,7 @@ services:
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD}
       WORKER_DB_PASSWORD: ${WORKER_DB_PASSWORD:?set WORKER_DB_PASSWORD}
     command: ["node", "scripts/migrate.mjs", "--provision-runtime"]
+    healthcheck: {disable: true}
     depends_on:
       db: {condition: service_healthy}
   app:
@@ -29,6 +30,7 @@ services:
       RELAY_TOKEN: ${RELAY_TOKEN:-}
       DEVICE_KEYS_FILE: /app/.data/devices.json
     volumes: ["evidence:/app/.data"]
+    restart: unless-stopped
     depends_on:
       migrate: {condition: service_completed_successfully}
   collection-monitor:
@@ -39,6 +41,7 @@ services:
       ALERT_WEBHOOK_SECRET: ${ALERT_WEBHOOK_SECRET:-}
       DATABASE_URL: postgres://complyos_worker:${WORKER_DB_PASSWORD:?set WORKER_DB_PASSWORD}@db/complyos
     command: ["node", "scripts/collection-monitor.mjs"]
+    healthcheck: {disable: true}
     restart: unless-stopped
     depends_on:
       migrate: {condition: service_completed_successfully}

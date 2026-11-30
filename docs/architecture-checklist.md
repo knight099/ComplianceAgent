@@ -75,6 +75,7 @@ Read top down alongside the [2.0 system design](complyos-2-system-design.md). Ea
 - [x] Authenticate operators and relays, support credential revocation and gate model use by role. [Authentication](../lib/auth.mjs)
 - [ ] Add enterprise IdP, least-privilege tenant roles, separation of duties, scoped secrets, API limits, security audit logs, supply-chain checks and workload identity.
 - [x] Package single-installation development deployment in Docker Compose. [Deployment definition](../compose.yaml)
+- [x] Run the app image as a non-root user with production dependencies only, a database-backed `/api/health` probe and security headers. Verified by the Compose CI check. [Dockerfile](../Dockerfile) · [Health route](../app/api/health/route.js)
 - [ ] Validate managed AWS and self-hosted editions, network boundaries, secrets, backups, restoration, residency and updates. Assess offline distribution for air-gapped customers.
 
 ## 22–24. Capacity, observability and repository structure
@@ -92,6 +93,8 @@ Read top down alongside the [2.0 system design](complyos-2-system-design.md). Ea
 - [ ] Complete the authorized read-only enterprise pilot, reconcile findings with the data owner and record measured coverage, security, recovery and performance results.
 
 ## Ordered engineering queue
+
+The launch-ordered queue is now in [production-readiness.md](production-readiness.md#launch-checklist). The list below records the original engineering sequence.
 
 1. [x] HR intake, Entra identity corroboration and SOP-based access review.
 2. [x] Migrate the operations assessment read to the documented v1 endpoint and verify backward compatibility.

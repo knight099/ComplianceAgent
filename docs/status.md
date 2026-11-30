@@ -1,0 +1,82 @@
+# What is built today
+
+Status of `main` on 30 November 2026, mapped onto the target architecture. For what comes next, see the [production readiness plan](production-readiness.md).
+
+![ComplyOS architecture coloured by build status](diagrams/architecture-status.svg)
+
+**Status words used below**
+
+- **Live**: works against a real system and is covered by automated tests.
+- **Fixture-tested**: code is complete and tested against recorded API responses. It has not yet been qualified on a real customer tenant.
+- **Import only**: evidence can be imported from a CLI or scanner output, but it does not feed access reviews or findings.
+- **Demo only**: shown in the guided demo with sample data. No product code exists.
+- **Not started**.
+
+## Connections (enterprise systems)
+
+| Layer in diagram | System | Status | Where |
+| --- | --- | --- | --- |
+| HR / IAM | HR export (CSV or JSON, any HRIS) | Live | `connectors/hr` |
+| HR / IAM | Microsoft Entra ID (employee-ID match) | Fixture-tested | `connectors/entra` |
+| HR / IAM | Saviynt (approvals, exceptions) | Fixture-tested | `connectors/saviynt` |
+| HR / IAM | Workday, Darwinbox APIs | Not started (use CSV export) | |
+| HR / IAM | Okta, on-premises Active Directory, SailPoint | Not started | |
+| Databases | PostgreSQL (grants, inherited roles, column grants) | Live | `connectors/postgres` |
+| Databases | MySQL, SQL Server, Oracle, Snowflake, BigQuery | Not started | |
+| Cloud / SaaS | AWS IAM (sandbox group membership) | Import only | `scripts/evidence.mjs aws` |
+| Cloud / SaaS | GitHub (branch protection) | Import only | `scripts/evidence.mjs github` |
+| Cloud / SaaS | Trivy, Prowler scan results | Import only | `scripts/evidence.mjs` |
+| Cloud / SaaS | AWS IAM and S3 access paths, GitHub org/team access | Not started | |
+| Cloud / SaaS | Microsoft 365 (SharePoint and OneDrive sharing) | Demo only | |
+| Endpoints | Microsoft Intune (encryption, check-in) | Fixture-tested | `connectors/intune` |
+| Endpoints | Windows collector (local admins, BitLocker) | Live | `collectors/windows.ps1` |
+| Endpoints | Linux collector (sudo and wheel members) | Live | `collectors/linux.py` |
+| Endpoints | macOS collector, Jamf, CrowdStrike, Defender | Not started | |
+| Alerts out | Signed webhook (to SIEM, Slack and similar) | Live | `lib/alert-webhook.mjs` |
+| Alerts out | Native Splunk, Sentinel, ServiceNow, Jira | Not started | |
+
+## Agents and background workers
+
+| Agent | What it does | Status |
+| --- | --- | --- |
+| Relay (Node) | Runs inside the customer network. Reads HR, Entra and PostgreSQL read-only, builds the assessment, queues it encrypted and uploads it. | Live · `relay/run.mjs` |
+| Access report agent | Compares observed grants with the approved policy and exceptions. Can use the OPA rule and signed policy bundles. | Live · `relay/access-report.mjs` |
+| Grant executor | Removes one approved PostgreSQL SELECT grant with a scoped credential and writes a receipt. | Live (PostgreSQL only) · `relay/execute-grant.mjs` |
+| Verification collector | After a change, collects fresh read-only evidence on a timer and closes or reopens the case. | Live · `relay/systemd/complyos-verification.*` |
+| Collection monitor | Flags stale or failed sources and overdue verifications, sends signed webhooks. | Live · `scripts/collection-monitor.mjs` |
+| Endpoint collectors | Hourly signed device evidence from Linux and Windows. | Live · `collectors/` |
+| Evidence worker | Periodically imports AWS and GitHub CLI evidence. | Import only · `scripts/worker.mjs` |
+| Laptop audit | Reconciles Intune devices with the issued-laptop inventory. | Fixture-tested · `relay/laptop-audit.mjs` |
+| AI summary | Explains assessment counts with the customer’s chosen model. Only aggregate numbers are sent. | Live · `lib/ai.mjs` |
+| AI policy-to-checklist agent | Reads SOPs and regulations and proposes checks with citations. | Demo only (keyword rules) |
+| AI investigator | Answers questions about one case using authorized evidence. | Not started |
+| Go relay | Certificate enrollment, signed updates, offline buffering. | Not started |
+
+## Intelligence engine modules
+
+| Module | Built | Missing |
+| --- | --- | --- |
+| Data discovery | Data owner labels tables in `policy.json`. | Automatic classification of tables and files. |
+| Access graph | PostgreSQL role and grant paths, stored per assessment, with row-level security. | Graph across HR, Entra, AWS, GitHub. Time-travel queries. |
+| Policy engine | JSON evaluator, OPA Rego rule, approved policy registry with effective dates, signed bundles delivered to relays, historical replay. | Rules for controls other than personal-data access. |
+| AI investigator | Aggregate summary with a privacy filter on every model call. | Case-level investigation, policy reading, citations. |
+| Risk detection and evidence store | Access incidents, owners and notes, collection alerts, evidence receipts, per-organization isolation. | Signed evidence manifests, retention rules, auditor verification. |
+
+## Outcomes
+
+| Outcome | Built | Missing |
+| --- | --- | --- |
+| Detect and explain | PostgreSQL findings with grant paths, HR and Entra evidence, policy and exception shown in Operations. | Findings for other systems in the same view. |
+| Approve and fix | Evidence-bound proposal, second-person approval, queued execution, receipts, retry. | Actions for Entra, AWS, GitHub, Microsoft 365. Approval expiry. Durable workflow engine. |
+| Verify and report | Independent recheck, overdue alerts, assessment comparison, JSON report and reconciliation export. | Signed PDF report for auditors. Mapping to SOC 2, ISO 27001, DPDP. |
+
+## Platform
+
+| Area | Status |
+| --- | --- |
+| Multi-organization isolation | PostgreSQL row-level security on all collected data, integration-tested. |
+| Sign-in | Shared password for local use. OIDC tokens for operator APIs. Gateway login qualified by script. |
+| CI | Six checks on every pull request and push to `main`: tests, build, PostgreSQL isolation, Compose restart, dependency audit, secret scan. |
+| Container | Multi-stage image, runs as a non-root user, `/api/health` probe with database check, security headers. |
+| Deployment | Docker Compose on one host. No managed hosting, backups or high availability yet. |
+| Observability | Collection health and alerts only. No metrics, tracing or central logs. |

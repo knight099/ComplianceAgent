@@ -2,6 +2,8 @@
 
 [Architecture implementation checklist](architecture-checklist.md)
 
+> **Current status and next steps (30 November 2026).** What is built today, per connection and agent, is in [status.md](status.md). The ordered launch plan (pilot, paid launch, enterprise) is in [production-readiness.md](production-readiness.md) and replaces the "next" notes at the end of this document. The phases below remain the long-term engineering design. The sections after "Next build sequence" are a dated progress log.
+
 The [system design](complyos-2-system-design.md) defines the target. Weeks are overlapping estimates from kickoff. The [architecture and module inventory](architecture.md) records the implemented baseline and the [pilot runbook](read-only-pilot.md) describes the workflow available today.
 
 ## Delivery phases
