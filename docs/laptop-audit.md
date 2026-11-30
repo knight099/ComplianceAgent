@@ -96,3 +96,16 @@ python3 collectors/content_scan.py device.json /tmp/bundle.json --print
 **Before you roll this out.** Scanning employee devices is monitoring. Agree the scanned folders with your privacy and legal team, tell employees what is scanned and why, and keep personal folders out of `roots`. Local laws (for example India’s DPDP Act, GDPR, or works-council rules) may require a notice, a legitimate-interest assessment or consultation.
 
 **Limits.** Matching uses patterns and checksums, so expect some false positives, such as numbers that happen to look like phone numbers. Scanned images need OCR. Encrypted or password-protected files are counted as unreadable. A macOS installer and a signed Windows package without a Python dependency are planned.
+
+## macOS laptops
+
+`collectors/macos.py` reports FileVault status (`fdesetup status`) and the members of the local `admin` group (`dscl`). Results are signed with the laptop's enrollment key, exactly as on Windows and Linux. The content scan collector also runs on macOS.
+
+Install for the signed-in user (Python 3 comes with the Xcode Command Line Tools):
+
+```sh
+sh collectors/install-macos.sh /path/to/LAPTOP-104.json      # posture hourly, content scan daily if configured
+sh collectors/install-macos.sh uninstall
+```
+
+The installer uses launchd agents at low priority. FileVault results: **Protected** (on), **Unencrypted** (off), **InProgress** (encryption still running, counted as not yet compliant) or **Unknown** (could not read, never counted as compliant). macOS laptops appear with Windows laptops in the Audit's laptop check. For fleet-wide deployment, distribute the script and enrollment files through your MDM (Jamf, Kandji or Intune for Mac).

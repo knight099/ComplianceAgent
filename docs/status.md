@@ -35,7 +35,8 @@ Status of `main` on 30 November 2026, mapped onto the target architecture. For w
 | Endpoints | Windows collector (local admins, BitLocker) | Live | `collectors/windows.ps1` |
 | Endpoints | Linux collector (sudo and wheel members) | Live | `collectors/linux.py` |
 | Endpoints | Content scan: personal data and secrets in documents, Office files, PDFs, code and (with OCR) images on Linux, macOS and Windows; only categories and counts are sent | Live, tested end to end in Docker | `collectors/content_scan.py`, Operations → Laptop data scan |
-| Endpoints | macOS collector, Jamf, CrowdStrike, Defender | Not started | |
+| Endpoints | macOS collector (FileVault, admin group) with launchd installer | Built, tested with simulated macOS tools | `collectors/macos.py`, `collectors/install-macos.sh` |
+| Endpoints | Jamf, CrowdStrike, Defender | Not started | |
 | Alerts out | Signed webhook (to SIEM, Slack and similar) | Live | `lib/alert-webhook.mjs` |
 | Alerts out | Native Splunk, Sentinel, ServiceNow, Jira | Not started | |
 
@@ -57,7 +58,7 @@ Status of `main` on 30 November 2026, mapped onto the target architecture. For w
 | AI investigator | Tool-using agent for one access incident. Reads evidence through six read-only tools, including GitHub and AWS leaver results, sees people and accounts only as aliases, must cite tool results for every finding and can only recommend actions from a fixed list. Falls back to a rule investigation. | Built, tested with simulated models · `lib/agent/investigator.mjs`, **Investigate** on each incident |
 | Model client | Shared by every AI feature: OpenAI-compatible and Anthropic APIs, retries with backoff, timeouts, circuit breaker, `AI_DISABLED` kill switch, schema-checked JSON with one repair attempt. | Live · `lib/agent/model-client.mjs` |
 | AI activity log | Records every AI request (who, what, model, outcome, time). No prompts, replies or keys. Per-organization isolation. | Live · Operations → AI activity log |
-| Go relay | Certificate enrollment, signed updates, offline buffering. | Not started |
+| Go relay | Single binary for Linux, macOS and Windows: key-pair enrollment, signed requests, encrypted offline queue, native GitHub and Entra connectors, vendor-signed self-update. | Built; end-to-end tested with the real binary · `agent/` |
 
 ## Intelligence engine modules
 
