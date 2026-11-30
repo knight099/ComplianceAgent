@@ -116,6 +116,15 @@ Set `RELAY_SPOOL_DIR` to persistent storage accessible only to the relay service
 
 The relay queries PostgreSQL catalogs and does not read table contents or modify privileges. This implementation is for one organization per deployment. Separate databases, ingestion credentials and operator credentials are required for independent organizations. OIDC, per-relay PKI and approved remediation are future work.
 
+## Build an audit plan from policies
+
+Open **Policies** (`/audit-plan`), upload up to eight `.txt` or `.md` SOPs or regulatory extracts, and choose a reader:
+
+- **Built-in rules** match keywords for the four supported checks: database access after leaving, directory, cloud and code access after leaving, public file sharing, and laptop encryption.
+- **AI** uses a model approved for your organization in `AI_ENDPOINTS` and `AI_MODELS` and needs the analyst role. Before sending, ComplyOS masks email addresses, phone numbers, Aadhaar-style and PAN numbers and API keys. The model can only choose check IDs from the fixed catalog and point to numbered lines. ComplyOS discards anything else and takes each quote from the document, not from the model. If the model fails or replies with something unusable, the built-in rules build the plan and the page says so.
+
+Each proposed check shows the policy lines it comes from and the systems it needs. Lines with no automated check are counted so the compliance team can track them by hand. Download the plan as JSON for review. The same function is available as `POST /api/v1/audit-plans` with `{"docs":[{"name","text"}]}` and optionally `provider`, `model` and `key`.
+
 ## Health checks and upgrades
 
 `GET /api/health` needs no sign-in. It returns `{"status":"ok","database":"ok"}` with status 200 when the app can reach PostgreSQL, and 503 otherwise. Point your load balancer or uptime monitor at it. The Docker image uses it as its container health check.

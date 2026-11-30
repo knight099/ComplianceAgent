@@ -46,7 +46,7 @@ const navigation = [
   ["alerts", ShieldAlert, "/operations#alerts"],
   ["graph", Network, "/operations#personal-data"],
   ["regulations", BookOpen, "/workspace/regulations"],
-  ["policies", FileCheck, "/workspace/policies"],
+  ["policies", FileCheck, "/audit-plan"],
   ["remediation", Workflow, "/operations#grant-proposals"],
   ["integrations", Plug, "/operations#health"],
   ["fleet", Server, "/operations#health"],

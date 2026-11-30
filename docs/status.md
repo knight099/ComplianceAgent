@@ -48,7 +48,7 @@ Status of `main` on 30 November 2026, mapped onto the target architecture. For w
 | Evidence worker | Periodically imports AWS and GitHub CLI evidence. | Import only · `scripts/worker.mjs` |
 | Laptop audit | Reconciles Intune devices with the issued-laptop inventory. | Fixture-tested · `relay/laptop-audit.mjs` |
 | AI summary | Explains assessment counts with the customer’s chosen model. Only aggregate numbers are sent. | Live · `lib/ai.mjs` |
-| AI policy-to-checklist agent | Reads SOPs and regulations and proposes checks with citations. | Demo only (keyword rules) |
+| AI policy-to-checklist agent | Reads SOPs and regulations and proposes checks from a fixed catalog, each citing a real document line. Masks personal identifiers before sending text to the model and falls back to rules. | Live · `lib/policy-planner.mjs`, **Policies** page (`/audit-plan`) |
 | AI investigator | Answers questions about one case using authorized evidence. | Not started |
 | Go relay | Certificate enrollment, signed updates, offline buffering. | Not started |
 
@@ -58,7 +58,7 @@ Status of `main` on 30 November 2026, mapped onto the target architecture. For w
 | --- | --- | --- |
 | Data discovery | Data owner labels tables in `policy.json`. | Automatic classification of tables and files. |
 | Access graph | PostgreSQL role and grant paths, stored per assessment, with row-level security. | Graph across HR, Entra, AWS, GitHub. Time-travel queries. |
-| Policy engine | JSON evaluator, OPA Rego rule, approved policy registry with effective dates, signed bundles delivered to relays, historical replay. | Rules for controls other than personal-data access. |
+| Policy engine | Policy-to-checklist agent (AI or rules) with citations. JSON evaluator, OPA Rego rule, approved policy registry with effective dates, signed bundles delivered to relays, historical replay. | Rules for controls other than personal-data access. |
 | AI investigator | Aggregate summary with a privacy filter on every model call. | Case-level investigation, policy reading, citations. |
 | Risk detection and evidence store | Access incidents, owners and notes, collection alerts, evidence receipts, per-organization isolation. | Signed evidence manifests, retention rules, auditor verification. |
 
@@ -78,5 +78,6 @@ Status of `main` on 30 November 2026, mapped onto the target architecture. For w
 | Sign-in | Shared password for local use. OIDC tokens for operator APIs. Gateway login qualified by script. |
 | CI | Six checks on every pull request and push to `main`: tests, build, PostgreSQL isolation, Compose restart, dependency audit, secret scan. |
 | Container | Multi-stage image, runs as a non-root user, `/api/health` probe with database check, security headers. |
-| Deployment | Docker Compose on one host. No managed hosting, backups or high availability yet. |
-| Observability | Collection health and alerts only. No metrics, tracing or central logs. |
+| Deployment | Docker Compose on one host, HTTPS through Caddy, encrypted backup and restore scripts. No managed hosting or high availability yet. |
+| Observability | JSON access and error logs with request IDs, collection health and alerts. No metrics or tracing. |
+| Abuse protection | Per-client rate limits on write routes. |

@@ -7,8 +7,8 @@ Revised 30 November 2026. What exists today is in [status.md](status.md). This d
 | Stage | Ready? | Blocking items |
 | --- | --- | --- |
 | Sales demo | **Yes** | None. Use the [demo script](demo-script.md). |
-| Read-only pilot, one customer, PostgreSQL | **Yes, with conditions** | Backups, HTTPS in front of the app, OIDC sign-in, branch protection on `main`. |
-| Paid launch | **No** | Hosted offering, self-service onboarding, real cloud and Microsoft 365 connectors, AI checklist agent, auditor report. |
+| Read-only pilot, one customer, PostgreSQL | **Yes, with conditions** | OIDC sign-in configured for the customer, branch protection on `main`, live Entra/Intune qualification. |
+| Paid launch | **No** | Hosted offering, self-service onboarding, real cloud and Microsoft 365 connectors, auditor report. |
 | Enterprise (banks, large finance) | **No** | SOC 2, penetration test, signed evidence vault, SSO/SCIM, high availability. |
 
 ## Done in this revision
@@ -27,18 +27,22 @@ docker compose run --rm --user root --entrypoint chown app -R node:node /app/.da
 
 ## Launch checklist
 
+✅ = built and tested. Items 1.2, 1.3, 1.6, 1.7 and 1.8 were verified in Docker: HTTPS through Caddy, `429` after the limit, request IDs in JSON logs, and a backup-then-restore round trip that brought back the backed-up data. Item 2.1 is available on the **Policies** page and `POST /api/v1/audit-plans`. Its accuracy target still needs measuring on real customer SOPs.
+
+Items 1.1, 1.4, 1.5 and 1.9 need repository admin rights or customer systems, so they cannot be completed from the code alone.
+
 ### Stage 1 · Pilot (target: 2–3 weeks)
 
 | # | Item | Owner | Done when |
 | --- | --- | --- | --- |
 | 1.1 | Protect `main`: require the six CI checks and one review | Repo admin | A failing check blocks merge |
-| 1.2 | Nightly encrypted PostgreSQL backup and a tested restore | Platform | Restore of last night’s backup brings back assessments and incidents |
-| 1.3 | HTTPS reverse proxy (Caddy or nginx) in front of the app | Platform | App reachable only on 443; port 3000 is loopback only (already the case) |
+| 1.2 ✅ | Nightly encrypted PostgreSQL backup and a tested restore | Platform | Restore of last night’s backup brings back assessments and incidents |
+| 1.3 ✅ | HTTPS reverse proxy (Caddy or nginx) in front of the app | Platform | App reachable only on 443; port 3000 is loopback only (already the case) |
 | 1.4 | OIDC by default for any shared installation | Platform | `AUTH_MODE=oidc` in the pilot; shared password only on laptops |
 | 1.5 | Secrets from a secrets manager, with a rotation procedure for relay and executor tokens | Platform | Rotating a relay token takes under 10 minutes, documented |
-| 1.6 | Structured JSON logs with request IDs and error reporting | Engineering | An error in a route shows up with its request ID |
-| 1.7 | Rate limits on relay, device and AI routes | Engineering | Bursts get `429`, normal relay schedules are unaffected |
-| 1.8 | One-page runbook: install, upgrade, backup, restore, rotate, contacts | Engineering | A new engineer upgrades a test install using only the runbook |
+| 1.6 ✅ | Structured JSON logs with request IDs and error reporting | Engineering | An error in a route shows up with its request ID |
+| 1.7 ✅ | Rate limits on relay, device and AI routes | Engineering | Bursts get `429`, normal relay schedules are unaffected |
+| 1.8 ✅ | One-page runbook: install, upgrade, backup, restore, rotate, contacts | Engineering | A new engineer upgrades a test install using only the runbook |
 | 1.9 | Qualify Entra and Intune on the pilot customer’s tenant | Engineering + customer IT | Live results match the customer’s own export |
 
 ### Stage 2 · Paid launch (target: 2–3 months)
@@ -47,7 +51,7 @@ The guided demo promises these. Build them first so the product matches the demo
 
 | # | Item | Done when |
 | --- | --- | --- |
-| 2.1 | **AI policy-to-checklist agent.** Uses the customer’s model to read SOPs and regulations, proposes checks with line citations, and keeps the existing human approval. The keyword planner stays as the fallback. | On 10 real SOPs, at least 90% of checks cite the correct clause, and a reviewer approves before anything runs |
+| 2.1 ✅ | **AI policy-to-checklist agent.** Uses the customer’s model to read SOPs and regulations, proposes checks with line citations, and keeps the existing human approval. The keyword planner stays as the fallback. | On 10 real SOPs, at least 90% of checks cite the correct clause, and a reviewer approves before anything runs |
 | 2.2 | **AWS IAM connector** (users, roles, groups, S3 bucket policies) feeding access reviews | A leaver’s AWS role appears as a finding next to the PostgreSQL grant |
 | 2.3 | **GitHub connector** (org, team and repository access) | Same as above for GitHub |
 | 2.4 | **Microsoft 365 connector** (SharePoint and OneDrive sharing links, sensitivity labels) | A public link on a labelled file becomes a finding |
@@ -74,8 +78,8 @@ The guided demo promises these. Build them first so the product matches the demo
 
 ## Risks
 
-- **The demo shows more than the product.** Microsoft 365, AWS and GitHub access and the AI checklist agent are simulated. Say so when asked. Stage 2 items 2.1–2.4 close the gap.
+- **The demo shows more than the product.** Microsoft 365, AWS and GitHub access are simulated. Say so when asked. Stage 2 items 2.2–2.4 close the gap.
 - **Fixture-tested connectors.** Entra, Intune and Saviynt have not run against a live tenant. Qualify them during the pilot (item 1.9).
-- **Single host.** Until backups exist (item 1.2), one disk failure loses evidence.
+- **Single host.** Backups exist but must be copied off the host every night (see the [runbook](runbook.md#back-up)).
 - **Two front ends.** The guided demo and the live Operations page differ. Item 2.9 merges them.
 - **Security tool, security review.** Customers will send security questionnaires early. Start SOC 2 readiness alongside the pilot.

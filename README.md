@@ -138,6 +138,8 @@ Check the first signed bundle or upload receipt for the enrolled device. A macOS
 
 ## Guides
 
+- [Operations runbook: HTTPS, backups, restore, upgrades](docs/runbook.md)
+- [Build an audit plan from your policies with AI](docs/operator-guide.md#build-an-audit-plan-from-policies)
 - [Audit laptop encryption, check vendor coverage and install the IT collector](docs/laptop-audit.md)
 - [Run a pilot and verify an access change](docs/read-only-pilot.md)
 - [Check personal-data access against company policy](docs/operator-guide.md#review-access-against-a-company-sop)

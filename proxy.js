@@ -7,6 +7,7 @@ const demoRoutes = {
   "/operations": "operations",
   "/reports": "reports",
   "/demo": "policies",
+  "/audit-plan": "policies",
 };
 const limiter = createLimiter();
 const validId = /^[A-Za-z0-9._-]{8,128}$/;
@@ -49,4 +50,4 @@ export function proxy(request) {
   return response;
 }
 
-export const config = { matcher: ["/operations", "/reports", "/demo", "/api/:path*"] };
+export const config = { matcher: ["/operations", "/reports", "/demo", "/audit-plan", "/api/:path*"] };
