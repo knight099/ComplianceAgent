@@ -177,6 +177,26 @@ export default function Admin() {
         )}
       </Panel>
 
+      <Panel title="Enroll a Go relay">
+        <p>
+          The Go relay is a single program for Linux, macOS and Windows. It creates its own key pair on the relay host; only the
+          public key is sent here, and every request it makes is signed. Create a one-time enrollment token (valid 24 hours):
+        </p>
+        <form onSubmit={(e) => { e.preventDefault(); const f = e.target.elements; run({ op: "relay_enrollment", name: f.relayName.value.trim(), source: f.relaySource.value.trim(), executor: f.relayExec.checked },
+          (r) => { setShown({ title: "Enrollment token for " + r.name, body: "On the relay host run:\ncomplyos-relay enroll --url " + window.location.origin + " --token " + r.token + "\n\nValid for " + r.expiresInHours + " hours, once." }); e.target.reset(); }); }}>
+          <label>Relay name <input name="relayName" placeholder="github-relay-1" required /></label>{" "}
+          <label>Source <input name="relaySource" placeholder="github:acme" required /></label>{" "}
+          <label><input type="checkbox" name="relayExec" /> Executor for removals</label>{" "}
+          <button disabled={busy}>Create enrollment token</button>
+        </form>
+        {data.relayKeys.length > 0 && (
+          <table>
+            <thead><tr><th>Relay</th><th>Host</th><th>Key</th><th>Enrolled</th></tr></thead>
+            <tbody>{data.relayKeys.map((k) => <tr key={k.key_id}><td>{k.relay_name}</td><td>{k.hostname || "—"}</td><td><code>{k.key_id.slice(0, 12)}…</code></td><td>{when(k.created_at)}{k.revoked_at ? " · revoked" : ""}</td></tr>)}</tbody>
+          </table>
+        )}
+      </Panel>
+
       <Panel title="Enroll a laptop">
         {!data.laptopEnrollment ? <p>Set DEVICE_KEYS_FILE on the app to enroll laptops here.</p> : (
           <form onSubmit={(e) => { e.preventDefault(); run({ op: "enroll", device: laptop.device, owner: laptop.owner, folders: laptop.folders.split(",").map((f) => f.trim()) },

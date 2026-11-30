@@ -85,6 +85,23 @@ curl -fsS -X PATCH -H "Authorization: Bearer $scim" -H 'Content-Type: applicatio
   "$base/scim/v2/Users/$(echo "$user" | jq -r .id)" | jq -e '.active == false'
 test "$(status -H 'Authorization: Bearer scim_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx' "$base/scim/v2/Users")" = 401
 
+# Go relay: enroll with a one-time token, then upload a signed, spooled report.
+if command -v go >/dev/null; then
+  gowork=$(mktemp -d)
+  (cd agent && go build -o "$gowork/complyos-relay" .)
+  enr=$(as alice "$alice" -H 'Content-Type: application/json' -d '{"op":"relay_enrollment","name":"go-relay","source":"github:go-org"}' "$base/api/v1/admin" | jq -r .token)
+  "$gowork/complyos-relay" enroll --url "$base" --token "$enr" --identity "$gowork/identity.json"
+  ! "$gowork/complyos-relay" enroll --url "$base" --token "$enr" --identity "$gowork/identity2.json" 2>/dev/null
+  jq -nc --arg now "$(date -u +%FT%TZ)" '{format:"complyos.leaver-access/v1",system:"github",source:"github:go-org",observedAt:$now,coverage:{members:true},errors:[],results:[{employeeId:"E500",account:"go-user",decision:"ACCESS_RETAINED",paths:["Organization member"]}]}' > "$gowork/report.json"
+  jq -n --arg id "$gowork/identity.json" --arg spool "$gowork/spool" --arg file "$gowork/report.json" \
+    '{identity:$id, spool:$spool, jobs:[{type:"exec", command:["cat",$file], endpoint:"/api/v1/leaver-access"}]}' > "$gowork/relay.json"
+  "$gowork/complyos-relay" once --config "$gowork/relay.json" 2>&1 | grep -q "uploaded 1 reports"
+  test -z "$(ls "$gowork/spool")"
+  as alice "$alice" "$base/api/v1/leaver-access" | jq -e 'any(.[]; .source == "github:go-org" and .submitted_by == "go-relay")'
+  as alice "$alice" "$base/api/v1/admin" | jq -e 'any(.relayKeys[]; .relay_name == "go-relay")'
+  rm -rf "$gowork"
+fi
+
 # Signed audit report: issue, verify in the app, detect tampering, verify offline.
 work=$(mktemp -d)
 curl -fsS -u "alice:$alice" -X POST -D "$work/headers" -o "$work/report.pdf" "$base/api/v1/reports/audit"

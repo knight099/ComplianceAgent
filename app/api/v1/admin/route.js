@@ -2,6 +2,7 @@ import { requireOperator } from "../../../../lib/auth.mjs";
 import { readJson } from "../../../../lib/read-json.mjs";
 import { createScimToken, listScimTokens, revokeScimToken, ScimError } from "../../../../lib/scim.mjs";
 import { samlConfig } from "../../../../lib/saml.mjs";
+import { createEnrollmentToken, listRelayKeys } from "../../../../lib/relay-keys.mjs";
 import { RetentionError, placeHold, releaseHold, retentionStatus, runRetention, setPolicy } from "../../../../lib/retention.mjs";
 import {
   AdminError, adminEvents, connectSystem, connectionStatus, connections, enrollLaptop, inviteOperator, isAdmin,
@@ -33,6 +34,7 @@ export async function GET(req) {
     laptopEnrollment: Boolean(process.env.DEVICE_KEYS_FILE),
     scimTokens: await listScimTokens(operator.organization_id),
     retention: await retentionStatus(operator.organization_id),
+    relayKeys: await listRelayKeys(operator.organization_id),
     scimUrl: (process.env.PUBLIC_URL || new URL(req.url).origin).replace(/\/$/, "") + "/scim/v2",
     sso: (() => {
       try {
@@ -60,6 +62,7 @@ export async function POST(req) {
       case "enroll": return reply(await enrollLaptop(operator, value), 201);
       case "create_scim_token": return reply({ name: value.name, token: await createScimToken(operator, value.name) }, 201);
       case "revoke_scim_token": return reply({ revoked: await revokeScimToken(operator, value.name) });
+      case "relay_enrollment": return reply(await createEnrollmentToken(operator, value), 201);
       case "set_retention": return reply(await setPolicy(operator, value));
       case "place_hold": return reply(await placeHold(operator, value), 201);
       case "release_hold": return reply(await releaseHold(operator, value));
@@ -70,6 +73,7 @@ export async function POST(req) {
   } catch (e) {
     if (e instanceof AdminError || e instanceof ScimError || e instanceof RetentionError) return reply({ error: e.message }, e.status);
     if (e.code === "23505") return reply({ error: "That name is already in use" }, 409);
+    if (/^Invalid (relay name|source)$/.test(e.message)) return reply({ error: e.message }, 400);
     throw e;
   }
 }

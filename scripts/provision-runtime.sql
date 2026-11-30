@@ -25,5 +25,6 @@ END $$;
 GRANT USAGE ON SCHEMA public TO complyos_app;
 GRANT EXECUTE ON FUNCTION public.authenticate_identity(text,text,text) TO complyos_app;
 GRANT EXECUTE ON FUNCTION public.authenticate_session(text), public.authenticate_scim(text) TO complyos_app;
+GRANT EXECUTE ON FUNCTION public.relay_enroll(text,text,text,text,text), public.authenticate_relay_key(text,text) TO complyos_app;
 GRANT complyos_evidence, complyos_assessment, complyos_alert_reader TO complyos_app WITH INHERIT FALSE;
 GRANT complyos_monitor, complyos_delivery TO complyos_worker WITH INHERIT FALSE;
