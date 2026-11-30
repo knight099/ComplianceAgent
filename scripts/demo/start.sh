@@ -21,6 +21,7 @@ trap 'exit 130' INT TERM
 socket="?host=$dir&port=55493"
 export DATABASE_URL="postgresql://demo_admin@localhost/postgres$socket"
 export APP_DB_PASSWORD="$(openssl rand -hex 24)" WORKER_DB_PASSWORD="$(openssl rand -hex 24)"
+export COMPLYOS_LOCAL_DEMO=1
 export AUTH_MODE=named CONTROL_URL="http://127.0.0.1:$port" EXECUTOR_SOURCE=payroll
 export REMEDIATION_APPROVERS='{"installation":["approver"]}' REMEDIATION_EXECUTORS='{"installation":["payroll-executor"]}'
 export ALERT_WEBHOOK_URL='' SAVIYNT_CONFIG='' OPA_ORIGIN='' RELAY_SPOOL_DIR="$dir/spool"
@@ -42,7 +43,7 @@ done
 node relay/run.mjs "$dir/scope.json"
 node relay/access-report.mjs "$dir/policy.json" "$dir/scope.json" >"$dir/review.json"
 curl -fsS -H "Authorization: Bearer $RELAY_TOKEN" -H 'Content-Type: application/json' --data-binary "@$dir/review.json" "$CONTROL_URL/api/v1/access-reviews" >/dev/null
-echo "Demo ready: $CONTROL_URL/operations"
+echo "Organization audit: $CONTROL_URL/demo · Remediation: $CONTROL_URL/operations"
 echo "Passwords: $dir/investigator and $dir/approver (use separate browser profiles)."
 echo "Ctrl-C stops the app and removes this rehearsal's database and credentials."
 while kill -0 "$app_pid" 2>/dev/null; do

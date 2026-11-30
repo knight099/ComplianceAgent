@@ -37,3 +37,20 @@ Press **Ctrl-C** in the launcher terminal when finished. It stops this app and r
 This walkthrough demonstrates personal-data access review against a reviewed company policy, incident handling, two-person remediation and independent verification for a direct PostgreSQL SELECT grant. Its evidence covers the selected role and table. It does not establish organization-wide or legal compliance.
 
 Saviynt approval history, Entra identity corroboration, Intune laptop posture and customer-configured AI summaries have separate setup requirements. Automatic regulation ingestion, SOP-to-audit checklist generation and a single audit across every enterprise connection remain roadmap work. [Enterprise connections](../README.md#enterprise-connections) · [Implementation plan](implementation-plan.md)
+
+## Five-minute organization audit
+
+Before the meeting, build and start the launcher above. Sign in once per profile and leave the investigator on `/demo` and the approver on `/operations`. Reset the launcher between presentations. The organization audit page is enabled by the local demo launcher.
+
+| Time | Show | What to say |
+| --- | --- | --- |
+| 0:00–0:40 | Choose **Use example documents**, or upload the SOP and regulatory extracts together as TXT or Markdown. | “The company decides which clauses apply. We can trace each proposed check to a line in those documents.” |
+| 0:40–1:20 | Click **Generate audit plan** and expand a document reference. | “The planner recognizes payroll access, public file sharing and laptop encryption. Each check names the evidence needed and who can supply it.” |
+| 1:20–2:05 | Select the three sources and approve the scope. | “The database owner supplies payroll permissions. A Microsoft 365 admin would scope files and sharing permissions, and IT would supply laptop inventory. The latter two inputs are synthetic exports for this presentation.” |
+| 2:05–2:45 | Show the audit report and download the JSON. | “Payroll access remains. A publicly shared file contains an email and phone pattern. One laptop lacks encryption and another lacks evidence. The report shows categories without reproducing personal values.” |
+| 2:45–4:10 | Open **Operations**. Propose removing the direct grant. Switch to the approver profile, refresh, approve and queue removal. | “A named second operator approves the specific database change.” |
+| 4:10–5:00 | Refresh reviews until the incident shows **Verified closed**. | “The read-only collector checked the database again. The file and laptop issues remain for their administrators.” |
+
+**Planner modes.** The offline walkthrough maps matching lines to three supported controls using local rules. To show actual model participation, configure the approved OpenAI-compatible endpoint and model through `AI_ENDPOINTS` and `AI_MODELS` as described in the [operator guide](operator-guide.md#connect-your-own-model). Before starting the launcher, set `DEMO_AI_PROVIDER` and `DEMO_AI_MODEL` to the corresponding configured names and supply `DEMO_AI_KEY` privately if required. The investigator can then generate a **Model-prioritized plan**. Only the fixed control IDs reach the provider. The model orders the requested checks. The interface shows when it uses the local fallback.
+
+**Coverage.** Payroll results come from the latest collected rehearsal review. The file check scans two synthetic text files for email and US-style phone patterns and evaluates their sharing scope. The device check reads three synthetic laptop encryption records. The connection checkboxes authorize those rehearsal inputs locally. Live Microsoft 365 consent, tenant-wide content discovery, endpoint enrollment, PDF parsing and general legal interpretation are outside this walkthrough.

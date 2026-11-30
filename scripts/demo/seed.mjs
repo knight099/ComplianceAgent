@@ -19,7 +19,7 @@ try {
     await payroll.query("GRANT USAGE ON SCHEMA complyos_executor TO payroll_executor; GRANT SELECT, INSERT ON complyos_executor.grant_receipts TO payroll_executor");
   } finally { await payroll.end(); }
   for (const name of ["investigator","approver"]) {
-    const credential = await issue(db,"operator",name,null,"reviewer");
+    const credential = await issue(db,"operator",name,null,name === "investigator" ? "analyst" : "reviewer");
     await writeFile(dir+"/"+name,credential+"\n",{mode:0o600});
   }
   for (const [file,name] of [["collector","payroll-relay"],["executor","payroll-executor"]]) {

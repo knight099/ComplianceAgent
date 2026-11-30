@@ -6,7 +6,11 @@ ComplyOS helps security teams check who still has permission to read sensitive P
 
 *The running dashboard with illustrative collection data. A new installation shows an empty inventory until its first collection.*
 
-## Run the live offboarding demo
+## Present ComplyOS in five minutes
+
+Start with a company SOP and a privacy control extract. Build a cited audit plan, select evidence sources, and show payroll access, public file sharing and laptop encryption in one report. Then demonstrate two-person remediation and independent database verification. The walkthrough uses live local PostgreSQL evidence and labeled Microsoft 365 and laptop samples. [Five-minute presenter script and optional model setup](docs/live-demo.md#five-minute-organization-audit)
+
+### Run the live offboarding demo
 
 See what happens when an employee leaves but their database role can still read the payroll table. Use two browser profiles to investigate the finding and approve a scoped grant removal. A separate read-only collector checks the database again before the incident closes. The launcher creates disposable local databases with synthetic HR records. [Setup, presenter steps and screenshot](docs/live-demo.md)
 

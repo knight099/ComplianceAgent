@@ -1,0 +1,11 @@
+.workspace { max-width: 920px; margin: auto; padding: 24px clamp(16px,4vw,48px) 64px; }
+.workspace header { display: flex; justify-content: space-between; align-items: center; padding-bottom: 18px; border-bottom: 1px solid #b8c9c2; }
+.workspace header strong { font-size: 24px; color: #174d43; }
+.workspace h1 { margin-bottom: 0; }
+.workspace fieldset, .workspace section { margin: 24px 0; padding: 16px 24px 24px; border: 1px solid #b8c9c2; border-radius: 10px; background: white; min-width: 0; }
+.workspace legend { font-size: 19px; font-weight: 650; }
+.workspace article { padding: 8px 0 16px; border-top: 1px solid #d7e3dc; overflow-wrap: anywhere; }
+.workspace h3 { margin: 8px 0; }
+.workspace summary,.workspace label { cursor: pointer; }
+.workspace button { margin: 6px 4px 4px 0; }
+.workspace input[type=file] { max-width: 100%; }
