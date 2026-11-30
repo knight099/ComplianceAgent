@@ -1,0 +1,80 @@
+// Executor for approved leaver access removals. Run on a host that holds write credentials
+// for exactly one source, separate from the read-only relay.
+//
+//   CONTROL_URL=https://complyos.example.com EXECUTOR_TOKEN=... \
+//   GITHUB_TOKEN=<admin:org token>        (github sources)
+//   ENTRA_ACCESS_TOKEN=<User.EnableDisableAccount.All token>   (entra sources)
+//   AWS profile with iam:UpdateAccessKey, iam:DeleteLoginProfile, iam:ListAccessKeys  (aws sources)
+//   node relay/remove-access.mjs [--once]
+//
+// Automatic re-check: set RECHECK_COMMAND to the read-only audit for this source, for example
+//   RECHECK_COMMAND="node relay/github-access.mjs /secure/hr.json /secure/github-logins.json --upload"
+// It runs after every executed removal with the read-only relay's environment
+// (RECHECK_RELAY_TOKEN, RECHECK_GITHUB_TOKEN, RECHECK_ENTRA_ACCESS_TOKEN), so an independent
+// identity confirms the result.
+import { execFile, spawn } from "node:child_process";
+import { promisify } from "node:util";
+import { executeRemoval } from "../connectors/remove-access.mjs";
+
+const exec = promisify(execFile);
+const control = new URL(process.env.CONTROL_URL);
+if (control.protocol !== "https:" && !["localhost", "127.0.0.1"].includes(control.hostname)) throw Error("HTTPS required");
+if (!process.env.EXECUTOR_TOKEN) throw Error("Configure EXECUTOR_TOKEN");
+const headers = { Authorization: "Bearer " + process.env.EXECUTOR_TOKEN };
+const run = async (args) =>
+  JSON.parse((await exec("aws", [...args, "--output", "json"], { timeout: 60000 })).stdout || "{}");
+
+function recheck() {
+  const command = process.env.RECHECK_COMMAND;
+  if (!command) return Promise.resolve();
+  const env = {
+    PATH: process.env.PATH, HOME: process.env.HOME, CONTROL_URL: process.env.CONTROL_URL,
+    RELAY_TOKEN: process.env.RECHECK_RELAY_TOKEN, GITHUB_TOKEN: process.env.RECHECK_GITHUB_TOKEN,
+    GITHUB_ORG: process.env.GITHUB_ORG, ENTRA_ACCESS_TOKEN: process.env.RECHECK_ENTRA_ACCESS_TOKEN,
+    ENTRA_TENANT: process.env.ENTRA_TENANT, AWS_ACCOUNT_ID: process.env.AWS_ACCOUNT_ID,
+    AWS_PROFILE: process.env.RECHECK_AWS_PROFILE,
+  };
+  return new Promise((resolve) => {
+    const child = spawn("sh", ["-c", command], { env, stdio: ["ignore", "ignore", "inherit"] });
+    child.on("exit", (code) => {
+      console.log("Re-check finished with exit code", code);
+      resolve();
+    });
+  });
+}
+
+async function once() {
+  const res = await fetch(new URL("/api/v1/access-removals/queue", control), { headers, signal: AbortSignal.timeout(30000) });
+  if (res.status === 204) return false;
+  if (!res.ok) throw Error("Queue read failed with HTTP " + res.status);
+  const work = await res.json();
+  let outcome = "executed";
+  let detail;
+  try {
+    const token = work.system === "entra" ? process.env.ENTRA_ACCESS_TOKEN : process.env.GITHUB_TOKEN;
+    detail = await executeRemoval(work, { token }, { run });
+  } catch (e) {
+    outcome = "failed";
+    detail = e.message;
+  }
+  const done = await fetch(new URL("/api/v1/access-removals/queue", control), {
+    method: "POST",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify({ id: work.id, outcome, detail }),
+    signal: AbortSignal.timeout(30000),
+  });
+  if (!done.ok) throw Error("Receipt rejected with HTTP " + done.status);
+  console.log(work.action, work.id, outcome, detail);
+  if (outcome === "executed") await recheck();
+  return true;
+}
+
+const loop = !process.argv.includes("--once");
+do {
+  try {
+    while (await once());
+  } catch (e) {
+    console.error(e.message);
+  }
+  if (loop) await new Promise((r) => setTimeout(r, 30000));
+} while (loop);

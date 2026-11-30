@@ -55,8 +55,8 @@ The guided demo promises these. Build them first so the product matches the demo
 | 2.2 🟡 | **AWS IAM connector** (users, roles, groups, S3 bucket policies) feeding access reviews. IAM users, keys, console passwords, groups and policies are built, fixture-tested and shown in Operations and to the investigator. Still to do: Identity Center (SSO) users, roles, S3, live qualification. | A leaver’s AWS role appears as a finding next to the PostgreSQL grant |
 | 2.3 🟡 | **GitHub connector** (org, team and repository access). Built, fixture-tested, uploaded to Operations and read by the investigator. Still to do: per-repository collaborator access, removal action, qualification on a real organization. | Same as above for GitHub |
 | 2.4 | **Microsoft 365 connector** (SharePoint and OneDrive sharing links, sensitivity labels) | A public link on a labelled file becomes a finding |
-| 2.5 | **Entra remediation action** (remove group membership, disable account) through the same two-person flow | A leaver’s Entra access is removed and independently verified |
-| 2.6 | **Cross-system access graph** linking one person across HR, Entra, AWS, GitHub and PostgreSQL | The fix page lists all of a leaver’s access from real data |
+| 2.5 ✅ | **Entra remediation action** (remove group membership, disable account) through the same two-person flow | A leaver’s Entra access is removed and independently verified |
+| 2.6 ✅ | **Cross-system access graph** linking one person across HR, Entra, AWS, GitHub and PostgreSQL | The fix page lists all of a leaver’s access from real data |
 | 2.7 | **Auditor PDF report** generated on the server with an evidence hash | Auditor can check the PDF against stored evidence |
 | 2.8 | **Self-service onboarding**: create organization, invite operators, issue relay tokens, connect sources in the UI | A new customer reaches a first assessment without CLI commands |
 | 2.9 | **Live workspace uses the demo flow**: policies, plan, audit, findings, fix, report with real APIs | The real app and the demo look and work the same |

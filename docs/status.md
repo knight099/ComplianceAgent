@@ -17,7 +17,7 @@ Status of `main` on 30 November 2026, mapped onto the target architecture. For w
 | Layer in diagram | System | Status | Where |
 | --- | --- | --- | --- |
 | HR / IAM | HR export (CSV or JSON, any HRIS) | Live | `connectors/hr` |
-| HR / IAM | Microsoft Entra ID (employee-ID match) | Fixture-tested | `connectors/entra` |
+| HR / IAM | Microsoft Entra ID (employee-ID match, leaver account check) | Fixture-tested | `connectors/entra`, `relay/entra-access.mjs` |
 | HR / IAM | Saviynt (approvals, exceptions) | Fixture-tested | `connectors/saviynt` |
 | HR / IAM | Workday, Darwinbox APIs | Not started (use CSV export) | |
 | HR / IAM | Okta, on-premises Active Directory, SailPoint | Not started | |
@@ -44,7 +44,8 @@ Status of `main` on 30 November 2026, mapped onto the target architecture. For w
 | --- | --- | --- |
 | Relay (Node) | Runs inside the customer network. Reads HR, Entra and PostgreSQL read-only, builds the assessment, queues it encrypted and uploads it. | Live · `relay/run.mjs` |
 | Access report agent | Compares observed grants with the approved policy and exceptions. Can use the OPA rule and signed policy bundles. | Live · `relay/access-report.mjs` |
-| Grant executor | Removes one approved PostgreSQL SELECT grant with a scoped credential and writes a receipt. | Live (PostgreSQL only) · `relay/execute-grant.mjs` |
+| Grant executor | Removes one approved PostgreSQL SELECT grant with a scoped credential and writes a receipt. | Live · `relay/execute-grant.mjs` |
+| Access removal executor | Removes a leaver's GitHub membership, deactivates AWS IAM keys and console password, or disables an Entra account after two-person approval, then triggers an independent re-check. | Built; end-to-end tested with simulated GitHub/AWS/Entra APIs · `relay/remove-access.mjs` |
 | Verification collector | After a change, collects fresh read-only evidence on a timer and closes or reopens the case. | Live · `relay/systemd/complyos-verification.*` |
 | Collection monitor | Flags stale or failed sources and overdue verifications, sends signed webhooks. | Live · `scripts/collection-monitor.mjs` |
 | Endpoint collectors | Hourly signed device evidence from Linux and Windows, plus a daily content scan of IT-approved folders. | Live · `collectors/` |

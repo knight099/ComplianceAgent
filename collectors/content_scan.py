@@ -215,7 +215,7 @@ def main():
     cfg = json.loads(pathlib.Path(args.config).read_text())
     key = bytes.fromhex(cfg["key"])
     result = scan(cfg, salt=key)
-    report = dict(source=cfg["device"], mode="Imported", status="Observed", collector=COLLECTOR,
+    report = dict(source=cfg["device"], owner=cfg.get("owner"), mode="Imported", status="Observed", collector=COLLECTOR,
                   observed=datetime.datetime.now(datetime.timezone.utc).isoformat(), facts=[result])
     payload = json.dumps(report).encode()
     if args.print: print(json.dumps(report, indent=2))

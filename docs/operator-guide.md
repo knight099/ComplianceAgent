@@ -203,6 +203,52 @@ For each employee HR marks as terminated:
 
 IAM Identity Center (SSO) users and roles are not covered yet. The report marks this under `coverage.identityCenter`.
 
+## Check Entra ID accounts for people who have left
+
+With a Microsoft Graph token that has `User.Read.All`, run:
+
+```sh
+ENTRA_TENANT=contoso.onmicrosoft.com ENTRA_ACCESS_TOKEN=... node relay/entra-access.mjs /secure/hr-scope.json --upload
+```
+
+Accounts are matched on the Entra `employeeId` field. An enabled account for a terminated employee is **ACCESS_RETAINED**. A disabled account is **NO_ACCESS**. No match, several matches or an incomplete read is **UNKNOWN**.
+
+## Work through a leaver in the People page
+
+**People** (`/leavers`) lists everyone with open access. That covers people HR marks as terminated in the GitHub, AWS IAM and Entra checks, and anyone with a PostgreSQL access incident. Select a person to see every system on one page: the account, what access remains, when it was checked and the state of its removal. If a laptop's enrollment file has `"owner": "<employee ID>"`, its content scan results appear on the person too.
+
+**Remove access in GitHub, AWS or Entra:**
+
+1. **Request.** An operator signed in with an individual account (`AUTH_MODE=named` or `oidc`) clicks **Request removal**. The request is bound to the account and to the report that showed the access. Only one removal per account can be active.
+2. **Approve.** A *different* operator listed in `REMEDIATION_APPROVERS` approves or rejects it. Nobody can approve their own request.
+3. **Execute.** The executor on your network (below) picks up the approved removal and checks the target again. It then performs exactly one action and reports back:
+   - **GitHub:** removes organization membership (which also removes team access) and outside-collaborator access.
+   - **AWS IAM:** first checks it is in the right AWS account, then deactivates active access keys and removes the console password. It never deletes users or keys.
+   - **Entra ID:** disables the account and revokes its sign-in sessions.
+4. **Verify.** The next leaver report for that system decides the result. **NO_ACCESS** marks the removal *Removed and verified*. **ACCESS_RETAINED** marks it *Re-check still found access*, and it can be requested again. The executor's own word never closes a case.
+
+PostgreSQL rows link to the existing database removal flow in Operations.
+
+**Set up the executor** on a host with write credentials for one system, separate from the read-only relay:
+
+```sh
+node scripts/identity.mjs issue relay github-executor github:your-org   # prints EXECUTOR_TOKEN
+# add the name to REMEDIATION_EXECUTORS, e.g. {"installation":["github-executor"]}
+
+CONTROL_URL=https://complyos.example.com EXECUTOR_TOKEN=... GITHUB_TOKEN=<token with admin:org> \
+RECHECK_COMMAND="node relay/github-access.mjs /secure/hr.json /secure/github-logins.json --upload" \
+RECHECK_RELAY_TOKEN=<read-only relay token> RECHECK_GITHUB_TOKEN=<read:org token> GITHUB_ORG=your-org \
+node relay/remove-access.mjs
+```
+
+The executor's source must match the report source exactly (`github:<org>`, `aws:<account ID>`, `entra:<tenant>`). After each removal it runs `RECHECK_COMMAND` with the separate read-only credentials, so an independent identity confirms the result straight away. Executors cannot upload leaver reports, and read-only relays cannot take removal work.
+
+| System | Executor credentials |
+| --- | --- |
+| GitHub | Token with `admin:org` (or a GitHub App with Members: write) |
+| AWS IAM | AWS CLI profile allowing `iam:ListAccessKeys`, `iam:UpdateAccessKey`, `iam:DeleteLoginProfile`, `sts:GetCallerIdentity` |
+| Entra ID | Graph token with `User.EnableDisableAccount.All` and `User.RevokeSessions.All` in `ENTRA_ACCESS_TOKEN` |
+
 ## Health checks and upgrades
 
 `GET /api/health` needs no sign-in. It returns `{"status":"ok","database":"ok"}` with status 200 when the app can reach PostgreSQL, and 503 otherwise. Point your load balancer or uptime monitor at it. The Docker image uses it as its container health check.

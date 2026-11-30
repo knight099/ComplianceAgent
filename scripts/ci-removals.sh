@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# End-to-end check of leaver access removal with individual sign-in:
+# report -> request (alice) -> self-approval refused -> approval (bob) -> executor lease and
+# receipt -> independent re-check verifies -> People view shows the verified removal.
+set -euo pipefail
+export COMPOSE_PROJECT_NAME="removals-ci-$(openssl rand -hex 6)"
+for variable in POSTGRES_PASSWORD APP_DB_PASSWORD WORKER_DB_PASSWORD OPERATOR_PASSWORD RELAY_TOKEN; do
+  printf -v "$variable" '%s' "$(openssl rand -hex 32)"; export "$variable"
+done
+export AUTH_MODE=named ALERT_WEBHOOK_URL='' COMPLYOS_MONITOR_ORGANIZATION=installation
+export REMEDIATION_APPROVERS='{"installation":["alice","bob"]}' REMEDIATION_EXECUTORS='{"installation":["gh-exec"]}'
+trap 'docker compose down --volumes --remove-orphans' EXIT
+docker compose up -d --wait --wait-timeout 180
+base=http://127.0.0.1:3000
+issue() { docker compose run --rm -T migrate node scripts/identity.mjs issue "$@" | tail -1; }
+alice=$(issue operator alice); bob=$(issue operator bob)
+reader=$(issue relay gh-reader github:ci-org); executor=$(issue relay gh-exec github:ci-org)
+as() { local user=$1 key=$2; shift 2; curl -sS -u "$user:$key" "$@"; }
+status() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
+report() {
+  jq -nc --arg d "$1" --arg now "$(date -u +%FT%T.%3NZ)" '{format:"complyos.leaver-access/v1",system:"github",source:"github:ci-org",observedAt:$now,coverage:{members:true},errors:[],
+    results:[{employeeId:"E104",account:"jordan-lee",decision:$d} + (if $d=="ACCESS_RETAINED" then {paths:["Organization member"]} else {} end)]}'
+}
+upload() { curl -fsS -H "Authorization: Bearer $reader" -H 'Content-Type: application/json' -d "$(report "$1")" "$base/api/v1/leaver-access"; }
+
+upload ACCESS_RETAINED | jq -e '.id'
+as alice "$alice" "$base/api/v1/leavers" | jq -e '.[0].employeeId == "E104" and .[0].status == "access open" and .[0].systems[0].canPropose'
+id=$(as alice "$alice" -H 'Content-Type: application/json' -d '{"op":"propose","employee":"E104","system":"github","source":"github:ci-org","reason":"left"}' "$base/api/v1/access-removals" | jq -r .id)
+test "$(status -u "alice:$alice" -H 'Content-Type: application/json' -d "{\"op\":\"approve\",\"id\":\"$id\"}" "$base/api/v1/access-removals")" = 403
+test "$(status -H "Authorization: Bearer $executor" "$base/api/v1/access-removals/queue")" = 204
+test "$(status -H "Authorization: Bearer $reader" "$base/api/v1/access-removals/queue")" = 403
+as bob "$bob" -H 'Content-Type: application/json' -d "{\"op\":\"approve\",\"id\":\"$id\"}" "$base/api/v1/access-removals" | jq -e '.state == "approved"'
+curl -fsS -H "Authorization: Bearer $executor" "$base/api/v1/access-removals/queue" | jq -e --arg id "$id" '.id == $id and .action == "github.remove_member" and .account == "jordan-lee"'
+curl -fsS -H "Authorization: Bearer $executor" -H 'Content-Type: application/json' \
+  -d "{\"id\":\"$id\",\"outcome\":\"executed\",\"detail\":\"removed organization membership\"}" "$base/api/v1/access-removals/queue" | jq -e '.state == "executed"'
+test "$(status -H "Authorization: Bearer $executor" -H 'Content-Type: application/json' -d "$(report NO_ACCESS)" "$base/api/v1/leaver-access")" = 403
+sleep 1
+upload NO_ACCESS | jq -e '.verified == 1'
+as alice "$alice" "$base/api/v1/leavers" | jq -e '.[0].status == "clear" and .[0].systems[0].removal.state == "verified" and .[0].systems[0].removal.approver == "bob"'
+test "$(status -u "alice:$alice" "$base/leavers")" = 200
+echo "Removal workflow verified end to end"

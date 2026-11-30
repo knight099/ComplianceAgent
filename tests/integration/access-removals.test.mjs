@@ -1,0 +1,80 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { database, migrate, organizationTransaction, scopedQuery } from "../../lib/store.mjs";
+import {
+  completeRemoval, decideRemoval, leaseRemoval, listRemovals, proposeRemoval, verifyRemovals,
+} from "../../lib/access-removals.mjs";
+import { leaverOverview } from "../../lib/leavers.mjs";
+
+const org = "removal-org";
+const report = (decision, observedAt, account = "jordan-lee") => ({
+  format: "complyos.leaver-access/v1", system: "github", source: "github:acme", observedAt, coverage: { members: true }, errors: [],
+  results: [{ employeeId: "E1", account, decision, ...(decision === "ACCESS_RETAINED" ? { paths: ["Organization member"] } : {}) }],
+});
+async function upload(r) {
+  const payload = JSON.stringify(r);
+  const id = createHash("sha256").update(payload).digest("hex");
+  return organizationTransaction("assessment", org, async (db) => {
+    await db.query(`INSERT INTO leaver_access_reports(organization_id,id,system,source,observed_at,submitted_by,report)
+      VALUES ($1,$2,$3,$4,$5,'reader',$6)`, [org, id, r.system, r.source, r.observedAt, payload]);
+    return verifyRemovals(org, id, r, db);
+  });
+}
+
+test("two-person removal, source-bound execution and independent verification", async (t) => {
+  if (!process.env.COMPLYOS_TEST_DATABASE_URL) throw Error("Provide COMPLYOS_TEST_DATABASE_URL");
+  process.env.DATABASE_URL = process.env.COMPLYOS_TEST_DATABASE_URL;
+  process.env.AUTH_MODE = "named";
+  process.env.REMEDIATION_APPROVERS = JSON.stringify({ [org]: ["alice", "bob"] });
+  const pool = database();
+  t.after(() => pool.end());
+  await migrate();
+  await pool.query("INSERT INTO organizations VALUES ($1), ('other-org') ON CONFLICT DO NOTHING", [org]);
+  const alice = { name: "alice", organization_id: org };
+  const bob = { name: "bob", organization_id: org };
+  const mallory = { name: "mallory", organization_id: org };
+  const executor = { name: "gh-exec", organization_id: org, source: "github:acme" };
+  const wrongExecutor = { name: "aws-exec", organization_id: org, source: "aws:123456789012" };
+
+  await assert.rejects(proposeRemoval(alice, { employee: "E1", system: "github", source: "github:acme" }), /does not show retained/);
+  await upload(report("ACCESS_RETAINED", "2026-11-30T10:00:00Z"));
+  const { id } = await proposeRemoval(alice, { employee: "E1", system: "github", source: "github:acme", reason: "left" });
+  await assert.rejects(proposeRemoval(bob, { employee: "E1", system: "github", source: "github:acme" }), /already in progress/);
+  assert.equal(await leaseRemoval(executor), null, "nothing runs before approval");
+  await assert.rejects(decideRemoval(alice, { id, decision: "approve" }), /second person/);
+  await assert.rejects(decideRemoval(mallory, { id, decision: "approve" }), /not an authorized approver/);
+  await decideRemoval(bob, { id, decision: "approve" });
+  await assert.rejects(decideRemoval(bob, { id, decision: "approve" }), /already been decided/);
+
+  assert.equal(await leaseRemoval(wrongExecutor), null, "an executor for another source cannot take it");
+  const work = await leaseRemoval(executor);
+  assert.deepEqual([work.action, work.account], ["github.remove_member", "jordan-lee"]);
+  await assert.rejects(completeRemoval(wrongExecutor, { id, outcome: "executed" }), /No active lease/);
+  await completeRemoval(executor, { id, outcome: "executed", detail: "removed organization membership" });
+
+  // A report collected before execution cannot verify it; an unknown result keeps waiting.
+  assert.deepEqual(await upload(report("NO_ACCESS", "2026-11-30T09:00:00Z")), { verified: 0, reopened: 0 });
+  assert.deepEqual(await upload(report("UNKNOWN", new Date(Date.now() + 1000).toISOString())), { verified: 0, reopened: 0 });
+  assert.deepEqual(await upload(report("NO_ACCESS", new Date(Date.now() + 2000).toISOString())), { verified: 1, reopened: 0 });
+  assert.equal((await listRemovals(org, "E1"))[0].state, "verified");
+
+  // A second removal whose re-check still finds access is reopened.
+  await upload(report("ACCESS_RETAINED", new Date(Date.now() + 3000).toISOString()));
+  const second = await proposeRemoval(alice, { employee: "E1", system: "github", source: "github:acme" });
+  await decideRemoval(bob, { id: second.id, decision: "approve" });
+  await leaseRemoval(executor);
+  await completeRemoval(executor, { id: second.id, outcome: "executed" });
+  assert.deepEqual(await upload(report("ACCESS_RETAINED", new Date(Date.now() + 4000).toISOString())), { verified: 0, reopened: 1 });
+
+  const people = await leaverOverview(org);
+  const e1 = people.find((p) => p.employeeId === "E1");
+  assert.equal(e1.status, "access open");
+  assert.equal(e1.systems[0].removal.state, "reopened");
+  assert.equal(e1.systems[0].canPropose, true, "a reopened removal can be requested again");
+
+  assert.deepEqual(await listRemovals("other-org"), [], "other organizations see nothing");
+  const crossOrg = await organizationTransaction("assessment", "other-org", (db) =>
+    db.query("UPDATE access_removals SET state='approved' WHERE organization_id=$1", [org]));
+  assert.equal(crossOrg.rowCount, 0, "another organization cannot change these removals");
+});

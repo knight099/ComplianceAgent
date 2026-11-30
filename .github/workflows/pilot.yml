@@ -59,6 +59,15 @@ jobs:
         with: {persist-credentials: false}
       - run: bash scripts/ci-compose.sh
 
+  removals:
+    name: Leaver access removal
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - run: bash scripts/ci-removals.sh
+
   audit:
     name: Dependency audit
     runs-on: ubuntu-latest

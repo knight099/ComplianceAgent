@@ -24,6 +24,7 @@ import styles from "./workspace.module.css";
 
 const labels = {
   overview: "Overview",
+  people: "People",
   operations: "Operations",
   incidents: "Access incidents",
   alerts: "Collection alerts",
@@ -41,6 +42,7 @@ const labels = {
 
 const navigation = [
   ["overview", LayoutGrid, "/"],
+  ["people", CircleUserRound, "/leavers"],
   ["operations", Server, "/operations"],
   ["incidents", ShieldAlert, "/operations#access-incidents"],
   ["alerts", ShieldAlert, "/operations#alerts"],
