@@ -1,0 +1,45 @@
+# Demo script · ComplyOS in five minutes
+
+**The question the demo answers:** *Can Northstar Finance prove it follows its own security rules?*
+
+The demo follows one audit from start to finish. Every page has:
+
+- a **step bar** at the top (1 to 6) and in the sidebar,
+- a **“What happens here / Why it matters”** box you can read aloud,
+- **one main green button** that moves the story forward.
+
+All people, systems and files are sample data for a fictional company. No real systems are contacted.
+
+## Before the meeting
+
+```sh
+npm ci
+npm run demo:mock
+```
+
+Open `http://127.0.0.1:3100`. If you rehearsed earlier, click **Start over** on the start page (or **Start the demo again** at the end of the report).
+
+## The script
+
+| Step | Click | Say |
+| --- | --- | --- |
+| Start (0:00) | **Start the demo** | “Most companies find out whether they follow their own rules once a year, from spreadsheets. Let’s see it done in five minutes.” |
+| 1 · Company policies (0:20) | Open a document, then **Let AI read the policies** | “These are the company’s own rules: an employee exit procedure and a data protection policy. The compliance team uploads them once.” |
+| 2 · Audit plan (0:50) | Point at the quotes, then **Approve the plan** | “The AI turned the rules into four checks. Each check quotes the exact sentence it comes from and lists the systems it needs. A person approves the plan. The AI never decides alone what to look at.” |
+| 3 · Run the audit (1:30) | **Run the audit** and let the log run | “ComplyOS connects read-only. It reads permission lists and settings, never private content such as salaries. 1,000 people, 500 files and 800 laptops are checked in seconds.” |
+| 4 · Findings (2:10) | Read the red card, then **Fix this now** | “Jordan Lee left two weeks ago and can still open the payroll table and three other systems. There is also a public file with staff contact details and an unencrypted laptop. Each item has an owner. One laptop didn’t report, and the audit says so instead of guessing.” |
+| 5 · Fix and verify (3:00) | **Request removal (as Alex)** → **Approve (as Priya)** → **Remove the access** | “Two people are involved. Alex requests, Priya approves exactly what will be removed.” |
+| | The payroll database fails. Click **Retry the payroll database** | “This happens in real life. ComplyOS doesn’t mark the case as done while access is still open.” |
+| | **Check again** | “We don’t trust the change, we check it. Every system is read again. All four accesses are gone.” |
+| 6 · Report (4:20) | Scroll the report, click **Print or save as PDF** | “This is what the auditor gets: each rule, the evidence, what was fixed and who approved it. Audit preparation becomes one click.” |
+
+## Questions people often ask
+
+- **Does the AI change anything on its own?** No. The AI only builds the checklist. Changes need a request and a second person’s approval.
+- **Do you read our data?** No. ComplyOS reads who has access, not the content. File checks report only the *type* of personal data found.
+- **What if a system isn’t connected?** The check is marked “not checked”. It is never reported as passing.
+- **Is this real?** The demo uses sample data. The same workflow runs against a real PostgreSQL database in the [live offboarding demo](live-demo.md).
+
+## Use your own documents
+
+On step 1, open **Use your own documents instead** and upload up to eight `.txt` or `.md` files. The AI matches rules about payroll or database access, leaver access (Entra ID, AWS IAM, GitHub, Saviynt), public file sharing and laptop encryption.

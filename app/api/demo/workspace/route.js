@@ -7,7 +7,7 @@ import { cookies } from "next/headers";
 import {
   changeDemo,
   demoView,
-  sampleDemo,
+  freshDemo,
 } from "../../../../lib/demo-workspace.mjs";
 
 export const runtime = "nodejs";
@@ -36,7 +36,7 @@ async function workspace(command) {
     const saved = row ? JSON.parse(row.body) : null;
     const seed =
       !saved || (!command && saved.revision === 0 && !saved.analysis);
-    const state = seed ? sampleDemo() : saved;
+    const state = seed ? freshDemo() : saved;
     if (command && (!row || command.revision !== state.revision)) {
       return Response.json(
         { error: "This demo session changed. Reload and try again." },

@@ -173,7 +173,7 @@ export function EvidenceExamples({ data }) {
               </p>
             ) : null}
             {result && (
-              <a href={demoLink("reports") + "#check-" + control.id}>
+              <a href={demoLink("report") + "#check-" + control.id}>
                 Open the report evidence →
               </a>
             )}

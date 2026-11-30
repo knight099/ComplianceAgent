@@ -8,14 +8,14 @@ ComplyOS helps security teams check who still has permission to read sensitive P
 
 ## Present ComplyOS in five minutes
 
-**For a sales or stakeholder presentation**, run the self-contained enterprise simulation. With Node.js 24 installed, run the following commands from the repository root and open [the simulated workspace](http://127.0.0.1:3100/demo/enterprise).
+**For a sales or stakeholder presentation**, run the guided demo. With Node.js 24 installed, run these commands from the repository root and open [the demo](http://127.0.0.1:3100).
 
 ```sh
 npm ci
 npm run demo:mock
 ```
 
-The demo opens on a work queue with a completed sample audit. Click **Review offboarding case**, approve the listed removals, and retry and verify. Open the audit report to read, print or download the results. **Run a new audit** starts the policy-to-audit walkthrough. Use **Workspace tools → Settings → Restart simulation** to restore the sample audit. [Five-minute presentation cues](docs/live-demo.md#fully-simulated-enterprise-presentation)
+The demo follows one audit at a fictional company in six steps: **policies → AI audit plan → run the audit → findings → fix and verify → report**. Each page says what is happening and why it matters, and has one main button. It uses sample data only and contacts no real systems. [Presenter script](docs/demo-script.md)
 
 ### Mixed-source walkthrough
 

@@ -16,12 +16,28 @@ import {
   ChartColumn,
   Bot,
   Settings,
-  Ellipsis,
   Bell,
   CircleUserRound,
 } from "lucide-react";
-import { demoLink, demoScreens } from "../demo/enterprise/screens";
+import { demoLink, demoSteps } from "../demo/enterprise/screens";
 import styles from "./workspace.module.css";
+
+const labels = {
+  overview: "Overview",
+  operations: "Operations",
+  incidents: "Access incidents",
+  alerts: "Collection alerts",
+  graph: "Enterprise graph",
+  regulations: "Regulations",
+  policies: "Policies",
+  remediation: "Remediation",
+  integrations: "Integrations",
+  fleet: "Agent fleet",
+  evidence: "Evidence",
+  reports: "Reports",
+  copilot: "AI Copilot",
+  settings: "Settings",
+};
 
 const navigation = [
   ["overview", LayoutGrid, "/"],
@@ -50,18 +66,21 @@ export default function Shell({ children, logout, liveDemo, mockDemo }) {
     window.addEventListener("hashchange", sync);
     return () => window.removeEventListener("hashchange", sync);
   }, [path, mockDemo]);
-  const links = navigation.map(([id, Icon, href]) => [
-    demoScreens[id],
-    Icon,
-    mockDemo ? demoLink(id) : href,
-  ]);
+  const links = mockDemo
+    ? [
+        ["Start", LayoutGrid, demoLink("overview")],
+        ...demoSteps.map(([id, label], index) => [
+          index + 1 + ". " + label,
+          [FileCheck, Bot, Plug, ShieldAlert, Workflow, ChartColumn][index],
+          demoLink(id),
+        ]),
+      ]
+    : navigation.map(([id, Icon, href]) => [labels[id], Icon, href]);
   if (liveDemo && !mockDemo)
     links.push(["Organization audit", FileCheck, "/demo"]);
   const active = (links.find(
     (link) => link[2] === path + (mockDemo ? "" : hash),
   ) ?? links.find((link) => link[2] === path))?.[0];
-
-  const extraLinks = links.filter(([label]) => label !== "Overview");
 
   function renderLink([label, Icon, href]) {
     const NavigationLink = href.includes("#") ? "a" : Link;
@@ -70,9 +89,7 @@ export default function Shell({ children, logout, liveDemo, mockDemo }) {
         key={label}
         href={href}
         aria-current={
-          active === label || (label === "Work queue" && active === "Overview")
-            ? "page"
-            : undefined
+active === label ? "page" : undefined
         }
         title={label}
       >
@@ -93,16 +110,18 @@ export default function Shell({ children, logout, liveDemo, mockDemo }) {
           ComplyOS
         </Link>
         <div className={styles.tools}>
-          {mockDemo && <span className={styles.demoLabel}>Mock workspace</span>}
+          {mockDemo && (
+            <span className={styles.demoLabel}>Demo · sample data</span>
+          )}
           {!mockDemo && logout && <a href={logout}>Sign out</a>}
           <Link
-            href={mockDemo ? demoLink("alerts") : "/operations#alerts"}
+            href={mockDemo ? demoLink("findings") : "/operations#alerts"}
             aria-label="Collection alerts"
           >
             <Bell size={18} />
           </Link>
           <Link
-            href={mockDemo ? demoLink("operations") : "/operations"}
+            href={mockDemo ? demoLink("overview") : "/operations"}
             aria-label="Open operator workspace"
           >
             <CircleUserRound size={22} />
@@ -111,22 +130,7 @@ export default function Shell({ children, logout, liveDemo, mockDemo }) {
       </header>
       <div className={styles.layout}>
         <nav className={styles.navigation} aria-label="Workspace">
-          {(mockDemo
-            ? [["Work queue", LayoutGrid, demoLink("overview")]]
-            : links
-          ).map(renderLink)}
-          {mockDemo && (
-            <details
-              className={styles.more}
-              open={extraLinks.some(([label]) => label === active) || undefined}
-            >
-              <summary title="Workspace tools">
-                <Ellipsis size={18} aria-hidden="true" />
-                <span>Workspace tools</span>
-              </summary>
-              {extraLinks.map(renderLink)}
-            </details>
-          )}
+          {links.map(renderLink)}
         </nav>
         <div className={styles.content}>{children}</div>
       </div>
