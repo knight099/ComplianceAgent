@@ -116,6 +116,34 @@ Set `RELAY_SPOOL_DIR` to persistent storage accessible only to the relay service
 
 The relay queries PostgreSQL catalogs and does not read table contents or modify privileges. This implementation is for one organization per deployment. Separate databases, ingestion credentials and operator credentials are required for independent organizations. OIDC, per-relay PKI and approved remediation are future work.
 
+## Manage your organization in Settings
+
+**Settings** (`/admin`) lets an administrator run the organization without the command line. It needs individual sign-in (`AUTH_MODE=named` or `oidc`) and the **admin** role.
+
+**First administrator.** Run once on the server:
+
+```sh
+docker compose run --rm migrate node scripts/identity.mjs issue operator your-name admin
+```
+
+With OIDC, give the person `"role": "admin"` in the membership configuration instead.
+
+**People.** Invite an operator and choose a role:
+
+- **reviewer:** reads findings and requests removals.
+- **analyst:** a reviewer who can also use AI.
+- **admin:** an analyst who can also change settings.
+
+Tick **Can approve removals** to make someone an approver. The password is shown once. Roles and approver rights can be changed at any time, and **Revoke** takes effect on the next request. You cannot revoke yourself or remove your own admin role. With OIDC, people and roles come from your identity provider.
+
+**Connect a system.** Choose PostgreSQL, GitHub, AWS, Entra ID or Microsoft 365 and enter its identifier: source name, organization, account ID or tenant. ComplyOS creates a read-only relay credential bound to that system and, if you ask, a separate executor credential for approved removals. It shows the exact settings, command and provider permissions to use on the relay host. Each credential is shown once. The table shows each connected system with its relays, executors and last collection.
+
+**Enroll a laptop.** Enter the laptop name, optionally the owner's employee ID and folders to scan, and download the enrollment file for IT. The laptop's results then appear on its owner's page in People.
+
+**Settings history** records every change: who invited, connected, revoked or enrolled what, and when.
+
+Approver and executor rights granted here work alongside `REMEDIATION_APPROVERS` and `REMEDIATION_EXECUTORS`, which still work. Behind the scenes, the app changes credentials only through database functions limited to the administrator's own organization.
+
 ## Run an audit end to end
 
 **Audit** in the sidebar (`/audit`) follows the same six steps as the guided demo, using your real data:

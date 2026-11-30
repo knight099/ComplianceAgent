@@ -1,0 +1,200 @@
+"use client";
+import { useCallback, useEffect, useState } from "react";
+import { Panel } from "../ui/workspace";
+
+async function call(body) {
+  const res = await fetch("/api/v1/admin", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw Error(data.error || "Request failed");
+  return data;
+}
+function download(name, value) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(value, null, 2)], { type: "application/json" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+const when = (t) => (t ? new Date(t).toLocaleString() : "never");
+
+function Secret({ title, children, onClose }) {
+  return (
+    <div role="alert" style={{ border: "1px solid var(--warning)", borderRadius: 8, padding: 12, margin: "12px 0" }}>
+      <strong>{title}</strong>
+      <p><small>Shown once. Copy it now into your password or secrets manager.</small></p>
+      {children}
+      <button onClick={onClose}>I have saved it</button>
+    </div>
+  );
+}
+
+export default function Admin() {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState("");
+  const [shown, setShown] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [invite, setInvite] = useState({ name: "", role: "reviewer", canApprove: false });
+  const [connect, setConnect] = useState({ system: "github", value: "", executor: false });
+  const [laptop, setLaptop] = useState({ device: "", owner: "", folders: "" });
+
+  const load = useCallback(async () => {
+    const res = await fetch("/api/v1/admin");
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setError(body.error || "Settings unavailable");
+      setData(null);
+      return;
+    }
+    setError("");
+    setData(body);
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  async function run(body, after) {
+    setBusy(true);
+    setError("");
+    try {
+      const result = await call(body);
+      after?.(result);
+      await load();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!data)
+    return (
+      <Panel title="Administration">
+        <p role="alert">{error || "Loading…"}</p>
+        <p>
+          To manage your organization here, sign in with an individual account that has the admin role. For the first
+          administrator, run on the server: <code>node scripts/identity.mjs issue operator your-name admin</code> with
+          <code> AUTH_MODE=named</code>.
+        </p>
+      </Panel>
+    );
+  const operators = data.identities.filter((i) => i.kind === "operator");
+  const relays = data.identities.filter((i) => i.kind === "relay");
+  const oidc = data.operatorsManagedBy === "identity provider";
+  return (
+    <>
+      <p>Organization <strong>{data.organization}</strong> · signed in as {data.you} · sign-in mode {data.mode}</p>
+      {error && <p role="alert" data-tone="critical">{error}</p>}
+      {shown && (
+        <Secret title={shown.title} onClose={() => setShown(null)}>
+          <pre style={{ whiteSpace: "pre-wrap" }}>{shown.body}</pre>
+          {shown.file && <button onClick={() => download(shown.file.name, shown.file.value)}>Download {shown.file.name}</button>}{" "}
+        </Secret>
+      )}
+
+      <Panel title="People">
+        {oidc ? (
+          <p>People sign in through your identity provider. Manage their roles there.</p>
+        ) : (
+          <form onSubmit={(e) => { e.preventDefault(); run({ op: "invite", ...invite }, (r) => { setInvite({ name: "", role: "reviewer", canApprove: false }); setShown({ title: "Password for " + r.name, body: "User name: " + r.name + "\nPassword: " + r.password }); }); }}>
+            <label>Name <input value={invite.name} onChange={(e) => setInvite({ ...invite, name: e.target.value })} placeholder="priya.shah" required /></label>{" "}
+            <label>Role <select value={invite.role} onChange={(e) => setInvite({ ...invite, role: e.target.value })}>
+              <option value="reviewer">Reviewer (read, request removals)</option>
+              <option value="analyst">Analyst (reviewer + AI)</option>
+              <option value="admin">Admin (analyst + settings)</option>
+            </select></label>{" "}
+            <label><input type="checkbox" checked={invite.canApprove} onChange={(e) => setInvite({ ...invite, canApprove: e.target.checked })} /> Can approve removals</label>{" "}
+            <button disabled={busy}>Invite</button>
+          </form>
+        )}
+        <table>
+          <thead><tr><th>Name</th><th>Role</th><th>Approver</th><th>Added</th><th></th></tr></thead>
+          <tbody>
+            {operators.map((o) => (
+              <tr key={o.name} data-tone={o.revoked_at ? "unknown" : undefined}>
+                <td>{o.name}{o.name === data.you ? " (you)" : ""}</td>
+                <td>
+                  {o.revoked_at || oidc ? o.role : (
+                    <select disabled={busy} value={o.role} onChange={(e) => run({ op: "update", name: o.name, role: e.target.value, canApprove: o.can_approve })}>
+                      <option value="reviewer">reviewer</option><option value="analyst">analyst</option><option value="admin">admin</option>
+                    </select>
+                  )}
+                </td>
+                <td>
+                  {o.revoked_at || oidc ? (o.can_approve ? "Yes" : "No") : (
+                    <input type="checkbox" aria-label={"Approver " + o.name} disabled={busy} checked={o.can_approve}
+                      onChange={(e) => run({ op: "update", name: o.name, role: o.role, canApprove: e.target.checked })} />
+                  )}
+                </td>
+                <td>{when(o.created_at)}{o.created_by ? " by " + o.created_by : ""}</td>
+                <td>{o.revoked_at ? "Revoked " + when(o.revoked_at) : o.name !== data.you && (
+                  <button disabled={busy} onClick={() => confirm("Revoke " + o.name + "?") && run({ op: "revoke", kind: "operator", name: o.name })}>Revoke</button>
+                )}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Panel>
+
+      <Panel title="Connect a system">
+        <p>Creates a read-only relay credential bound to this system, and optionally a separate executor credential for approved removals. You then run the relay inside your network with the settings shown.</p>
+        <form onSubmit={(e) => { e.preventDefault(); run({ op: "connect", ...connect }, (r) => setShown({
+          title: "Relay settings for " + r.source,
+          body: ["Read-only relay (" + r.relayName + ")", ...r.env, "", "Run:", r.command, "", "Permissions: " + r.read,
+            ...(r.executorToken ? ["", "Executor (" + r.executorName + ")", "EXECUTOR_TOKEN=" + r.executorToken, "Permissions: " + r.executorNeeds] : [])].join("\n"),
+        })); }}>
+          <label>System <select value={connect.system} onChange={(e) => setConnect({ ...connect, system: e.target.value })}>
+            {Object.entries(data.catalog).map(([k, c]) => <option key={k} value={k}>{c.label}</option>)}
+          </select></label>{" "}
+          <label>{data.catalog[connect.system].ask} <input value={connect.value} onChange={(e) => setConnect({ ...connect, value: e.target.value.trim() })} required /></label>{" "}
+          <label><input type="checkbox" checked={connect.executor} onChange={(e) => setConnect({ ...connect, executor: e.target.checked })} /> Also create an executor for removals</label>{" "}
+          <button disabled={busy}>Create credentials</button>
+        </form>
+        <table>
+          <thead><tr><th>System</th><th>Source</th><th>Relays</th><th>Executors</th><th>Last collected</th></tr></thead>
+          <tbody>
+            {data.connections.map((c) => (
+              <tr key={c.source}>
+                <td>{c.label}</td><td>{c.source}</td><td>{c.readers.join(", ") || "—"}</td><td>{c.executors.join(", ") || "—"}</td>
+                <td data-tone={c.lastCollected ? "passing" : "warning"}>{when(c.lastCollected)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {relays.length > 0 && (
+          <details>
+            <summary>Relay and executor credentials ({relays.filter((r) => !r.revoked_at).length} active)</summary>
+            <table>
+              <thead><tr><th>Name</th><th>Source</th><th>Type</th><th>Added</th><th></th></tr></thead>
+              <tbody>
+                {relays.map((r) => (
+                  <tr key={r.name}>
+                    <td>{r.name}</td><td>{r.source}</td><td>{r.executor ? "Executor" : "Read-only"}</td><td>{when(r.created_at)}</td>
+                    <td>{r.revoked_at ? "Revoked " + when(r.revoked_at) : <button disabled={busy} onClick={() => confirm("Revoke " + r.name + "?") && run({ op: "revoke", kind: "relay", name: r.name })}>Revoke</button>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </details>
+        )}
+      </Panel>
+
+      <Panel title="Enroll a laptop">
+        {!data.laptopEnrollment ? <p>Set DEVICE_KEYS_FILE on the app to enroll laptops here.</p> : (
+          <form onSubmit={(e) => { e.preventDefault(); run({ op: "enroll", device: laptop.device, owner: laptop.owner, folders: laptop.folders.split(",").map((f) => f.trim()) },
+            (r) => setShown({ title: "Enrollment file for " + r.device, body: "Give this file to IT for this laptop only, then run the installer with it (see the laptop guide).", file: { name: r.device + ".json", value: r } })); }}>
+            <label>Laptop name <input value={laptop.device} onChange={(e) => setLaptop({ ...laptop, device: e.target.value })} placeholder="LT-104" required /></label>{" "}
+            <label>Owner employee ID <input value={laptop.owner} onChange={(e) => setLaptop({ ...laptop, owner: e.target.value })} placeholder="EMP104" /></label>{" "}
+            <label>Folders to scan (comma separated, optional) <input value={laptop.folders} onChange={(e) => setLaptop({ ...laptop, folders: e.target.value })} placeholder="~/Documents/Work" /></label>{" "}
+            <button disabled={busy}>Enroll</button>
+          </form>
+        )}
+      </Panel>
+
+      <Panel title="Settings history">
+        <table>
+          <thead><tr><th>When</th><th>Who</th><th>Change</th><th>Target</th></tr></thead>
+          <tbody>{data.events.map((e, i) => <tr key={i}><td>{when(e.recorded_at)}</td><td>{e.actor}</td><td>{e.action.replace(/_/g, " ")}</td><td>{e.target}</td></tr>)}</tbody>
+        </table>
+      </Panel>
+    </>
+  );
+}

@@ -57,7 +57,7 @@ const navigation = [
   ["evidence", Archive, "/operations#personal-data"],
   ["reports", ChartColumn, "/reports"],
   ["copilot", Bot, "/operations#model"],
-  ["settings", Settings, "/operations#model"],
+  ["settings", Settings, "/admin"],
 ];
 
 export default function Shell({ children, logout, liveDemo, mockDemo }) {

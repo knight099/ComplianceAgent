@@ -13,7 +13,7 @@ trap 'docker compose down --volumes --remove-orphans' EXIT
 docker compose up -d --wait --wait-timeout 180
 base=http://127.0.0.1:3000
 issue() { docker compose run --rm -T migrate node scripts/identity.mjs issue "$@" | tail -1; }
-alice=$(issue operator alice); bob=$(issue operator bob)
+alice=$(issue operator alice admin); bob=$(issue operator bob)
 reader=$(issue relay gh-reader github:ci-org); executor=$(issue relay gh-exec github:ci-org)
 as() { local user=$1 key=$2; shift 2; curl -sS -u "$user:$key" "$@"; }
 status() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
@@ -58,6 +58,21 @@ forged=$(echo "$plan" | jq -c '.checks[0].citations[0].quote = "forged"')
 test "$(status -u "alice:$alice" -H 'Content-Type: application/json' -d "{\"op\":\"approve_plan\",\"plan\":$forged,\"docs\":$docs}" "$base/api/v1/audit")" = 400
 as alice "$alice" "$base/api/v1/audit" | jq -e '.plan.approvedBy == "alice" and (.plan.checks | length) == 2 and .steps.plan == "done" and (.evidence | map(.id) | index("files")) != null'
 test "$(status -u "alice:$alice" "$base/audit")" = 200
+
+# Self-service administration through the app's restricted database login.
+test "$(status -u "bob:$bob" "$base/api/v1/admin")" = 403
+carol=$(as alice "$alice" -H 'Content-Type: application/json' -d '{"op":"invite","name":"carol","role":"reviewer","canApprove":true}' "$base/api/v1/admin" | jq -r .password)
+as carol "$carol" "$base/api/v1/access-removals" | jq -e '.can_approve == true'
+conn=$(as alice "$alice" -H 'Content-Type: application/json' -d '{"op":"connect","system":"github","value":"ci-two","executor":true}' "$base/api/v1/admin")
+new_reader=$(echo "$conn" | jq -r .relayToken); new_exec=$(echo "$conn" | jq -r .executorToken)
+curl -fsS -H "Authorization: Bearer $new_reader" -H 'Content-Type: application/json' \
+  -d "$(report ACCESS_RETAINED | jq -c '.source = "github:ci-two"')" "$base/api/v1/leaver-access" | jq -e '.id'
+test "$(status -H "Authorization: Bearer $new_exec" "$base/api/v1/access-removals/queue")" = 204
+as alice "$alice" -H 'Content-Type: application/json' -d "{\"op\":\"revoke\",\"kind\":\"relay\",\"name\":$(echo "$conn" | jq .relayName)}" "$base/api/v1/admin" | jq -e '.revoked'
+test "$(status -H "Authorization: Bearer $new_reader" -H 'Content-Type: application/json' -d "$(report NO_ACCESS)" "$base/api/v1/leaver-access")" = 403
+as alice "$alice" -H 'Content-Type: application/json' -d '{"op":"enroll","device":"CI-LT-9","owner":"E104"}' "$base/api/v1/admin" | jq -e '.device == "CI-LT-9" and (.key | length) == 64 and .owner == "E104"'
+as alice "$alice" "$base/api/v1/admin" | jq -e '(.identities | map(.name) | index("carol")) != null and (.connections | map(.source) | index("github:ci-two")) != null and (.events | length) >= 5'
+test "$(status -u "alice:$alice" "$base/admin")" = 200
 
 # Signed audit report: issue, verify in the app, detect tampering, verify offline.
 work=$(mktemp -d)

@@ -35,6 +35,7 @@ test("device enrollment owns the upload and operator membership scopes retrieval
   await migration("011-evidence-rls");
   await db.exec("CREATE ROLE complyos_monitor; CREATE ROLE complyos_alert_reader");
   await migration("015-identity-lookup");
+  await migration("030-identity-roles");
   const key = "ad".repeat(32);
   writeFileSync(process.env.DEVICE_KEYS_FILE, JSON.stringify({ laptop: { organization: "north", key } }));
   const observation = { source: "laptop", mode: "Imported", organization_id: "installation", facts: [] };

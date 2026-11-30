@@ -5,6 +5,7 @@ export const dynamic = "force-dynamic";
 const individual = () => ["named","oidc"].includes(process.env.AUTH_MODE);
 const reply = (body, status=200) => Response.json(body, {status,headers:{"Cache-Control":"no-store"}});
 function mayDecide(operator) {
+  if (individual() && operator.can_approve === true) return true;
   try {
     const configured = JSON.parse(process.env.REMEDIATION_APPROVERS || "{}")[operator.organization_id];
     return individual() && Array.isArray(configured) && configured.includes(operator.name);

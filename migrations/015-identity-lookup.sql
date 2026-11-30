@@ -1,6 +1,8 @@
 -- Authentication precedes tenant selection. Return one active principal only
 -- when its credential, credential kind and (for operators) username match.
-CREATE OR REPLACE FUNCTION public.authenticate_identity(
+-- Migration 031 extends this function's result; dropping first keeps re-runs repeatable.
+DROP FUNCTION IF EXISTS public.authenticate_identity(text,text,text);
+CREATE FUNCTION public.authenticate_identity(
  credential_kind text, credential_hash text, operator_name text
 ) RETURNS TABLE(name text, source text, ai_enabled boolean, organization_id text)
 LANGUAGE sql STABLE SECURITY DEFINER

@@ -14,6 +14,7 @@ test("independent identities, source binding and revocation persist in PostgreSQ
       "003-operator-permissions.sql",
       "003-operator-permissions.sql",
       "007-access-graph.sql",
+      "030-identity-roles.sql",
     ])
       await db.exec(readFileSync("migrations/" + file, "utf8"));
     await db.exec("INSERT INTO access_identities(kind,name,secret_hash) VALUES ('operator','legacy','legacy-hash')");
