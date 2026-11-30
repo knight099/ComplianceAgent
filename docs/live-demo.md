@@ -58,15 +58,17 @@ Before the meeting, build and start the launcher above. Sign in once per profile
 
 ## Fully simulated enterprise presentation
 
-Prepare once with Node.js 24 and `npm ci`. Start `npm run demo:mock` from the repository root and visit `http://127.0.0.1:3100/demo/enterprise`. Open the page before the meeting so the development server finishes compiling. No credentials, database, tenant, paid model or IT enrollment are required. Uploaded extracts and the simulated audit state stay in the current browser session. Use synthetic documents for presentations.
+Use Node.js 24 and run `npm ci` once. Start `npm run demo:mock` and open `http://127.0.0.1:3100` before the meeting. The launcher starts a local API and creates a SQLite database on first use. It needs no model key, PostgreSQL credentials, enterprise tenant or IT enrollment.
 
 | Time | Presenter cue |
 | --- | --- |
-| 0:00–0:40 | Show the synthetic organization and open the seeded SOPs. Choose **Generate audit plan**. Each check cites a document and line. |
-| 0:40–1:20 | Review evidence requests. Select all eight mock sources and run the audit. An omitted dependency gives the affected check an unknown result. |
-| 1:20–2:20 | Show EMP104’s four access paths, the publicly shared file with personal-data patterns, the unencrypted laptop and the laptop missing encryption evidence. Raw personal values are omitted from the findings. |
-| 2:20–3:50 | Investigate offboarding. Simulate the investigator proposal and security officer approval. Execute the removal and pause on the one remaining PostgreSQL path. |
-| 3:50–4:30 | Retry PostgreSQL. Collect verification evidence to close the scoped offboarding finding. |
-| 4:30–5:00 | Show the unresolved file-sharing and laptop findings, the missing device evidence, and the manual handoff. Download the JSON report with its initial findings, latest results and action history. |
+| 0:00–0:40 | Show **Overview** and **Policies**. Open the sample SOPs or upload synthetic TXT or Markdown extracts. Select **Analyze documents**. |
+| 0:40–1:20 | In **AI Copilot**, open the document analysis report. Show the quoted clauses, proposed controls, required evidence and any lines for manual review. Download the analysis if needed. |
+| 1:20–2:10 | Open **Integrations**, select the eight requested mock sources, and run the scoped audit. Show the findings and coverage gaps. |
+| 2:10–3:10 | Use **Enterprise graph** to trace EMP104’s four access paths. Show the Microsoft 365 file finding and the Intune device results. |
+| 3:10–4:25 | In **Remediation**, propose the scoped change, approve it and execute. Show the PostgreSQL outage in **Collection alerts**. Retry PostgreSQL and collect verification evidence. |
+| 4:25–5:00 | In **Reports**, download the before-and-after report. It includes initial findings, current findings and action history. The public file and laptop issues remain open. |
 
-The fixture contains 1,000 employee records, 500 files and 800 laptops. Counts are computed from the fixture on each run. Verification rereads simulated source state. The separate live PostgreSQL walkthrough above demonstrates enforcement with two authenticated operators and a real database grant.
+All sources and operator actions are simulated. The planner uses rules to map text to supported controls. File findings report detected categories without exposing raw values. The fixture contains 1,000 employees, 500 files and 800 laptops. The sidebar pages read the same persisted session. Use **Settings → Restart simulation** before a fresh presentation.
+
+The demo endpoint is enabled by `COMPLYOS_MOCK_DEMO=1`. SQLite defaults to a private directory under the operating system’s temporary directory. Set `COMPLYOS_MOCK_DB_DIR` to choose a separate workspace. Uploaded extracts are stored locally in SQLite and included in reports for the current demo session. Use synthetic files for rehearsal.

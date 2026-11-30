@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
 import Session from "./session";
 export const dynamic = "force-dynamic";
-export default function Page() {
+export default async function Page({ searchParams }) {
   if (process.env.COMPLYOS_MOCK_DEMO !== "1") notFound();
-  return <Session />;
+  const { screen } = await searchParams;
+  return <Session screen={screen || "overview"} />;
 }

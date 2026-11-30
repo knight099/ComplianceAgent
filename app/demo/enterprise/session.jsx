@@ -1,327 +1,552 @@
 "use client";
-import { useState } from "react";
-import {
-  checks,
-  documents,
-  inspect,
-  inventory,
-  planFor,
-  sources,
-} from "../../../lib/demo-enterprise.mjs";
+import { useEffect, useState } from "react";
+import { sources } from "../../../lib/demo-enterprise.mjs";
+import { actions } from "../../../lib/demo-workspace.mjs";
+import { Metric, Panel } from "../../ui/workspace";
+import { demoLink, demoScreens } from "./screens";
 import styles from "../audit.module.css";
+import layout from "../../ui/workspace.module.css";
 
-const stages = [
-  "Policy library",
-  "Audit plan",
-  "Connections",
-  "Findings",
-  "Remediation",
-  "Evidence report",
-];
-const actionLabels = [
-  "Propose scoped removal",
-  "Approve as security officer",
-  "Execute approved removal",
-  "Retry unavailable source",
-  "Collect verification evidence",
-];
-function Workspace({ reset }) {
-  const [step, go] = useState(0),
-    [docs, setDocs] = useState(documents),
-    [error, setError] = useState(""),
-    [loading, setLoading] = useState(false);
-  const [scope, setScope] = useState([]),
-    [data, setData] = useState(inventory),
-    [history, record] = useState([]),
-    [baseline, setBaseline] = useState([]);
-  const plan = planFor(docs),
-    needed = [...new Set(plan.flatMap((c) => checks[c.id].needs))];
-  const results = inspect(data, plan, scope);
-  const grantSources = baseline
-    .filter((r) => ["database", "identity"].includes(r.id) && r.findings.length)
-    .flatMap((r) =>
-      r.id === "database" ? ["pg"] : ["entra", "aws", "github"],
+const endpoint = "/api/demo/workspace";
+const names = (ids) => ids.map((id) => sources[id]).join(", ");
+
+function download(name, payload) {
+  const url = URL.createObjectURL(
+    new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }),
+  );
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function Outcomes({ rows }) {
+  if (!rows) return <p>Run a scoped audit to collect findings.</p>;
+  return rows.map((row) => (
+    <article key={row.id}>
+      <h3>{row.title}</h3>
+      <p>{row.citations.join(" · ")}</p>
+      {row.missing.length ? (
+        <p>Unknown · missing {names(row.missing)}</p>
+      ) : (
+        <>
+          <p>
+            {row.checked.toLocaleString()} records checked ·{" "}
+            {row.findings.length} findings · {row.unknown.length} unknown
+          </p>
+          <ul>
+            {[...row.findings, ...row.unknown].map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        </>
+      )}
+    </article>
+  ));
+}
+
+function DocumentReport({ analysis }) {
+  if (!analysis)
+    return (
+      <Panel title="Document analysis report">
+        <p>
+          Analyze the sample documents or upload TXT or Markdown extracts in{" "}
+          <a href={demoLink("policies")}>Policies</a>.
+        </p>
+      </Panel>
     );
-  const stage = history.length;
+  return (
+    <Panel title="Document analysis report">
+      <p>
+        {analysis.agent} · {analysis.documents.length} documents ·{" "}
+        {analysis.controls.length} proposed controls
+      </p>
+      <p>{analysis.review}</p>
+      {analysis.controls.map((control) => (
+        <article key={control.id}>
+          <h3>{control.title}</h3>
+          <p>Requested evidence · {names(control.needs)}</p>
+          {control.citations.map((citation, index) => (
+            <blockquote key={index}>
+              <p>{citation.quote}</p>
+              <cite>
+                {citation.file} · line {citation.line}
+              </cite>
+            </blockquote>
+          ))}
+        </article>
+      ))}
+      {analysis.unmatched.length > 0 && (
+        <details>
+          <summary>
+            {analysis.unmatched.length} lines need manual review
+          </summary>
+          <ul>
+            {analysis.unmatched.map(({ file, line }, index) => (
+              <li key={index}>
+                {file} · line {line}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      <button
+        onClick={() =>
+          download("document-analysis.json", {
+            mode: "simulation",
+            ...analysis,
+          })
+        }
+      >
+        Download document analysis
+      </button>
+    </Panel>
+  );
+}
+
+export default function Session({ screen }) {
+  const [data, setData] = useState(null);
+  const [scope, setScope] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(endpoint, { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw Error();
+        const value = await response.json();
+        setData(value);
+        setScope(value.scope);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted)
+          setError("The mock workspace is unavailable. Reload to retry.");
+      });
+    return () => controller.abort();
+  }, []);
+  async function submit(action, payload = {}, destination) {
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, revision: data.revision, ...payload }),
+      });
+      const value = await response.json();
+      if (!response.ok) throw Error(value.error);
+      setData(value);
+      setScope(value.scope);
+      if (destination) window.location.assign(demoLink(destination));
+    } catch (err) {
+      setError(err.message || "Could not update the mock workspace.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function upload(files) {
     if (!files.length) return;
     if (
       files.length > 8 ||
-      files.some((f) => f.size > 65536 || !/\.(txt|md)$/i.test(f.name))
+      files.some((file) => file.size > 65536 || !/\.(txt|md)$/i.test(file.name))
     ) {
       setError(
-        "Choose up to eight TXT or Markdown documents under 64 KiB each.",
+        "Choose up to eight TXT or Markdown files, each at most 64 KiB.",
       );
       return;
     }
-    setLoading(true);
+    setBusy(true);
     try {
-      setDocs(
-        await Promise.all(
-          files.map(async (f) => ({ name: f.name, text: await f.text() })),
-        ),
+      const docs = await Promise.all(
+        files.map(async (file) => ({
+          name: file.name,
+          text: await file.text(),
+        })),
       );
-      setError("");
+      await submit("documents", { docs });
     } catch {
-      setError("Could not read the documents.");
+      setError("Could not read the selected documents.");
     } finally {
-      setLoading(false);
+      setBusy(false);
     }
   }
-  function advance() {
-    let event;
-    if (stage === 0)
-      event = "Investigator proposed removing EMP104’s scoped access.";
-    if (stage === 1) event = "Security officer approved the scoped proposal.";
-    if (stage === 2 || stage === 3) {
-      const selected = grantSources.filter((s) =>
-        stage === 2 ? s !== "pg" : s === "pg",
-      );
-      setData({
-        ...data,
-        grants: data.grants.filter(
-          (g) => g.employee !== "EMP104" || !selected.includes(g.source),
-        ),
-      });
-      event =
-        stage === 2 && grantSources.includes("pg")
-          ? "Execution incomplete · payroll connector unavailable."
-          : "Execution completed for available approved targets.";
-    }
-    if (stage === 4 || (stage === 3 && !grantSources.includes("pg"))) {
-      const remaining = results
-        .filter((r) => r.id === "identity" || r.id === "database")
-        .flatMap((r) => r.findings);
-      event = remaining.length
-        ? "Verification found remaining access."
-        : "Verification collector rechecked scoped grants · verified closed.";
-    }
-    record([
-      ...history,
-      {
-        actor: [
-          "Investigator",
-          "Security officer",
-          "Executor",
-          "Relay",
-          "Verification collector",
-        ][stage === 3 && !grantSources.includes("pg") ? 4 : stage],
-        event,
-        time: new Date().toISOString(),
-      },
-    ]);
-  }
-  const verified = history.some((h) => h.event.includes("verified closed"));
-  function exportReport() {
-    const report = {
-      mode: "simulation",
-      organization: "Northstar Finance",
-      scope: scope.map((s) => sources[s]),
-      baseline,
-      latest: results,
-      history,
-      verified,
-    };
-    const url = URL.createObjectURL(
-      new Blob([JSON.stringify(report, null, 2)], { type: "application/json" }),
-    );
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "northstar-simulated-audit.json";
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
-  function outcomes(rows) {
-    return rows.map((r) => (
-      <article key={r.id}>
-        <h3>{r.title}</h3>
-        <p>{r.citations.join(" · ")}</p>
-        {r.missing.length ? (
-          <p>Unknown · missing {r.missing.map((s) => sources[s]).join(", ")}</p>
-        ) : (
-          <>
-            <p>
-              {r.checked} records checked · {r.findings.length} findings ·{" "}
-              {r.unknown.length} unknown
-            </p>
-            <ul>
-              {[...r.findings, ...r.unknown].map((x) => (
-                <li key={x}>{x}</li>
-              ))}
-            </ul>
-          </>
-        )}
-      </article>
-    ));
-  }
+
+  const content =
+    data && renderScreen(screen, data, scope, setScope, busy, submit, upload);
   return (
     <main className={styles.workspace}>
       <p>Northstar Finance · simulated workspace</p>
-      <p>
-        Step {step + 1} of 6 · {stages[step]}
-      </p>
-      <progress aria-label="Presentation progress" max="6" value={step + 1} />
-      <h1>{stages[step]}</h1>
-      {step === 0 && (
-        <section>
-          <h2>Company SOPs and privacy controls</h2>
-          <p>
-            The sample organization has {data.people.length.toLocaleString()}{" "}
-            employees, {data.files.length} files and {data.devices.length}{" "}
-            managed laptops. All accounts, approvals and source records are
-            simulated.
-          </p>
-          {docs.map((d, i) => (
-            <details key={i}>
-              <summary>{d.name}</summary>
-              <p>{d.text}</p>
+      <h1>{demoScreens[screen] ?? "Demo workspace"}</h1>
+      {error && <p role="alert">{error}</p>}
+      {content || (!error && <p role="status">Loading demo workspace…</p>)}
+    </main>
+  );
+}
+
+function renderScreen(screen, data, scope, setScope, busy, submit, upload) {
+  const {
+    analysis,
+    counts,
+    history,
+    latest,
+    requested,
+    status,
+    targets,
+    verifiedAt,
+  } = data;
+  const findings =
+    latest?.reduce((total, row) => total + row.findings.length, 0) ?? "—";
+  const gaps =
+    latest?.reduce(
+      (total, row) =>
+        total + row.unknown.length + Number(row.missing.length > 0),
+      0,
+    ) ?? "—";
+  const payrollUnavailable = status === "partial";
+  const evidenceReport = {
+    mode: "simulation",
+    scope: data.scope,
+    analysis,
+    auditAt: data.auditAt,
+    baseline: data.baseline,
+    latest,
+    history,
+    verifiedAt,
+  };
+
+  switch (screen) {
+    case "overview":
+      return (
+        <>
+          <div className={layout.metrics}>
+            <Metric label="Employees" value={counts.people.toLocaleString()} />
+            <Metric label="Files" value={counts.files} />
+            <Metric label="Managed laptops" value={counts.devices} />
+            <Metric
+              label="Open findings"
+              value={findings}
+              tone={findings > 0 ? "warning" : "neutral"}
+            />
+          </div>
+          <Panel title="Audit walkthrough">
+            <p>
+              {latest
+                ? findings + " open findings · " + gaps + " unknown results"
+                : "Begin with the company policies and privacy controls."}
+            </p>
+            <a
+              href={demoLink(
+                latest ? "incidents" : analysis ? "copilot" : "policies",
+              )}
+            >
+              Continue walkthrough →
+            </a>
+          </Panel>
+        </>
+      );
+    case "regulations":
+    case "policies":
+      return (
+        <Panel
+          title={
+            screen === "regulations"
+              ? "Privacy and regulatory extracts"
+              : "Policy library"
+          }
+        >
+          {data.docs.map((doc, index) => (
+            <details key={index}>
+              <summary>{doc.name}</summary>
+              <p>{doc.text}</p>
             </details>
           ))}
           <p>
             <label>
-              Replace with TXT or Markdown extracts{" "}
+              Replace documents{" "}
               <input
                 type="file"
                 accept=".txt,.md"
                 multiple
-                onChange={(e) => upload(Array.from(e.target.files))}
+                disabled={busy}
+                onChange={(event) => upload(Array.from(event.target.files))}
               />
             </label>
           </p>
-          <p role="status">
-            {error ||
-              (!plan.length
-                ? "No supported checks matched these extracts."
-                : "")}
-          </p>
-          <button disabled={loading || !plan.length} onClick={() => go(1)}>
-            Generate audit plan
-          </button>
-        </section>
-      )}
-      {step === 1 && (
-        <section>
-          <h2>Simulated AI planner</h2>
-          {plan.map((c) => (
-            <article key={c.id}>
-              <h3>{checks[c.id].title}</h3>
-              <p>
-                {c.citations.map((x) => x.file + " L" + x.line).join(" · ")}
-              </p>
-              <p>
-                Evidence requested ·{" "}
-                {checks[c.id].needs.map((s) => sources[s]).join(", ")}
-              </p>
-            </article>
-          ))}
-          <button onClick={() => go(2)}>Review requested connections</button>
-        </section>
-      )}
-      {step === 2 && (
-        <section>
-          <h2>Authorize mock sources</h2>
-          <button onClick={() => setScope(needed)}>
-            Select all requested sources
-          </button>
-          {needed.map((s) => (
-            <p key={s}>
+          {analysis ? (
+            <a href={demoLink("copilot")}>Open document analysis →</a>
+          ) : (
+            <button
+              disabled={busy}
+              onClick={() => submit("analyze", {}, "copilot")}
+            >
+              Analyze documents
+            </button>
+          )}
+        </Panel>
+      );
+    case "copilot":
+      return (
+        <>
+          <DocumentReport analysis={analysis} />
+          {analysis?.controls.length > 0 && (
+            <p>
+              <a href={demoLink("integrations")}>
+                Review requested connections →
+              </a>
+            </p>
+          )}
+        </>
+      );
+    case "integrations":
+      return (
+        <Panel title="Evidence connections">
+          {!analysis && <p>Analyze documents to request evidence sources.</p>}
+          {analysis && !latest && !!requested.length && (
+            <button disabled={busy} onClick={() => setScope(requested)}>
+              Select all requested sources
+            </button>
+          )}
+          {Object.entries(sources).map(([id, name]) => (
+            <article key={id}>
               <label>
                 <input
                   type="checkbox"
-                  checked={scope.includes(s)}
-                  onChange={() =>
+                  checked={scope.includes(id)}
+                  disabled={busy || Boolean(latest) || !requested.includes(id)}
+                  onChange={(event) =>
                     setScope(
-                      scope.includes(s)
-                        ? scope.filter((k) => k !== s)
-                        : [...scope, s],
+                      event.target.checked
+                        ? [...scope, id]
+                        : scope.filter((source) => source !== id),
                     )
                   }
                 />{" "}
-                {sources[s]}
+                {name}
               </label>
-            </p>
+              <p>
+                {payrollUnavailable && id === "pg"
+                  ? "Temporarily unavailable"
+                  : scope.includes(id)
+                    ? "Authorized for mock audit"
+                    : requested.includes(id)
+                      ? "Authorization requested"
+                      : "Outside the requested scope"}
+              </p>
+            </article>
           ))}
-          <button
-            disabled={!scope.length}
-            onClick={() => {
-              setBaseline(results);
-              go(3);
-            }}
-          >
-            Run scoped audit
-          </button>
-        </section>
-      )}
-      {step === 3 && (
-        <section>
-          {outcomes(baseline)}
-          <button onClick={() => go(grantSources.length ? 4 : 5)}>
-            {grantSources.length
-              ? "Investigate offboarding"
-              : "Open evidence report"}
-          </button>
-        </section>
-      )}
-      {step === 4 && (
-        <section>
-          <h2>EMP104 · retained access after termination</h2>
-          <p>
-            Approved scope candidate ·{" "}
-            {grantSources.map((s) => sources[s]).join(", ")}
-          </p>
-          <p>
-            {data.grants.filter((g) => grantSources.includes(g.source)).length}{" "}
-            remaining modeled access paths
-          </p>
-          <ol>
-            {history.map((h) => (
-              <li key={h.time}>{h.event}</li>
-            ))}
-          </ol>
-          {verified ? (
-            <button onClick={() => go(5)}>Open evidence report</button>
+          {latest ? (
+            <a href={demoLink("incidents")}>Open audit findings →</a>
           ) : (
-            <button onClick={advance}>
-              {
-                actionLabels[
-                  stage === 3 && !grantSources.includes("pg") ? 4 : stage
-                ]
-              }
+            <button
+              disabled={busy || !scope.length}
+              onClick={() => submit("audit", { scope }, "incidents")}
+            >
+              Run scoped audit
             </button>
           )}
-        </section>
-      )}
-      {step === 5 && (
-        <section>
-          <h2>Audit evidence and handoff</h2>
-          {outcomes(results)}
+        </Panel>
+      );
+    case "operations":
+    case "incidents":
+      return (
+        <Panel title="Scoped audit findings">
+          <Outcomes rows={latest} />
+          {targets.length > 0 && (
+            <p>
+              <a href={demoLink("graph")}>Trace access paths →</a> ·{" "}
+              <a href={demoLink("remediation")}>Open remediation →</a>
+            </p>
+          )}
+        </Panel>
+      );
+    case "alerts":
+      return (
+        <Panel title="Collection alerts">
+          {payrollUnavailable && (
+            <p>
+              PostgreSQL unavailable during remediation. Retry from Remediation.
+            </p>
+          )}
+          {latest
+            ?.filter((row) => row.missing.length)
+            .map((row) => (
+              <p key={row.id}>
+                {row.title} · missing {names(row.missing)}
+              </p>
+            ))}
+          {latest
+            ?.flatMap((row) => row.unknown)
+            .map((item) => (
+              <p key={item}>{item}</p>
+            ))}
+          {!latest && <p>Collection alerts appear after the audit runs.</p>}
+          {latest && !gaps && !payrollUnavailable && (
+            <p>No collection alerts.</p>
+          )}
+        </Panel>
+      );
+    case "graph":
+      return (
+        <Panel title="EMP104 access paths">
+          {targets.length ? (
+            <ul>
+              {targets.map((source) => {
+                const grant = data.grants.find(
+                  (item) => item.source === source,
+                );
+                return (
+                  <li key={source}>
+                    EMP104 → {sources[source]} →{" "}
+                    {grant?.target ??
+                      (verifiedAt
+                        ? "Removal verified"
+                        : "Removed · awaiting verification")}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p>
+              The graph shows access paths observed in the authorized scope.
+            </p>
+          )}
+        </Panel>
+      );
+    case "fleet":
+      return (
+        <Panel title="Endpoint fleet">
+          <p>{counts.devices} laptops in the simulated Intune inventory.</p>
+          <Outcomes
+            rows={latest?.filter((row) => row.id === "laptops") ?? null}
+          />
+        </Panel>
+      );
+    case "remediation":
+      return (
+        <Panel title="Offboarding remediation">
+          {targets.length ? (
+            <>
+              <p>
+                EMP104 · {names(targets)} · {status}
+              </p>
+              <p>
+                {
+                  data.grants.filter((grant) => targets.includes(grant.source))
+                    .length
+                }{" "}
+                remaining modeled access paths
+              </p>
+              <ol>
+                {history.map((entry, index) => (
+                  <li key={index}>
+                    {entry.actor} · {entry.event}
+                  </li>
+                ))}
+              </ol>
+              {actions[status] && (
+                <button disabled={busy} onClick={() => submit("remediate")}>
+                  {actions[status][2]}
+                </button>
+              )}
+              {verifiedAt && (
+                <a href={demoLink("reports")}>Open verified report →</a>
+              )}
+            </>
+          ) : (
+            <p>
+              Run an audit with offboarding evidence to review available
+              actions.
+            </p>
+          )}
+        </Panel>
+      );
+    case "evidence":
+      return (
+        <Panel title="Evidence and replay">
           <p>
-            {verified
-              ? "Offboarding closure independently verified in the simulation."
-              : "No verified offboarding closure in this run."}
+            {data.auditAt
+              ? "Initial collection · " + data.auditAt
+              : "Run the audit to capture an initial snapshot."}
           </p>
-          {results.some((r) => r.id === "sharing" && r.findings.length > 0) && (
-            <p>
-              Microsoft 365 administrator · restrict the public link and recheck
-              sharing.
-            </p>
+          {verifiedAt && <p>Verification collection · {verifiedAt}</p>}
+          <ol>
+            {history.map((entry, index) => (
+              <li key={index}>
+                {entry.time} · {entry.actor} · {entry.event}
+              </li>
+            ))}
+          </ol>
+          {data.baseline && (
+            <details>
+              <summary>Initial audit snapshot</summary>
+              <Outcomes rows={data.baseline} />
+            </details>
           )}
-          {results.some((r) => r.id === "laptops" && r.findings.length > 0) && (
-            <p>
-              Endpoint administrator · enable encryption and refresh missing
-              device evidence.
-            </p>
-          )}
-          <button onClick={exportReport}>
-            Download before-and-after report
+        </Panel>
+      );
+    case "reports":
+      return (
+        <>
+          <DocumentReport analysis={analysis} />
+          <Panel title="Audit report">
+            <Outcomes rows={latest} />
+            {latest && (
+              <>
+                <p>
+                  {verifiedAt
+                    ? "Removal verified for the approved offboarding scope."
+                    : "Offboarding verification is pending or outside the audited scope."}
+                </p>
+                {latest.some(
+                  (row) => row.id === "sharing" && row.findings.length,
+                ) && (
+                  <p>
+                    Microsoft 365 administrator · restrict the public link and
+                    recheck sharing.
+                  </p>
+                )}
+                {latest.some(
+                  (row) => row.id === "laptops" && row.findings.length,
+                ) && (
+                  <p>
+                    Endpoint administrator · enable encryption and refresh
+                    device evidence.
+                  </p>
+                )}
+                <button
+                  onClick={() =>
+                    download("northstar-simulated-audit.json", evidenceReport)
+                  }
+                >
+                  Download before-and-after report
+                </button>
+              </>
+            )}
+          </Panel>
+        </>
+      );
+    case "settings":
+      return (
+        <Panel title="Presentation settings">
+          <p>
+            Analysis and connector actions use the local mock workspace. Reset
+            starts a fresh rehearsal with the sample documents.
+          </p>
+          <button
+            disabled={busy}
+            onClick={() => submit("reset", {}, "overview")}
+          >
+            Restart simulation
           </button>
-        </section>
-      )}
-      <button onClick={reset}>Restart simulation</button>
-    </main>
-  );
-}
-export default function Session() {
-  const [run, setRun] = useState(0);
-  return <Workspace key={run} reset={() => setRun(run + 1)} />;
+        </Panel>
+      );
+    default:
+      return (
+        <p>
+          <a href={demoLink("overview")}>Return to the demo overview</a>
+        </p>
+      );
+  }
 }

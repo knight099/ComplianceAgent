@@ -15,7 +15,7 @@ npm ci
 npm run demo:mock
 ```
 
-Use the preloaded policies to review an audit plan, authorize eight mock connections, investigate four residual access paths and show a partial remediation followed by verified closure. The report retains the open file-sharing and device issues. The simulation runs in the browser with synthetic data, simulated operator roles and a deterministic mock planner. Refresh or select **Restart simulation** to reset it. [Five-minute presentation cues](docs/live-demo.md#fully-simulated-enterprise-presentation)
+Use the preloaded policies to review an audit plan, authorize eight mock connections, investigate four residual access paths and show a partial remediation followed by verified closure. The report retains the open file-sharing and device issues. The demo uses a local SQLite database, mock endpoints, simulated operator roles and a deterministic document analysis agent. Analysis reports include cited excerpts and evidence requests. The session survives navigation and refresh. Use **Settings → Restart simulation** to reset it. [Five-minute presentation cues](docs/live-demo.md#fully-simulated-enterprise-presentation)
 
 ### Mixed-source walkthrough
 

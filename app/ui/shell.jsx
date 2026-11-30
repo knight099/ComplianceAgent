@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import {demoLink, demoScreens} from "../demo/enterprise/screens";
 import { usePathname } from "next/navigation";
 import { ShieldCheck, LayoutGrid, ShieldAlert, Network, BookOpen, FileCheck, Workflow, Plug, Server, Archive, ChartColumn, Bot, Settings, Bell, CircleUserRound } from "lucide-react";
 import styles from "./workspace.module.css";
@@ -25,22 +26,22 @@ export default function Shell({children,logout,liveDemo,mockDemo}) {
   const path = usePathname();
   const [hash,setHash] = useState("");
   useEffect(() => {
-    const sync = () => setHash(window.location.hash);
+    const sync = () => setHash(mockDemo ? window.location.search : window.location.hash);
     sync();
     window.addEventListener("hashchange",sync);
     return () => window.removeEventListener("hashchange",sync);
-  },[path]);
-  const links = [...navigation];
-  if (liveDemo) links.push(["Organization audit",FileCheck,"/demo"]);
-  if (mockDemo) links.push(["Enterprise simulation",Workflow,"/demo/enterprise"]);
+  },[path,mockDemo]);
+  const links = mockDemo ? Object.entries(demoScreens).map(([id,label], index) => [label,navigation[index][1],demoLink(id)]) : [...navigation];
+  if (liveDemo && !mockDemo) links.push(["Organization audit",FileCheck,"/demo"]);
+  const home = mockDemo ? demoLink("overview") : "/";
   const active = (links.find(link => link[2] === path + hash) ?? links.find(link => link[2] === path))?.[0];
   return <div className={styles.canvas}>
     <header className={styles.topbar}>
-      <a href="/" className={styles.brand}><ShieldCheck aria-hidden="true"/>ComplyOS</a>
+      <a href={home} className={styles.brand}><ShieldCheck aria-hidden="true"/>ComplyOS</a>
       <div className={styles.tools}>
-        {logout && <a href={logout}>Sign out</a>}
-        <a href="/operations#alerts" aria-label="Collection alerts"><Bell size={18}/></a>
-        <a href="/operations" aria-label="Open operator workspace"><CircleUserRound size={22}/></a>
+        {!mockDemo && logout && <a href={logout}>Sign out</a>}
+        <a href={mockDemo ? demoLink("alerts") : "/operations#alerts"} aria-label="Collection alerts"><Bell size={18}/></a>
+        <a href={mockDemo ? demoLink("operations") : "/operations"} aria-label="Open operator workspace"><CircleUserRound size={22}/></a>
       </div>
     </header>
     <div className={styles.layout}>
