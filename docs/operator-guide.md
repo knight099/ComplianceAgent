@@ -116,6 +116,19 @@ Set `RELAY_SPOOL_DIR` to persistent storage accessible only to the relay service
 
 The relay queries PostgreSQL catalogs and does not read table contents or modify privileges. This implementation is for one organization per deployment. Separate databases, ingestion credentials and operator credentials are required for independent organizations. OIDC, per-relay PKI and approved remediation are future work.
 
+## Run an audit end to end
+
+**Audit** in the sidebar (`/audit`) follows the same six steps as the guided demo, using your real data:
+
+1. **Company policies.** Upload the SOPs and regulatory extracts the audit is based on.
+2. **Audit plan.** Review the proposed checks and their policy citations, then click **Approve this plan**. ComplyOS records who approved it and when. It only accepts checks from its catalog, and every citation must match a line of the documents you uploaded, so an edited plan is rejected.
+3. **Collect evidence.** Shows every system the plan needs, when it was last collected, and the relay command that collects it. A system counts as collected only when evidence arrived after the plan was approved and is less than 24 hours old. Saviynt is optional.
+4. **Findings.** For each check: what is open, what is unknown, and whether all its evidence is in. Details are in Operations.
+5. **Fix and verify.** Shows people with open access, removals in progress and verified, and public files with personal data, with links to the People page and Operations.
+6. **Report.** Generate the signed PDF for the auditor.
+
+To start the next audit cycle, click **Start a new audit plan**. Earlier plans stay on record.
+
 ## Build an audit plan from policies
 
 Open **Policies** (`/audit-plan`), upload up to eight `.txt` or `.md` SOPs or regulatory extracts, and choose a reader:

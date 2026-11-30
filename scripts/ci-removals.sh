@@ -50,6 +50,15 @@ as alice "$alice" "$base/api/v1/sharing-reviews" | jq -e '.[0].summary.withPerso
 fix=$(as alice "$alice" -H 'Content-Type: application/json' -d '{"op":"propose_sharing","source":"m365:contoso","driveId":"d1","itemId":"f1"}' "$base/api/v1/access-removals" | jq -r .id)
 as bob "$bob" -H 'Content-Type: application/json' -d "{\"op\":\"approve\",\"id\":\"$fix\"}" "$base/api/v1/access-removals" | jq -e '.state == "approved"'
 echo "Microsoft 365 fix approved; executor for m365 is a separate identity and is exercised in the integration test"
+# Audit workflow: build a plan from a policy, approve it, and read the step status.
+docs='[{"name":"exit.md","text":"Disable GitHub accounts of leavers within 24 hours.\nFiles with personal data must never be shared through a public link."}]'
+plan=$(as alice "$alice" -H 'Content-Type: application/json' -d "{\"docs\":$docs}" "$base/api/v1/audit-plans")
+as alice "$alice" -H 'Content-Type: application/json' -d "{\"op\":\"approve_plan\",\"plan\":$plan,\"docs\":$docs}" "$base/api/v1/audit" | jq -e '.id'
+forged=$(echo "$plan" | jq -c '.checks[0].citations[0].quote = "forged"')
+test "$(status -u "alice:$alice" -H 'Content-Type: application/json' -d "{\"op\":\"approve_plan\",\"plan\":$forged,\"docs\":$docs}" "$base/api/v1/audit")" = 400
+as alice "$alice" "$base/api/v1/audit" | jq -e '.plan.approvedBy == "alice" and (.plan.checks | length) == 2 and .steps.plan == "done" and (.evidence | map(.id) | index("files")) != null'
+test "$(status -u "alice:$alice" "$base/audit")" = 200
+
 # Signed audit report: issue, verify in the app, detect tampering, verify offline.
 work=$(mktemp -d)
 curl -fsS -u "alice:$alice" -X POST -D "$work/headers" -o "$work/report.pdf" "$base/api/v1/reports/audit"

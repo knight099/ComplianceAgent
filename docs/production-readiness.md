@@ -59,7 +59,7 @@ The guided demo promises these. Build them first so the product matches the demo
 | 2.6 ✅ | **Cross-system access graph** linking one person across HR, Entra, AWS, GitHub and PostgreSQL | The fix page lists all of a leaver’s access from real data |
 | 2.7 ✅ | **Auditor PDF report** generated on the server with an evidence hash | Auditor can check the PDF against stored evidence |
 | 2.8 | **Self-service onboarding**: create organization, invite operators, issue relay tokens, connect sources in the UI | A new customer reaches a first assessment without CLI commands |
-| 2.9 | **Live workspace uses the demo flow**: policies, plan, audit, findings, fix, report with real APIs | The real app and the demo look and work the same |
+| 2.9 ✅ | **Live workspace uses the demo flow**: policies, plan, audit, findings, fix, report with real APIs | The real app and the demo look and work the same |
 | 2.10 | **Hosted control plane** per customer, relay stays in the customer network | New customer environment created from a script in under an hour |
 
 ### Stage 3 · Enterprise (target: 4–6 months)

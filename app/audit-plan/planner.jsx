@@ -24,7 +24,7 @@ function download(plan) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export default function AuditPlanner() {
+export default function AuditPlanner({ onApprove } = {}) {
   const [docs, setDocs] = useState([]);
   const [models, setModels] = useState({});
   const [provider, setProvider] = useState("");
@@ -156,6 +156,9 @@ export default function AuditPlanner() {
             </p>
           )}
           <p>{plan.review}</p>
+          {onApprove && plan.checks.length > 0 && (
+            <button disabled={busy} onClick={() => onApprove(plan, docs)}>Approve this plan</button>
+          )}{" "}
           <button onClick={() => download(plan)}>Download plan (JSON)</button>
         </Panel>
       )}
