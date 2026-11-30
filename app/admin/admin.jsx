@@ -95,7 +95,7 @@ export default function Admin() {
           <p>People sign in through your identity provider. Manage their roles there.</p>
         ) : (
           <form onSubmit={(e) => { e.preventDefault(); run({ op: "invite", ...invite }, (r) => { setInvite({ name: "", role: "reviewer", canApprove: false }); setShown({ title: "Password for " + r.name, body: "User name: " + r.name + "\nPassword: " + r.password }); }); }}>
-            <label>Name <input value={invite.name} onChange={(e) => setInvite({ ...invite, name: e.target.value })} placeholder="priya.shah" required /></label>{" "}
+            <label>Name <input value={invite.name} onChange={(e) => setInvite({ ...invite, name: e.target.value })} placeholder="priya.shah@company.com" required /></label>{" "}
             <label>Role <select value={invite.role} onChange={(e) => setInvite({ ...invite, role: e.target.value })}>
               <option value="reviewer">Reviewer (read, request removals)</option>
               <option value="analyst">Analyst (reviewer + AI)</option>
@@ -186,6 +186,37 @@ export default function Admin() {
             <label>Folders to scan (comma separated, optional) <input value={laptop.folders} onChange={(e) => setLaptop({ ...laptop, folders: e.target.value })} placeholder="~/Documents/Work" /></label>{" "}
             <button disabled={busy}>Enroll</button>
           </form>
+        )}
+      </Panel>
+
+      <Panel title="Single sign-on and user provisioning">
+        {data.sso.enabled ? (
+          <p>
+            SAML single sign-on is on. Give your identity provider the entity ID <code>{data.sso.entityId}</code> and the
+            reply (ACS) URL <code>{data.sso.acsUrl}</code>{data.sso.metadataUrl && <>, or the <a href={data.sso.metadataUrl}>metadata file</a></>}.
+          </p>
+        ) : (
+          <p>{data.sso.error ? "Single sign-on is misconfigured: " + data.sso.error : "Single sign-on is off. Set AUTH_MODE=saml and SAML_CONFIG_FILE to turn it on (see the operator guide)."}</p>
+        )}
+        <p>
+          SCIM lets Okta or Entra ID create, update and deactivate ComplyOS users automatically. SCIM base URL:{" "}
+          <code>{data.scimUrl}</code>. Roles come from the SCIM roles attribute (reviewer, analyst or admin, plus approver).
+        </p>
+        <form onSubmit={(e) => { e.preventDefault(); const name = e.target.elements.tokenName.value.trim(); run({ op: "create_scim_token", name }, (r) => setShown({ title: "SCIM token " + r.name, body: "Bearer token for your identity provider:\n" + r.token })); e.target.reset(); }}>
+          <label>Token name <input name="tokenName" placeholder="okta" required /></label> <button disabled={busy}>Create SCIM token</button>
+        </form>
+        {data.scimTokens.length > 0 && (
+          <table>
+            <thead><tr><th>Token</th><th>Created</th><th></th></tr></thead>
+            <tbody>
+              {data.scimTokens.map((t) => (
+                <tr key={t.name}>
+                  <td>{t.name}</td><td>{when(t.created_at)} by {t.created_by}</td>
+                  <td>{t.revoked_at ? "Revoked " + when(t.revoked_at) : <button disabled={busy} onClick={() => confirm("Revoke SCIM token " + t.name + "?") && run({ op: "revoke_scim_token", name: t.name })}>Revoke</button>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         )}
       </Panel>
 

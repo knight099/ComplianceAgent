@@ -117,7 +117,10 @@ active === label ? "page" : undefined
           {mockDemo && (
             <span className={styles.demoLabel}>Demo · sample data</span>
           )}
-          {!mockDemo && logout && <a href={logout}>Sign out</a>}
+          {!mockDemo && logout === "saml" && (
+            <form method="post" action="/api/saml/logout"><button type="submit">Sign out</button></form>
+          )}
+          {!mockDemo && logout && logout !== "saml" && <a href={logout}>Sign out</a>}
           <Link
             href={mockDemo ? demoLink("findings") : "/operations#alerts"}
             aria-label="Collection alerts"

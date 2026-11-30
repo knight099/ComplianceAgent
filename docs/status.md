@@ -82,7 +82,7 @@ Status of `main` on 30 November 2026, mapped onto the target architecture. For w
 | Area | Status |
 | --- | --- |
 | Multi-organization isolation | PostgreSQL row-level security on all collected data, integration-tested. |
-| Sign-in | Shared password for local use. OIDC tokens for operator APIs. Gateway login qualified by script. |
+| Sign-in | Shared password for local use, individual accounts, OIDC tokens, and SAML single sign-on with SCIM user provisioning (Okta, Entra ID and others). |
 | CI | Six checks on every pull request and push to `main`: tests, build, PostgreSQL isolation, Compose restart, dependency audit, secret scan. |
 | Container | Multi-stage image, runs as a non-root user, `/api/health` probe with database check, security headers. |
 | Deployment | Single install with Docker Compose, or hosted: one isolated stack per customer behind a shared HTTPS edge, created, upgraded, backed up, restored and removed with `scripts/hosted/tenant.sh` (lifecycle tested in CI). No high availability yet. |

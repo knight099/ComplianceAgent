@@ -1,5 +1,7 @@
 import { requireOperator } from "../../../../lib/auth.mjs";
 import { readJson } from "../../../../lib/read-json.mjs";
+import { createScimToken, listScimTokens, revokeScimToken, ScimError } from "../../../../lib/scim.mjs";
+import { samlConfig } from "../../../../lib/saml.mjs";
 import {
   AdminError, adminEvents, connectSystem, connectionStatus, connections, enrollLaptop, inviteOperator, isAdmin,
   listIdentities, revokeIdentity, updateOperator,
@@ -28,6 +30,16 @@ export async function GET(req) {
     identities, connections: status, events,
     catalog: Object.fromEntries(Object.entries(connections).map(([k, c]) => [k, { label: c.label, ask: c.ask }])),
     laptopEnrollment: Boolean(process.env.DEVICE_KEYS_FILE),
+    scimTokens: await listScimTokens(operator.organization_id),
+    scimUrl: (process.env.PUBLIC_URL || new URL(req.url).origin).replace(/\/$/, "") + "/scim/v2",
+    sso: (() => {
+      try {
+        const c = samlConfig();
+        return c ? { enabled: true, entityId: c.entityId, acsUrl: c.acsUrl, metadataUrl: c.entityId.endsWith("/api/saml/metadata") ? c.entityId : null } : { enabled: false };
+      } catch (e) {
+        return { enabled: false, error: e.message };
+      }
+    })(),
   });
 }
 
@@ -44,10 +56,13 @@ export async function POST(req) {
       case "revoke": return reply(await revokeIdentity(operator, value));
       case "connect": return reply(await connectSystem(operator, value), 201);
       case "enroll": return reply(await enrollLaptop(operator, value), 201);
+      case "create_scim_token": return reply({ name: value.name, token: await createScimToken(operator, value.name) }, 201);
+      case "revoke_scim_token": return reply({ revoked: await revokeScimToken(operator, value.name) });
       default: return reply({ error: "Unknown operation" }, 400);
     }
   } catch (e) {
-    if (e instanceof AdminError) return reply({ error: e.message }, e.status);
+    if (e instanceof AdminError || e instanceof ScimError) return reply({ error: e.message }, e.status);
+    if (e.code === "23505") return reply({ error: "That name is already in use" }, 409);
     throw e;
   }
 }

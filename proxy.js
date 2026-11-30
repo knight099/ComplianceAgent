@@ -18,6 +18,16 @@ const validId = /^[A-Za-z0-9._-]{8,128}$/;
 export function proxy(request) {
   const { pathname } = request.nextUrl;
 
+  // Single sign-on: send people without a session to the identity provider.
+  if (process.env.AUTH_MODE === "saml" && !pathname.startsWith("/api/") && !pathname.startsWith("/scim/") &&
+      pathname !== "/signed-out" && !request.cookies.get("complyos_session")) {
+    const login = request.nextUrl.clone();
+    login.pathname = "/api/saml/login";
+    login.search = "?return=" + encodeURIComponent(pathname + request.nextUrl.search);
+    return NextResponse.redirect(login);
+  }
+
+  if (!pathname.startsWith("/api/") && !pathname.startsWith("/scim/") && !Object.hasOwn(demoRoutes, pathname)) return NextResponse.next();
   if (Object.hasOwn(demoRoutes, pathname)) {
     if (process.env.COMPLYOS_MOCK_DEMO !== "1") return NextResponse.next();
     const destination = request.nextUrl.clone();
@@ -53,4 +63,4 @@ export function proxy(request) {
   return response;
 }
 
-export const config = { matcher: ["/operations", "/reports", "/demo", "/audit-plan", "/leavers", "/audit", "/admin", "/api/:path*"] };
+export const config = { matcher: ["/((?!_next/|favicon).*)"] };

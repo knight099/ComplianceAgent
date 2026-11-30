@@ -7,7 +7,7 @@ const headers = { "Cache-Control":"no-store" };
 const reply = (body, status = 200) => Response.json(body, {status, headers});
 
 function mayApprove(operator) {
-  if (!["oidc", "named"].includes(process.env.AUTH_MODE)) return false;
+  if (!["oidc", "named", "saml"].includes(process.env.AUTH_MODE)) return false;
   try {
     const config = JSON.parse(process.env.POLICY_APPROVERS || "{}");
     const names = config[operator.organization_id];

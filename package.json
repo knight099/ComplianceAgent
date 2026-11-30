@@ -19,6 +19,7 @@
   },
   "homepage": "https://github.com/knight099/complianceagent#readme",
   "dependencies": {
+    "@node-saml/node-saml": "5.2.0",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
     "csv-parse": "^7.0.3",
@@ -32,6 +33,7 @@
   },
   "private": true,
   "devDependencies": {
-    "@electric-sql/pglite": "^0.6.0"
+    "@electric-sql/pglite": "^0.6.0",
+    "xml-crypto": "6.4.0"
   }
 }

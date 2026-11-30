@@ -74,6 +74,17 @@ as alice "$alice" -H 'Content-Type: application/json' -d '{"op":"enroll","device
 as alice "$alice" "$base/api/v1/admin" | jq -e '(.identities | map(.name) | index("carol")) != null and (.connections | map(.source) | index("github:ci-two")) != null and (.events | length) >= 5'
 test "$(status -u "alice:$alice" "$base/admin")" = 200
 
+# SCIM provisioning through the app's restricted database login.
+scim=$(as alice "$alice" -H 'Content-Type: application/json' -d '{"op":"create_scim_token","name":"okta"}' "$base/api/v1/admin" | jq -r .token)
+user=$(curl -fsS -H "Authorization: Bearer $scim" -H 'Content-Type: application/scim+json' \
+  -d '{"schemas":["urn:ietf:params:scim:schemas:core:2.0:User"],"userName":"dana@corp.test","active":true,"roles":[{"value":"analyst"}]}' "$base/scim/v2/Users")
+echo "$user" | jq -e '.userName == "dana@corp.test" and .active'
+curl -fsS -H "Authorization: Bearer $scim" "$base/scim/v2/Users?filter=userName%20eq%20%22dana%40corp.test%22" | jq -e '.totalResults == 1'
+curl -fsS -X PATCH -H "Authorization: Bearer $scim" -H 'Content-Type: application/scim+json' \
+  -d '{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],"Operations":[{"op":"Replace","path":"active","value":"False"}]}' \
+  "$base/scim/v2/Users/$(echo "$user" | jq -r .id)" | jq -e '.active == false'
+test "$(status -H 'Authorization: Bearer scim_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx' "$base/scim/v2/Users")" = 401
+
 # Signed audit report: issue, verify in the app, detect tampering, verify offline.
 work=$(mktemp -d)
 curl -fsS -u "alice:$alice" -X POST -D "$work/headers" -o "$work/report.pdf" "$base/api/v1/reports/audit"

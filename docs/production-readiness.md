@@ -68,7 +68,7 @@ The guided demo promises these. Build them first so the product matches the demo
 | --- | --- |
 | 3.1 | SOC 2 Type I, external penetration test, DPA and retention settings |
 | 3.2 ✅ | Signed evidence vault: hash-chained evidence and decisions, signed checkpoints, auditor export and offline verification. Retention rules and legal hold still to do. |
-| 3.3 | SAML/SCIM, separation of duties enforced for every action type |
+| 3.3 ✅ | SAML single sign-on (signature, audience, validity and replay checks; database-backed sessions) and SCIM 2.0 provisioning with immediate deprovisioning; two-person approval on every removal type. |
 | 3.4 ✅ | Crash-safe remediation: approval expiry, leased execution with an attempt journal, abandoned-attempt detection and idempotent retries, all recorded in the evidence vault. A separate workflow engine (Temporal) is not needed at current scale. |
 | 3.5 | Go relay with certificate enrollment, revocation, signed updates; macOS collector |
 | 3.6 | Data discovery: automatic classification of tables and files |

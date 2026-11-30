@@ -2,7 +2,7 @@ import { requireOperator } from "../../../../lib/auth.mjs";
 import { organizationTransaction, scopedQuery } from "../../../../lib/store.mjs";
 
 export const dynamic = "force-dynamic";
-const individual = () => ["named","oidc"].includes(process.env.AUTH_MODE);
+const individual = () => ["named","oidc","saml"].includes(process.env.AUTH_MODE);
 const reply = (body, status=200) => Response.json(body, {status,headers:{"Cache-Control":"no-store"}});
 function mayDecide(operator) {
   if (individual() && operator.can_approve === true) return true;

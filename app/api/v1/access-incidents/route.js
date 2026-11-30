@@ -8,14 +8,14 @@ export async function GET(req) {
   const operator = await requireOperator(req);
   if (operator instanceof Response) return operator;
   const { rows } = await scopedQuery("assessment", operator.organization_id, episodes, [operator.organization_id]);
-  const canRecord = ["oidc","named"].includes(process.env.AUTH_MODE);
+  const canRecord = ["oidc","named","saml"].includes(process.env.AUTH_MODE);
   return Response.json(rows.map(row => ({...row, can_record: canRecord})), { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function POST(req) {
   const operator = await requireOperator(req);
   if (operator instanceof Response) return operator;
-  if (!["oidc","named"].includes(process.env.AUTH_MODE))
+  if (!["oidc","named","saml"].includes(process.env.AUTH_MODE))
     return new Response("Sign in with an individual operator account", {status:403});
   if (req.headers.get("content-type")?.split(";")[0] !== "application/json")
     return new Response(null,{status:415});

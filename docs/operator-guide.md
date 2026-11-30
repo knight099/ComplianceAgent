@@ -144,6 +144,58 @@ Tick **Can approve removals** to make someone an approver. The password is shown
 
 Approver and executor rights granted here work alongside `REMEDIATION_APPROVERS` and `REMEDIATION_EXECUTORS`, which still work. Behind the scenes, the app changes credentials only through database functions limited to the administrator's own organization.
 
+## Single sign-on (SAML) and user provisioning (SCIM)
+
+With SAML, people sign in to ComplyOS through your identity provider, such as Okta, Microsoft Entra ID, Google or Ping. With SCIM, the identity provider creates, updates and deactivates ComplyOS users automatically. When someone leaves your company, their ComplyOS access ends as soon as your identity provider deactivates them.
+
+### Turn on SAML
+
+1. In your identity provider, create a SAML 2.0 application:
+   - **Entity ID / Audience:** `https://<your ComplyOS address>/api/saml/metadata`
+   - **Reply / ACS URL:** `https://<your ComplyOS address>/api/saml/acs`
+   - **Name ID format:** email address
+   - **Sign the assertion:** yes (SHA-256)
+2. Download the identity provider's signing certificate and note its sign-in URL.
+3. Save a config file on the server, for example `/app/.data/saml.json`:
+
+   ```json
+   {
+     "entryPoint": "https://yourcompany.okta.com/app/xyz/sso/saml",
+     "idpIssuer": "http://www.okta.com/xyz",
+     "idpCert": "-----BEGIN CERTIFICATE-----\n…\n-----END CERTIFICATE-----",
+     "jitRole": null
+   }
+   ```
+
+   `jitRole` set to `"reviewer"` or `"analyst"` creates a ComplyOS user the first time someone signs in. Leave it `null` to allow only users who were provisioned through SCIM or invited in Settings.
+4. Set `AUTH_MODE=saml`, `SAML_CONFIG_FILE=/app/.data/saml.json` and `PUBLIC_URL=https://<your ComplyOS address>`, then recreate the app.
+
+**What is checked on every sign-in:**
+- the identity provider's signature on the assertion;
+- the audience;
+- the validity window (2 minutes of clock tolerance, assertions at most 10 minutes old);
+- that the assertion has not been used before (replays are refused, even across restarts);
+- that the user is active in ComplyOS.
+
+After sign-in, ComplyOS issues an 8-hour session cookie (`SESSION_TTL_MINUTES`, HttpOnly, Secure, SameSite=Lax). Changes made with a session cookie must come from ComplyOS itself, which blocks cross-site requests. **Sign out** ends the session.
+
+Relays and executors keep their own credentials. An administrator who was given a password in Settings can still use it as a break-glass account if the identity provider is down.
+
+### Turn on SCIM
+
+1. In **Settings → Single sign-on and user provisioning**, click **Create SCIM token**. The token is shown once.
+2. In your identity provider's provisioning settings, enter:
+   - **Base URL:** `https://<your ComplyOS address>/scim/v2`
+   - **Authentication:** Bearer token, the token from step 1
+   - **Unique identifier:** `userName` (email)
+3. Map roles with the SCIM `roles` attribute:
+   - `reviewer`, `analyst` or `admin`;
+   - add `approver` to let someone approve removals.
+
+   Users without a role get `SCIM_DEFAULT_ROLE` (reviewer by default).
+
+ComplyOS supports listing and filtering (`userName eq "…"`), creating, reading, replacing, updating (both Okta-style and Entra-style changes, including `"False"` text values), and deleting users. Deactivating or deleting a user revokes their access and ends their open sessions at once. Users created through SCIM have no password and can only sign in through SAML. Every SCIM change appears in **Settings history** and in the evidence vault.
+
 ## Run an audit end to end
 
 **Audit** in the sidebar (`/audit`) follows the same six steps as the guided demo, using your real data:
