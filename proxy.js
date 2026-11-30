@@ -1,18 +1,52 @@
 import { NextResponse } from "next/server";
 import { demoLink } from "./app/demo/enterprise/screens";
+import { clientKey, createLimiter, ruleFor } from "./lib/rate-limit.mjs";
+import { log } from "./lib/log.mjs";
 
 const demoRoutes = {
   "/operations": "operations",
   "/reports": "reports",
   "/demo": "policies",
 };
+const limiter = createLimiter();
+const validId = /^[A-Za-z0-9._-]{8,128}$/;
 
 export function proxy(request) {
-  if (process.env.COMPLYOS_MOCK_DEMO !== "1") return NextResponse.next();
-  const destination = request.nextUrl.clone();
-  destination.host = request.headers.get("host") ?? destination.host;
-  destination.pathname = demoLink(demoRoutes[destination.pathname]);
-  return NextResponse.redirect(destination);
+  const { pathname } = request.nextUrl;
+
+  if (Object.hasOwn(demoRoutes, pathname)) {
+    if (process.env.COMPLYOS_MOCK_DEMO !== "1") return NextResponse.next();
+    const destination = request.nextUrl.clone();
+    destination.host = request.headers.get("host") ?? destination.host;
+    destination.pathname = demoLink(demoRoutes[pathname]);
+    return NextResponse.redirect(destination);
+  }
+
+  // API requests: attach a request ID, apply rate limits and write an access log line.
+  const incoming = request.headers.get("x-request-id");
+  const requestId = incoming && validId.test(incoming) ? incoming : crypto.randomUUID();
+  const rule = process.env.RATE_LIMIT_DISABLED === "1" ? null : ruleFor(pathname, request.method);
+  if (rule) {
+    const [prefix, , limit, seconds] = rule;
+    const result = limiter(prefix + "|" + clientKey(request.headers), limit, seconds);
+    if (!result.allowed) {
+      log("warn", "rate limited", { requestId, method: request.method, path: pathname });
+      return NextResponse.json(
+        { error: "Too many requests. Try again shortly." },
+        {
+          status: 429,
+          headers: { "Retry-After": String(result.retryAfter), "X-Request-Id": requestId },
+        },
+      );
+    }
+  }
+  if (pathname !== "/api/health")
+    log("info", "request", { requestId, method: request.method, path: pathname });
+  const headers = new Headers(request.headers);
+  headers.set("x-request-id", requestId);
+  const response = NextResponse.next({ request: { headers } });
+  response.headers.set("X-Request-Id", requestId);
+  return response;
 }
 
-export const config = { matcher: ["/operations", "/reports", "/demo"] };
+export const config = { matcher: ["/operations", "/reports", "/demo", "/api/:path*"] };

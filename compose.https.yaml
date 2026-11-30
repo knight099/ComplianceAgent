@@ -1,0 +1,19 @@
+# HTTPS reverse proxy. Use together with compose.yaml:
+#   DOMAIN=complyos.example.com docker compose -f compose.yaml -f compose.https.yaml up -d
+services:
+  caddy:
+    image: caddy:2.10.2-alpine
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN to the host name users will open}
+      TLS_ISSUER: ${TLS_ISSUER:-acme}
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      app: {condition: service_healthy}
+volumes:
+  caddy-data:
+  caddy-config:
