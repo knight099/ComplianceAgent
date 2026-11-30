@@ -1,0 +1,11 @@
+{
+  "id": "rbi-it-governance",
+  "name": "RBI Master Direction on IT Governance, Risk, Controls and Assurance Practices",
+  "version": "FILL IN: direction reference and date",
+  "controls": [
+    { "id": "FILL-IN-1", "title": "User access management: grant, review and revoke access based on need", "signals": ["check:database", "check:identity", "platform:two_person_approval"] },
+    { "id": "FILL-IN-2", "title": "Timely revocation of access for employees who leave or change roles", "signals": ["check:identity", "check:database", "platform:independent_verification"] },
+    { "id": "FILL-IN-3", "title": "Protection of customer data against unauthorised disclosure", "signals": ["check:sharing", "check:laptops"] },
+    { "id": "FILL-IN-4", "title": "Audit trails protected from tampering and retained", "signals": ["platform:evidence_vault", "platform:retention", "platform:activity_logging"] }
+  ]
+}

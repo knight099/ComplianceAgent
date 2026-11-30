@@ -459,6 +459,31 @@ Once a day, the collection monitor deletes records older than their period, exce
 
 Decisions, removals, approvals, issued reports, settings history and the vault itself are not deleted by retention.
 
+## Framework coverage: SOC 2, ISO 27001, PCI DSS, DPDP and your own
+
+**Reports → Framework coverage** shows, for each framework, which controls the current evidence supports. Each signed audit report includes the same tables.
+
+| Framework | Controls mapped |
+| --- | --- |
+| SOC 2 Trust Services Criteria (2017, points of focus 2022) | CC6.1, CC6.2, CC6.3, CC6.7, CC7.2, CC8.1 |
+| ISO/IEC 27001:2022 Annex A | A.5.14, A.5.15, A.5.18, A.5.28, A.5.33, A.6.5, A.8.1, A.8.12, A.8.15, A.8.24 |
+| PCI DSS 4.0 | 7.2.1, 7.2.4, 8.2.5, 10.2.1, 10.3.2, 10.5.1 |
+| DPDP Act 2023 (India) | s.8(4), s.8(5), s.8(7) |
+
+Each control relies on one or more **evidence signals**:
+- the four audit checks: database access, leaver access, public sharing and laptop encryption;
+- the platform safeguards: two-person approval, independent verification, the evidence vault, retention and activity logging.
+
+A control's status is its weakest signal:
+
+- **supported:** the evidence in scope shows no open findings, and the safeguard is in place.
+- **gap:** there are open findings, or the vault failed verification.
+- **not assessed:** the check is not in the approved audit plan, its evidence is missing or stale, or the safeguard is not yet in use (for example, no removal has been verified yet).
+
+ComplyOS never claims a control without evidence. The built-in mappings are suggestions: confirm them with your auditor. A "supported" status means the evidence ComplyOS collects supports the control. It does not mean the whole control is met, because most controls also need policies and procedures that ComplyOS does not check.
+
+**Your own frameworks.** For RBI directions, internal standards or any other framework, an administrator uploads a JSON file under **Add your own framework**. The file lists each control's ID, title and the signals it relies on. Start from `docs/frameworks/rbi-template.json`. It has the right structure and suggested signals, but your compliance team must fill in the exact paragraph references from the direction that applies to you. Uploaded frameworks belong to your organization and are recorded in the evidence vault.
+
 ## Health checks and upgrades
 
 `GET /api/health` needs no sign-in. It returns `{"status":"ok","database":"ok"}` with status 200 when the app can reach PostgreSQL, and 503 otherwise. Point your load balancer or uptime monitor at it. The Docker image uses it as its container health check.

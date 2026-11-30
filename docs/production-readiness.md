@@ -72,7 +72,7 @@ The guided demo promises these. Build them first so the product matches the demo
 | 3.4 ✅ | Crash-safe remediation: approval expiry, leased execution with an attempt journal, abandoned-attempt detection and idempotent retries, all recorded in the evidence vault. A separate workflow engine (Temporal) is not needed at current scale. |
 | 3.5 | Go relay with certificate enrollment, revocation, signed updates; macOS collector |
 | 3.6 | Data discovery: automatic classification of tables and files |
-| 3.7 | Framework mapping: SOC 2, ISO 27001, PCI DSS, DPDP, RBI |
+| 3.7 ✅ | Framework mapping: SOC 2, ISO 27001:2022, PCI DSS 4.0 and DPDP built in, with live coverage in the app and audit report; RBI and other frameworks via organization-uploaded mappings (template provided). |
 | 3.8 | High availability, documented RPO/RTO, load and failure tests, OpenTelemetry metrics and tracing |
 | 3.9 | Native SIEM and ticketing: Splunk, Sentinel, ServiceNow, Jira |
 
