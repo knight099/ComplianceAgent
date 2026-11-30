@@ -42,6 +42,17 @@ def luhn_ok(num):
         alt = not alt
     return total % 10 == 0
 
+GSTIN_CHARS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+def gstin_ok(g):
+    if not re.fullmatch(r"(0[1-9]|[1-3]\d|97|99)[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]", g):
+        return False
+    total = 0
+    for i, ch in enumerate(g[:14]):
+        p = GSTIN_CHARS.index(ch) * (2 if i % 2 else 1)
+        total += p // 36 + p % 36
+    return GSTIN_CHARS[(36 - total % 36) % 36] == g[14]
+
 def digits(s):
     return re.sub(r"\D", "", s)
 
@@ -52,6 +63,7 @@ DETECTORS = [
         lambda m: 10 <= len(digits(m)) <= 13 and not re.fullmatch(r"\d{4}-\d{2}-\d{2}.*", m.strip())),
     ("Aadhaar number", re.compile(r"(?<!\d)[2-9]\d{3}[\s-]?\d{4}[\s-]?\d{4}(?!\d)"), lambda m: verhoeff_ok(digits(m))),
     ("PAN", re.compile(r"\b[A-Z]{3}[PCHFATBLJG][A-Z]\d{4}[A-Z]\b"), None),
+    ("GSTIN", re.compile(r"\b\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]\b"), gstin_ok),
     ("payment card number", re.compile(r"(?<!\d)(?:\d[ -]?){13,19}(?!\d)"), lambda m: luhn_ok(digits(m)) and 13 <= len(digits(m)) <= 19),
     ("US SSN", re.compile(r"(?<!\d)(?!000|666|9\d\d)\d{3}-(?!00)\d{2}-(?!0000)\d{4}(?!\d)"), None),
     ("IBAN", re.compile(r"\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){3,7}\b"), None),

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { database, migrate, organizationTransaction, scopedQuery } from "../../lib/store.mjs";
 import {
-  completeRemoval, decideRemoval, leaseRemoval, listRemovals, proposeRemoval, verifyRemovals,
+  completeRemoval, decideRemoval, leaseRemoval, listRemovals, proposeRemoval, renewLease, verifyRemovals,
 } from "../../lib/access-removals.mjs";
 import { leaverOverview } from "../../lib/leavers.mjs";
 
@@ -51,6 +51,14 @@ test("two-person removal, source-bound execution and independent verification", 
   const work = await leaseRemoval(executor);
   assert.deepEqual([work.action, work.account], ["github.remove_member", "jordan-lee"]);
   await assert.rejects(completeRemoval(wrongExecutor, { id, outcome: "executed" }), /No active lease/);
+  // The holder can extend its lease while a long action runs; nobody else can, and no second lease is handed out.
+  const before = (await pool.query("SELECT lease_until FROM access_removals WHERE id=$1", [id])).rows[0].lease_until;
+  await pool.query("UPDATE access_removals SET lease_until = now() + interval '10 seconds' WHERE id=$1", [id]);
+  const renewed = await renewLease(executor, { id });
+  assert.ok(new Date(renewed.leaseUntil) > new Date(Date.now() + 200 * 1000), "renewed for the full lease period");
+  await assert.rejects(renewLease({ ...executor, name: "other-exec" }, { id }), /No active lease/);
+  assert.equal(await leaseRemoval(executor), null, "a renewed lease is not handed out again");
+  assert.ok(before);
   await completeRemoval(executor, { id, outcome: "executed", detail: "removed organization membership" });
 
   // A report collected before execution cannot verify it; an unknown result keeps waiting.

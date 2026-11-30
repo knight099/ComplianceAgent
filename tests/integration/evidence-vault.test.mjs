@@ -15,6 +15,8 @@ test("the evidence vault chains every record and detects tampering", async (t) =
   process.env.DATABASE_URL = process.env.COMPLYOS_TEST_DATABASE_URL;
   process.env.DATA_DIR = mkdtempSync(join(tmpdir(), "vault-key-"));
   process.env.AUTH_MODE = "named";
+  process.env.VAULT_ANCHOR_DIR = mkdtempSync(join(tmpdir(), "vault-anchor-"));
+  t.after(() => delete process.env.VAULT_ANCHOR_DIR);
   resetSigningKey();
   const pool = database();
   t.after(() => pool.end());
@@ -38,6 +40,7 @@ test("the evidence vault chains every record and detects tampering", async (t) =
   assert.equal(v.valid, true, JSON.stringify(v.problems));
   assert.equal(v.entries, 12, "report, nine admin events, removal proposed, removal approved");
   const sealed = await checkpointVault(org, "alice");
+  assert.equal(sealed.anchored, true, "the checkpoint is also written outside the database");
   assert.equal(sealed.seq, "12", "the checkpoint seals the real head");
   assert.equal((await verifyVault("vault-other")).entries, 0, "each organization has its own chain");
 
@@ -68,6 +71,12 @@ test("the evidence vault chains every record and detects tampering", async (t) =
   await pool.query(`UPDATE evidence_ledger SET entry_hash = encode(sha256(convert_to(prev_hash||'|'||seq||'|'||source_table||'|'||source_key||'|'||operation||'|'||payload_sha256,'UTF8')),'hex') WHERE organization_id=$1 AND seq=12`, [org]);
   v = await verifyVault(org);
   assert.ok(v.problems.some((p) => p.problem === "checkpoint does not match the chain"), "only the signed checkpoint catches a fully rewritten chain");
+  // Deleting the database checkpoint as well does not hide the rewrite: its copy outside the database remains.
+  await pool.query("DELETE FROM ledger_checkpoints WHERE organization_id=$1", [org]);
+  v = await verifyVault(org);
+  assert.equal(v.anchors, 1);
+  assert.ok(v.problems.some((p) => p.problem === "checkpoint kept outside the database is missing from it"));
+  assert.ok(v.problems.some((p) => p.problem === "checkpoint does not match the chain"));
   writeFileSync(join(dir, "tampered.json"), JSON.stringify(await exportVault(org)));
   assert.throws(() => execFileSync("node", ["scripts/verify-vault.mjs", join(dir, "tampered.json"), join(dir, "key.pem")], { stdio: "pipe" }));
   resetSigningKey();

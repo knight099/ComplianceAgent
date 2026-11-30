@@ -149,6 +149,8 @@ test("dedicated logins run operations and monitoring without access to migration
   assert.equal((await (await replay(futureId)).json()).status,"FUTURE_COLLECTION");
   const immediate = { ...replacement,version:"3" };
   assert.equal((await publish(immediate)).status,201);
+  // The database clock has microseconds, JavaScript milliseconds: step past the publish instant.
+  await new Promise(r => setTimeout(r, 5));
   const later = await review(["reader"],new Date());
   const laterId=(await (await submit(later)).json()).id;
   const laterReplay=await (await replay(laterId)).json();

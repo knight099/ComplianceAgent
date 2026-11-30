@@ -335,7 +335,7 @@ PostgreSQL rows link to the existing database removal flow in Operations.
 
 **Approvals expire.** An approval is valid for 24 hours by default (`APPROVAL_TTL_MINUTES`, 5 minutes to 30 days). If the executor has not started by then, the removal becomes *Approval expired before execution* and must be requested and approved again. This stops an old approval from being used after the situation has changed.
 
-**Crashes and retries.** The executor takes a removal on a five-minute lease, and every attempt is recorded with its executor, start time and outcome. If the executor crashes or loses its connection before reporting back, the attempt is marked *abandoned* and the removal is retried. A retry is safe because every action is idempotent: it checks the target first, and removing access that is already gone does nothing. After five abandoned attempts the removal is marked failed. A retry of work already started may finish after the approval window. View the attempts with `GET /api/v1/access-removals/attempts?id=<removal id>`. Every attempt and outcome is also recorded in the evidence vault.
+**Crashes and retries.** The executor takes a removal on a five-minute lease and renews it every minute while the action runs (`PATCH /api/v1/access-removals/queue`), so a slow action is never handed to a second executor. Every attempt is recorded with its executor, start time and outcome. If the executor crashes or loses its connection before reporting back, the attempt is marked *abandoned* and the removal is retried. A retry is safe because every action is idempotent: it checks the target first, and removing access that is already gone does nothing. After five abandoned attempts the removal is marked failed. A retry of work already started may finish after the approval window. View the attempts with `GET /api/v1/access-removals/attempts?id=<removal id>`. Every attempt and outcome is also recorded in the evidence vault.
 
 **Set up the executor** on a host with write credentials for one system, separate from the read-only relay:
 
@@ -437,6 +437,8 @@ node scripts/verify-vault.mjs complyos-vault-<org>-<date>.json complyos-report-k
 
 Each audit report PDF also states the vault's size and head hash at the time it was issued.
 
+**Checkpoints outside the database.** The vault and its checkpoints live in the same database, so someone with full database access could rewrite both. To detect that too, set `VAULT_ANCHOR_DIR` on the app to a folder on storage the database administrators cannot change. S3 with Object Lock (mounted, or synced every few minutes) is one example; any write-once storage works. Every seal also writes a signed copy of the checkpoint there, and verification compares the database against those copies. A missing or rewritten checkpoint is reported as *checkpoint kept outside the database is missing from it*. Verification reads the chain, its checkpoints and every record from one consistent database snapshot.
+
 Records that existed before the upgrade are added once, in a fixed order, the first time migration 032 runs.
 
 ## Evidence retention and legal hold
@@ -495,7 +497,16 @@ SOURCE_DATABASE_URL=postgres://complyos_reader:…@db/payroll CONTROL_URL=… RE
 node relay/classify-postgres.mjs payroll-primary --schemas public,hr --sample 100 --upload
 ```
 
-The command checks column names in every table of the listed schemas. With `--sample N` (default 100, or `0` to check names only), it also reads up to N values per column, in a read-only transaction. A column counts as holding a category when at least 3 sampled values, and at least 20% of the non-empty ones, match.
+The command checks column names in every table of the listed schemas. With `--sample N` (default 100, or `0` to check names only), it also reads a **random** sample of up to N rows per table, in a read-only transaction:
+- tables under 20,000 rows are shuffled whole;
+- larger tables use row sampling (`TABLESAMPLE BERNOULLI`);
+- tables over 5 million rows use page sampling (`TABLESAMPLE SYSTEM`).
+
+Each table records the sample size and method. Each category records the number of matches and of values checked.
+
+A column is classified as holding a category in two cases:
+- **It is common:** at least 3 sampled values, and at least 20% of the non-empty ones, match.
+- **It is rare but validated:** a single value that passes a checksum or strict format check (Aadhaar, PAN, GSTIN, card number, US SSN, secrets). This is shown as *rare content*.
 
 **SharePoint and OneDrive:**
 
@@ -511,11 +522,11 @@ This samples up to 50 text and Office files per library, using the same Graph pe
 | --- | --- |
 | restricted | Aadhaar, PAN, US SSN, card numbers, passport or licence numbers, health data, secrets and keys |
 | personal | email, phone, date of birth, person names, addresses |
-| financial | bank accounts, IBAN, IFSC, salary |
+| financial | bank accounts, IBAN, IFSC, GSTIN (checksum-validated), salary |
 
 Results appear in **Operations → Data map** and in the audit report. Each database table also shows whether an access review policy covers it. **Sensitive tables without an access review** are flagged, so you can add them to `policy.json` and ComplyOS starts checking who can read them. The classification feeds ISO 27001 A.5.9 and A.5.12 in Framework coverage.
 
-Name and pattern matching finds most structured personal data, but it is not perfect. A column of free text that only sometimes holds personal data can fall below the threshold. Treat the data map as a starting point for the data owner's review.
+Name and pattern matching finds most structured personal data, but it is not perfect. A sample can miss a value that appears only once in a very large table, and weakly checked categories (email, phone) still need the 3-match threshold. Treat the data map as a starting point for the data owner's review. The laptop scanner and the relay use the same detectors. Shared test cases in `tests/fixtures/detector-vectors.json` keep the two in agreement.
 
 ## Health checks and upgrades
 

@@ -21,7 +21,7 @@ test("audit status follows the approved plan through evidence, findings and fixe
   await approvePlan({ name: "alice", organization_id: org }, { plan: await planAudit(docs), docs });
   let s = await auditStatus(org);
   assert.equal(s.plan.approvedBy, "alice");
-  assert.deepEqual(s.evidence.map((e) => [e.id, e.state]), [["hr", "missing"], ["entra", "missing"], ["aws", "missing"], ["github", "missing"], ["iga", "missing"]]);
+  assert.deepEqual(s.evidence.map((e) => [e.id, e.state]), [["hr", "missing"], ["entra", "missing"], ["aws", "missing"], ["github", "missing"], ["iga", "not configured"]]);
   assert.equal(s.steps.collect, "current");
 
   const report = { observedAt: new Date(Date.now() + 1000).toISOString(), results: [{ employeeId: "E1", account: "jl", decision: "ACCESS_RETAINED", paths: ["Organization member"] }] };
@@ -34,6 +34,44 @@ test("audit status follows the approved plan through evidence, findings and fixe
   assert.equal(s.findings[0].ready, false, "HR, Entra and AWS are still missing");
   assert.equal(s.fixes.peopleWithOpenAccess, 1);
   assert.equal(s.steps.fix, "current");
+
+  // One fresh GitHub organization cannot hide another that stopped reporting.
+  const old = { observedAt: new Date(Date.now() - 3 * 86400000).toISOString(), results: [] };
+  await scopedQuery("assessment", org, "INSERT INTO leaver_access_reports(organization_id,id,system,source,observed_at,submitted_by,report) VALUES ($1,$2,'github','github:legacy',$3,'r',$4)",
+    [org, createHash("sha256").update(JSON.stringify(old)).digest("hex"), old.observedAt, JSON.stringify(old)]);
+  s = await auditStatus(org, new Date(Date.now() + 2000));
+  const gh = s.evidence.find((e) => e.id === "github");
+  assert.equal(gh.sources, 2);
+  assert.notEqual(gh.state, "collected");
+  assert.deepEqual(gh.staleSources, ["github:legacy"]);
+
+  // HR freshness comes from the HR export date in the reports, not from another system's upload.
+  const withHr = { observedAt: new Date(Date.now() + 1000).toISOString(), hrObserved: new Date(Date.now() - 5 * 86400000).toISOString(), results: [] };
+  await scopedQuery("assessment", org, "INSERT INTO leaver_access_reports(organization_id,id,system,source,observed_at,submitted_by,report) VALUES ($1,$2,'entra','entra:contoso',$3,'r',$4)",
+    [org, createHash("sha256").update(JSON.stringify(withHr)).digest("hex"), withHr.observedAt, JSON.stringify(withHr)]);
+  s = await auditStatus(org, new Date(Date.now() + 2000));
+  assert.equal(s.evidence.find((e) => e.id === "entra").state, "collected");
+  assert.equal(s.evidence.find((e) => e.id === "hr").state, "before plan", "a 5-day-old HR export predates the plan");
+
+  // Laptops: an enrolled laptop that never reported is missing evidence, and open laptop findings keep the fix step open.
+  const docs2 = [{ name: "devices.md", text: "All laptops must use device encryption (BitLocker or FileVault)." }];
+  const org2 = "audit-laptops";
+  await pool.query("INSERT INTO organizations VALUES ($1) ON CONFLICT DO NOTHING", [org2]);
+  await approvePlan({ name: "alice", organization_id: org2 }, { plan: await planAudit(docs2), docs: docs2 });
+  await scopedQuery("assessment", org2, "INSERT INTO device_keys(device,organization_id,key,enrolled_by) VALUES ('LT-1',$1,$2,'alice'),('LT-2',$1,$2,'alice')",
+    [org2, "a".repeat(64)]);
+  const posture = (device, protection) => ({ source: device, collector: "windows-posture/2", observed: new Date(Date.now() + 1000).toISOString(), mode: "Imported",
+    facts: [{ signal: "bitlocker-os-volume", protection }] });
+  await scopedQuery("evidence", org2, "INSERT INTO collected_evidence(organization_id,id,observation) VALUES ($1,$2,$3)",
+    [org2, "ev-lt1", JSON.stringify(posture("LT-1", "Unencrypted"))]);
+  s = await auditStatus(org2, new Date(Date.now() + 2000));
+  const dev = s.evidence.find((e) => e.id === "devices");
+  assert.equal(dev.state, "incomplete");
+  assert.deepEqual(dev.missingSources, ["LT-2"]);
+  const laptops = s.findings.find((f) => f.id === "laptops");
+  assert.equal(laptops.open, 1);
+  assert.equal(laptops.unknown, 1, "the silent laptop is unknown");
+  assert.equal(s.steps.fix, "current", "an unencrypted laptop keeps the fix step open");
 
   const other = await auditStatus("audit-other");
   assert.equal(other.plan, null, "plans are per organization");

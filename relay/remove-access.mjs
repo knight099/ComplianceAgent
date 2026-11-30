@@ -52,12 +52,26 @@ async function once() {
   const work = await res.json();
   let outcome = "executed";
   let detail;
+  // Keep the lease alive while the action runs (the lease is 5 minutes; renew every minute).
+  const renew = setInterval(async () => {
+    try {
+      const r = await fetch(new URL("/api/v1/access-removals/queue", control), {
+        method: "PATCH", headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({ id: work.id }), signal: AbortSignal.timeout(15000),
+      });
+      if (!r.ok) console.error("Lease renewal refused with HTTP " + r.status + " for", work.id);
+    } catch (e) {
+      console.error("Lease renewal failed for", work.id, e.name);
+    }
+  }, 60000);
   try {
     const token = { entra: process.env.ENTRA_ACCESS_TOKEN, m365: process.env.M365_ACCESS_TOKEN }[work.system] ?? process.env.GITHUB_TOKEN;
     detail = await executeRemoval(work, { token }, { run });
   } catch (e) {
     outcome = "failed";
     detail = e.message;
+  } finally {
+    clearInterval(renew);
   }
   const done = await fetch(new URL("/api/v1/access-removals/queue", control), {
     method: "POST",

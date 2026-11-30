@@ -76,6 +76,17 @@ The guided demo promises these. Build them first so the product matches the demo
 | 3.8 ✅ | High availability: stateless replicas behind a health-checked load balancer, monitor failover, database-backed device keys, documented RPO/RTO with managed PostgreSQL; Prometheus metrics, Caddy HTTP metrics and 12 alert rules; failover tested in CI with zero failed requests. Distributed tracing not added. |
 | 3.9 ✅ | Native SIEM and ticketing: Splunk HEC and Sentinel (Logs Ingestion API, ARM template) receive the evidence-vault and alert stream. ServiceNow and Jira tickets follow every alert and removal to closure, without duplicates after a crash. Retries back off, and status shows in Settings and metrics. Still to do: qualification on customer instances. |
 
+## Fixes from the external code review (30 November 2026)
+
+| Finding | Fix |
+| --- | --- |
+| CI red on `main` | Hosted edge network declared external. Policy-replay test no longer races the database clock. HA and other CI scripts no longer fail on a broken pipe. |
+| Audit freshness | Each source, device and HR export is tracked separately. A system is only as current as its oldest source. Enrolled laptops that never report count as missing. Saviynt is required once configured. Database unknowns are counted. Open sharing and laptop findings keep the fix step open. |
+| Classification sampling | Random sampling per table, with sample sizes recorded. Single checksum-validated values (Aadhaar, PAN, GSTIN, cards, SSN, secrets) are reported. New GSTIN detector. The Python and JavaScript detectors are checked against shared test cases. |
+| Long removals | Executors renew their lease while an action runs. |
+| Relay request signing | Body capped at 16 MB before hashing. The signature is checked before the nonce is stored. |
+| Evidence vault | Verification reads from one consistent snapshot. Optional copies of signed checkpoints outside the database (`VAULT_ANCHOR_DIR`). |
+
 ## AI robustness
 
 Every AI feature follows the same rules. Each is enforced in code and covered by tests.

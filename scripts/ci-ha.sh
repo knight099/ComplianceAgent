@@ -18,14 +18,14 @@ curl -fsS --retry 10 --retry-delay 2 --retry-all-errors "$base/api/health" | jq 
 
 # Metrics: protected, and exposed by every replica.
 test "$(curl -s -o /dev/null -w '%{http_code}' "$base/api/metrics")" = 401
-curl -fsS -H "Authorization: Bearer $METRICS_TOKEN" "$base/api/metrics" | grep -q '^complyos_db_up 1$'
-dc exec -T lb wget -qO- http://127.0.0.1:9180/metrics | grep -q caddy_http_request
+curl -fsS -H "Authorization: Bearer $METRICS_TOKEN" "$base/api/metrics" | grep '^complyos_db_up 1$' >/dev/null
+dc exec -T lb wget -qO- http://127.0.0.1:9180/metrics | grep caddy_http_request >/dev/null
 
 # Exactly one monitor works; the other stands by.
 sleep 20
 active=0; standby=0
 for c in $(dc ps -q collection-monitor); do
-  if docker logs "$c" 2>&1 | grep -q "standing by"; then standby=$((standby+1)); else active=$((active+1)); fi
+  if docker logs "$c" 2>&1 | grep "standing by" >/dev/null; then standby=$((standby+1)); else active=$((active+1)); fi
 done
 test "$active" = 1 && test "$standby" = 1
 
@@ -48,9 +48,14 @@ test "$fails" = 0
 
 # Failover of the monitor: stop the active one, the standby takes over.
 for c in $(dc ps -q collection-monitor); do
-  docker logs "$c" 2>&1 | grep -q "standing by" || active_monitor=$c
+  docker logs "$c" 2>&1 | grep "standing by" >/dev/null || active_monitor=$c
 done
 docker stop -t 2 "$active_monitor" >/dev/null
 sleep 25
-dc ps -q collection-monitor | while read -r c; do [ "$c" = "$active_monitor" ] || docker logs "$c" 2>&1 | grep -q "monitor took over"; done
+took_over=0
+for c in $(dc ps -q collection-monitor); do
+  [ "$c" = "$active_monitor" ] && continue
+  docker logs "$c" 2>&1 | grep "monitor took over" >/dev/null && took_over=1
+done
+test "$took_over" = 1
 echo "High availability verified"

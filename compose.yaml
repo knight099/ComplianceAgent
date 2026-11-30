@@ -36,6 +36,7 @@ services:
       APPROVAL_TTL_MINUTES: ${APPROVAL_TTL_MINUTES:-1440}
       PUBLIC_URL: ${PUBLIC_URL:-}
       METRICS_TOKEN: ${METRICS_TOKEN:-}
+      VAULT_ANCHOR_DIR: ${VAULT_ANCHOR_DIR:-}
       RELAY_TOKEN: ${RELAY_TOKEN:-}
       DEVICE_KEYS_FILE: /app/.data/devices.json
     volumes: ["evidence:/app/.data"]

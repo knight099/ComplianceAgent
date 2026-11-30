@@ -28,7 +28,7 @@ $t restore acme "$backup" >/dev/null
 for i in $(seq 1 30); do [ "$(code acme /api/health)" = 200 ] && break; sleep 2; done
 get acme /api/v1/admin -u "alice:$A" | jq -e '[.identities[].name] | (index("carol") != null) and (index("dave") == null)'
 $t list | grep -E '^(acme|globex) +ok +ok'
-$t upgrade --all | grep -c '"status":"ok"' | grep -qx 2
+$t upgrade --all | grep -c '"status":"ok"' | grep -x 2 >/dev/null
 ! $t remove globex 2>/dev/null
 $t remove globex --confirm globex >/dev/null
 test "$(code globex /api/health)" != 200

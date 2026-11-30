@@ -50,7 +50,7 @@ docker compose exec -T app cat /app/.data/CI-LAPTOP.json |
 python3 collectors/content_scan.py "$scan_dir/device.json" "$scan_dir/bundle.json"
 curl -fsS -H 'Content-Type: application/json' --data-binary "@$scan_dir/bundle.json" "$base/api/device" | jq -e '.id | length == 64'
 read_api /api/v1/device-scans | jq -e 'any(.[]; .device == "CI-LAPTOP" and .totals["email address"] == 1)'
-! read_api /api/v1/device-scans | grep -q 'ci.person@example.com'
+! read_api /api/v1/device-scans | grep 'ci.person@example.com' >/dev/null
 rm -rf "$scan_dir"
 # Data classification: a relay uploads a table classification; values are refused.
 cls=$(jq -nc --arg now "$(date -u +%FT%TZ)" '{format:"complyos.data-classification/v1",system:"postgres",source:"ci-source",observedAt:$now,coverage:{complete:true},errors:[],entries:[{kind:"table",location:"public.customers",level:"restricted",categories:["pan"],columns:[{name:"pan_no",categories:[{category:"pan",by:"name"}]}]}]}')

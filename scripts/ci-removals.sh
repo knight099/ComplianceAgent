@@ -95,7 +95,7 @@ if command -v go >/dev/null; then
   jq -nc --arg now "$(date -u +%FT%TZ)" '{format:"complyos.leaver-access/v1",system:"github",source:"github:go-org",observedAt:$now,coverage:{members:true},errors:[],results:[{employeeId:"E500",account:"go-user",decision:"ACCESS_RETAINED",paths:["Organization member"]}]}' > "$gowork/report.json"
   jq -n --arg id "$gowork/identity.json" --arg spool "$gowork/spool" --arg file "$gowork/report.json" \
     '{identity:$id, spool:$spool, jobs:[{type:"exec", command:["cat",$file], endpoint:"/api/v1/leaver-access"}]}' > "$gowork/relay.json"
-  "$gowork/complyos-relay" once --config "$gowork/relay.json" 2>&1 | grep -q "uploaded 1 reports"
+  "$gowork/complyos-relay" once --config "$gowork/relay.json" 2>&1 | grep "uploaded 1 reports" >/dev/null
   test -z "$(ls "$gowork/spool")"
   as alice "$alice" "$base/api/v1/leaver-access" | jq -e 'any(.[]; .source == "github:go-org" and .submitted_by == "go-relay")'
   as alice "$alice" "$base/api/v1/admin" | jq -e 'any(.relayKeys[]; .relay_name == "go-relay")'
@@ -105,7 +105,7 @@ fi
 # Signed audit report: issue, verify in the app, detect tampering, verify offline.
 work=$(mktemp -d)
 curl -fsS -u "alice:$alice" -X POST -D "$work/headers" -o "$work/report.pdf" "$base/api/v1/reports/audit"
-head -c 8 "$work/report.pdf" | grep -q '%PDF-1.4'
+head -c 8 "$work/report.pdf" | grep '%PDF-1.4' >/dev/null
 report_id=$(grep -i '^x-report-id:' "$work/headers" | tr -d '\r' | awk '{print $2}')
 as alice "$alice" -H 'Content-Type: application/pdf' --data-binary "@$work/report.pdf" "$base/api/v1/reports/verify" | jq -e --arg id "$report_id" '.valid and .id == $id and .issuedBy == "alice"'
 cp "$work/report.pdf" "$work/tampered.pdf"; printf 'x' >> "$work/tampered.pdf"
@@ -118,7 +118,7 @@ as alice "$alice" "$base/api/v1/reports/audit" | jq -e --arg id "$report_id" 'an
 # Evidence vault: intact, sealed by the report, verifiable offline with the published key.
 as alice "$alice" "$base/api/v1/evidence-vault" | jq -e '.valid and .entries > 10 and .lastCheckpoint.signed_by == "alice"'
 as alice "$alice" "$base/api/v1/evidence-vault?export=1" > "$work/vault.json"
-node scripts/verify-vault.mjs "$work/vault.json" "$work/key.pem" | grep -q INTACT
+node scripts/verify-vault.mjs "$work/vault.json" "$work/key.pem" | grep INTACT >/dev/null
 jq '.records |= with_entries(if (.value | test("E104")) then .value |= sub("E104"; "E999") else . end)' "$work/vault.json" > "$work/vault-tampered.json"
 ! node scripts/verify-vault.mjs "$work/vault-tampered.json" "$work/key.pem" >/dev/null
 cp "$work/report.pdf" "${REPORT_COPY:-/dev/null}" 2>/dev/null || true

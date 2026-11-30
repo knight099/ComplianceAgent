@@ -38,6 +38,12 @@ test("key-enrolled relays: signed requests, replay and clock protection, revocat
   const tampered = signed();
   const altered = new Request(tampered.url, { method: "POST", body: '{"a":2}', headers: tampered.headers });
   assert.equal(await authenticate(altered, "relay"), null, "a changed body is refused");
+  // A forged request does not use up the nonce: the genuine request with that nonce still works.
+  const nonce = randomBytes(18).toString("base64url");
+  assert.equal(await authenticate(signed({ nonce, key: generateKeyPairSync("ed25519").privateKey }), "relay"), null);
+  assert.ok(await authenticate(signed({ nonce }), "relay"), "a bad signature leaves no replay state behind");
+  const big = "x".repeat(16 * 1024 * 1024 + 1);
+  assert.equal(await authenticate(signed({ body: big }), "relay"), null, "bodies over 16 MB are refused before hashing");
   const { rows } = await pool.query("SELECT action, target FROM admin_events WHERE organization_id='key-org'");
   assert.deepEqual(rows.map((r) => r.action), ["enroll_relay"]);
 

@@ -1,10 +1,35 @@
 // Read-only classification of PostgreSQL tables. Column names are checked always; with sampling
-// on, up to N values per text-like column are read inside a read-only transaction and checked
-// locally. Only categories and match ratios are reported, never values.
+// on, a random sample of up to N rows per table is read inside a read-only transaction and its
+// values are checked locally. Only categories, match counts and sample sizes are reported, never
+// values. A column is classified when matches are common (prevalence); a single checksum- or
+// format-validated sensitive value is also reported (presence), because rare data is still data.
 import { contentCategories, format, levelFor, nameCategories } from "../../lib/classifier.mjs";
 
 const ident = (s) => '"' + String(s).replace(/"/g, '""') + '"';
 const textual = /^(text|character varying|character|json|jsonb|uuid|citext|bigint|integer|numeric)$/;
+
+// One random sample per table covering all text-like columns. Small tables are shuffled whole;
+// larger ones use Bernoulli row sampling, and very large ones block sampling (cheap, page-level),
+// each topped up by a shuffled read if the sample comes back short.
+export async function sampleTable(query, t, columns, n) {
+  const list = columns.map((c) => `${ident(c.name)}::text AS ${ident(c.name)}`).join(", ");
+  const from = `${ident(t.schema)}.${ident(t.table)}`;
+  const est = t.rowsEstimate;
+  const pct = (factor) => Math.min(100, Math.max(0.0001, (n * factor * 100) / est)).toFixed(4);
+  let method = "random", rows;
+  if (est > 5_000_000) {
+    method = "block sample";
+    ({ rows } = await query(`SELECT ${list} FROM ${from} TABLESAMPLE SYSTEM (${pct(10)}) LIMIT $1`, [n]));
+  } else if (est > 20_000) {
+    method = "row sample";
+    ({ rows } = await query(`SELECT ${list} FROM ${from} TABLESAMPLE BERNOULLI (${pct(3)}) LIMIT $1`, [n]));
+  }
+  if (!rows || rows.length < Math.min(n, est) / 2) {
+    method = "random";
+    ({ rows } = await query(`SELECT ${list} FROM ${from} ORDER BY random() LIMIT $1`, [n]));
+  }
+  return { rows, method };
+}
 
 export async function classifyPostgres(query, { source, schemas = ["public"], sampleRows = 100, maxTables = 500 }) {
   if (!Array.isArray(schemas) || !schemas.length) throw Error("List the schemas to classify");
@@ -24,29 +49,38 @@ export async function classifyPostgres(query, { source, schemas = ["public"], sa
   const entries = [];
   let sampled = 0, truncated = tables.size > maxTables;
   for (const t of [...tables.values()].slice(0, maxTables)) {
+    const text = t.columns.filter((c) => textual.test(c.type));
+    let sample = null;
+    if (sampleRows > 0 && text.length) {
+      try {
+        sample = await sampleTable(query, t, text, sampleRows);
+        sampled++;
+      } catch (e) {
+        errors.push(`${t.schema}.${t.table}: could not sample (${e.code ?? "error"})`);
+      }
+    }
     const columns = [];
     for (const col of t.columns) {
       const found = nameCategories(col.name).map((category) => ({ category, by: "name" }));
-      if (sampleRows > 0 && textual.test(col.type)) {
-        try {
-          const { rows } = await query(
-            `SELECT ${ident(col.name)}::text AS v FROM ${ident(t.schema)}.${ident(t.table)} WHERE ${ident(col.name)} IS NOT NULL LIMIT $1`, [sampleRows]);
-          sampled++;
-          for (const m of contentCategories(rows.map((r) => r.v)))
-            if (!found.some((f) => f.category === m.category)) found.push({ category: m.category, by: "content", ratio: m.ratio });
-            else Object.assign(found.find((f) => f.category === m.category), { by: "name and content", ratio: m.ratio });
-        } catch (e) {
-          errors.push(`${t.schema}.${t.table}.${col.name}: could not sample (${e.code ?? "error"})`);
+      if (sample && textual.test(col.type)) {
+        for (const m of contentCategories(sample.rows.map((r) => r[col.name]))) {
+          const how = m.prevalent ? "content" : "rare content";
+          const detail = { ratio: m.ratio, matches: m.matches, sampled: m.sampled };
+          const existing = found.find((f) => f.category === m.category);
+          if (existing) Object.assign(existing, { by: "name and " + how }, detail);
+          else found.push({ category: m.category, by: how, ...detail });
         }
       }
       if (found.length) columns.push({ name: col.name, categories: found });
     }
     const categories = [...new Set(columns.flatMap((c) => c.categories.map((x) => x.category)))];
-    entries.push({ kind: "table", location: t.schema + "." + t.table, rowsEstimate: t.rowsEstimate, level: levelFor(categories), categories, columns });
+    entries.push({ kind: "table", location: t.schema + "." + t.table, rowsEstimate: t.rowsEstimate, level: levelFor(categories), categories, columns,
+      ...(sample ? { sampling: { rows: sample.rows.length, method: sample.method } } : {}) });
   }
   return {
     format, system: "postgres", source, observedAt: new Date().toISOString(),
-    coverage: { complete: !truncated && errors.length === 0, sampled: sampleRows > 0, tables: entries.length },
+    coverage: { complete: !truncated && errors.length === 0, sampled: sampleRows > 0, sampling: sampleRows > 0 ? "random" : "names only",
+      sampleRows, tables: entries.length, tablesSampled: sampled },
     errors: errors.slice(0, 50), entries,
   };
 }

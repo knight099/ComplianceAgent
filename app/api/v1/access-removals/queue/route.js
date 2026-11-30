@@ -1,7 +1,7 @@
 import { authenticate } from "../../../../../lib/auth.mjs";
 import { isGrantExecutor } from "../../../../../lib/grant-executor-identity.mjs";
 import { readJson } from "../../../../../lib/read-json.mjs";
-import { RemovalError, completeRemoval, leaseRemoval } from "../../../../../lib/access-removals.mjs";
+import { RemovalError, completeRemoval, leaseRemoval, renewLease } from "../../../../../lib/access-removals.mjs";
 
 export const dynamic = "force-dynamic";
 const reply = (body, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -28,6 +28,21 @@ export async function POST(req) {
   if (typeof value?.id !== "string" || !/^[0-9a-f-]{36}$/i.test(value.id)) return reply({ error: "Invalid removal ID" }, 400);
   try {
     return reply(await completeRemoval(relay, value));
+  } catch (e) {
+    if (e instanceof RemovalError) return reply({ error: e.message }, e.status);
+    throw e;
+  }
+}
+
+// PATCH {id}: the executor holding the lease extends it while a long action runs.
+export async function PATCH(req) {
+  const relay = await executor(req);
+  if (!relay) return new Response(null, { status: 403 });
+  const { value, error } = await readJson(req, 1024);
+  if (error) return error;
+  if (typeof value?.id !== "string" || !/^[0-9a-f-]{36}$/i.test(value.id)) return reply({ error: "Invalid removal ID" }, 400);
+  try {
+    return reply(await renewLease(relay, value));
   } catch (e) {
     if (e instanceof RemovalError) return reply({ error: e.message }, e.status);
     throw e;

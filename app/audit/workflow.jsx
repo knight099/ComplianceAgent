@@ -17,6 +17,8 @@ const evidenceText = {
   stale: ["Older than 24 hours", "warning"],
   "before plan": ["Collected before this plan", "warning"],
   missing: ["Not connected", "critical"],
+  incomplete: ["Some sources have not reported", "critical"],
+  "not configured": ["Not used", "unknown"],
 };
 const when = (t) => (t ? new Date(t).toLocaleString() : "never");
 
@@ -87,15 +89,19 @@ export default function AuditWorkflow() {
         <>
           <section id="step-collect">
             <Panel title="3. Collect evidence">
-              <p>Relays on your network collect evidence read-only. Each system the plan needs must be collected after the plan was approved.</p>
+              <p>Relays on your network collect evidence read-only. Each system the plan needs must be collected after the plan was approved, from every source and enrolled laptop. A system is only as current as its oldest source.</p>
               <table>
                 <thead><tr><th>System</th><th>Status</th><th>Last collected</th><th>How to collect</th></tr></thead>
                 <tbody>
                   {evidence.map((e) => (
                     <tr key={e.id}>
-                      <td>{e.name}{e.optional ? " (optional)" : ""}</td>
-                      <td data-tone={e.optional && e.state === "missing" ? "unknown" : evidenceText[e.state][1]}>{e.optional && e.state === "missing" ? "Not used" : evidenceText[e.state][0]}</td>
-                      <td>{when(e.collectedAt)}</td>
+                      <td>{e.name}{e.optional ? " (optional)" : ""}{e.sources > 1 ? <><br /><small>{e.sources} sources</small></> : null}</td>
+                      <td data-tone={evidenceText[e.state][1]}>
+                        {evidenceText[e.state][0]}
+                        {e.missingSources?.length ? <><br /><small>Not reported: {e.missingSources.join(", ")}</small></> : null}
+                        {e.staleSources?.length ? <><br /><small>Older than 24 hours: {e.staleSources.join(", ")}</small></> : null}
+                      </td>
+                      <td>{when(e.collectedAt)}{e.sources > 1 ? <><br /><small>oldest source</small></> : null}</td>
                       <td><code>{e.how}</code></td>
                     </tr>
                   ))}

@@ -1,0 +1,22 @@
+{
+  "note": "Shared test cases for the two detector implementations: lib/agent/privacy-guard.mjs (relay, database classification, AI guard) and collectors/content_scan.py (laptops). Both must give the same answer for every case.",
+  "cases": [
+    { "text": "Aadhaar 2341 2341 2346", "category": "aadhaar", "expect": true },
+    { "text": "Aadhaar 2341 2341 2345", "category": "aadhaar", "expect": false },
+    { "text": "PAN ABCPE1234F", "category": "pan", "expect": true },
+    { "text": "PAN ABCXE1234F", "category": "pan", "expect": false },
+    { "text": "GSTIN 27AAPFU0939F1ZV", "category": "gstin", "expect": true },
+    { "text": "GSTIN 29AAGCB7383J1Z4", "category": "gstin", "expect": true },
+    { "text": "GSTIN 27AAPFU0939F1ZW", "category": "gstin", "expect": false },
+    { "text": "card 4111 1111 1111 1111", "category": "card", "expect": true },
+    { "text": "card 4111 1111 1111 1112", "category": "card", "expect": false },
+    { "text": "ssn 123-45-6789", "category": "ssn", "expect": true },
+    { "text": "mail jordan.lee@example.com", "category": "email", "expect": true },
+    { "text": "key AKIAIOSFODNN7EXAMPLE", "category": "aws key", "expect": true },
+    { "text": "-----BEGIN RSA PRIVATE KEY-----", "category": "private key", "expect": true }
+  ],
+  "pythonNames": {
+    "aadhaar": "Aadhaar number", "pan": "PAN", "gstin": "GSTIN", "card": "payment card number", "ssn": "US SSN",
+    "email": "email address", "aws key": "AWS access key", "private key": "private key"
+  }
+}
