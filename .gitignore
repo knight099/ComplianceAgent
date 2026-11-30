@@ -10,3 +10,4 @@ evidence/
 backups/
 .complyos-admin
 deploy/monitoring/metrics-token
+__pycache__/
