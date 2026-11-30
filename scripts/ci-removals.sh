@@ -38,4 +38,16 @@ sleep 1
 upload NO_ACCESS | jq -e '.verified == 1'
 as alice "$alice" "$base/api/v1/leavers" | jq -e '.[0].status == "clear" and .[0].systems[0].removal.state == "verified" and .[0].systems[0].removal.approver == "bob"'
 test "$(status -u "alice:$alice" "$base/leavers")" = 200
+# Microsoft 365: a public file with personal data is fixed through the same two-person flow.
+m365_reader=$(issue relay m365-reader m365:contoso)
+sharing() {
+  jq -nc --argjson findings "$1" --arg now "$(date -u +%FT%T.%3NZ)" '{format:"complyos.sharing-review/v1",system:"m365",source:"m365:contoso",observedAt:$now,
+    coverage:{complete:true},errors:[],stats:{files:3},summary:{public:($findings|length),withPersonalData:($findings|length),notInspected:0},findings:$findings}'
+}
+file='[{"driveId":"d1","itemId":"f1","name":"Benefits.docx","webUrl":"https://contoso.sharepoint.com/f1","site":"HR","library":"Documents","links":[{"id":"p1","scope":"anonymous","type":"edit"}],"categories":{"email":2},"decision":"PUBLIC_WITH_PERSONAL_DATA"}]'
+curl -fsS -H "Authorization: Bearer $m365_reader" -H 'Content-Type: application/json' -d "$(sharing "$file")" "$base/api/v1/sharing-reviews" | jq -e '.id'
+as alice "$alice" "$base/api/v1/sharing-reviews" | jq -e '.[0].summary.withPersonalData == 1 and .[0].findings[0].fix == null'
+fix=$(as alice "$alice" -H 'Content-Type: application/json' -d '{"op":"propose_sharing","source":"m365:contoso","driveId":"d1","itemId":"f1"}' "$base/api/v1/access-removals" | jq -r .id)
+as bob "$bob" -H 'Content-Type: application/json' -d "{\"op\":\"approve\",\"id\":\"$fix\"}" "$base/api/v1/access-removals" | jq -e '.state == "approved"'
+echo "Microsoft 365 fix approved; executor for m365 is a separate identity and is exercised in the integration test"
 echo "Removal workflow verified end to end"

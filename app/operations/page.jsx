@@ -9,6 +9,7 @@ import AiActivity from "../ai-activity";
 import AccessReviews from "../access-reviews";
 import LeaverAccess from "../leaver-access";
 import DeviceScans from "../device-scans";
+import PublicFiles from "../public-files";
 export default function Page() {
   const [runs, setRuns] = useState(null),
     [error, setError] = useState("");
@@ -33,6 +34,7 @@ export default function Page() {
       </p>
       <AccessReviews />
       <LeaverAccess />
+      <PublicFiles />
       <DeviceScans />
       <div id="alerts"><CollectionAlerts runs={runs} /></div>
       <div id="health"><CollectionHealth runs={runs} /></div>

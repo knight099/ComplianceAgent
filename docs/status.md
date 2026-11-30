@@ -29,7 +29,7 @@ Status of `main` on 30 November 2026, mapped onto the target architecture. For w
 | Cloud / SaaS | AWS IAM leaver access (IAM users, active access keys, console passwords, groups, policies), uploaded to Operations | Fixture-tested | `connectors/aws`, `relay/aws-access.mjs --upload` |
 | Cloud / SaaS | Trivy, Prowler scan results | Import only | `scripts/evidence.mjs` |
 | Cloud / SaaS | AWS IAM Identity Center (SSO) users, IAM roles, S3 bucket policies | Not started | |
-| Cloud / SaaS | Microsoft 365 (SharePoint and OneDrive sharing) | Demo only | |
+| Cloud / SaaS | Microsoft 365: files shared with "Anyone with the link", personal data inside them (read on the relay), two-person link removal and re-scan verification | Built, tested with a simulated Graph API | `connectors/m365`, `relay/m365-sharing.mjs --upload`, Operations → Files shared with anyone |
 | Endpoints | Microsoft Intune (encryption, check-in) | Fixture-tested | `connectors/intune` |
 | Endpoints | Windows collector (local admins, BitLocker) | Live | `collectors/windows.ps1` |
 | Endpoints | Linux collector (sudo and wheel members) | Live | `collectors/linux.py` |

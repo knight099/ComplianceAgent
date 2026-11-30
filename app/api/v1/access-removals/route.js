@@ -1,7 +1,7 @@
 import { requireOperator } from "../../../../lib/auth.mjs";
 import { readJson } from "../../../../lib/read-json.mjs";
 import {
-  RemovalError, actions, decideRemoval, individualSignIn, listRemovals, mayApprove, proposeRemoval,
+  RemovalError, actions, decideRemoval, individualSignIn, listRemovals, mayApprove, proposeRemoval, proposeSharingFix,
 } from "../../../../lib/access-removals.mjs";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +21,7 @@ export async function GET(req) {
   });
 }
 
-// POST {op:"propose", employee, system, source, reason} | {op:"approve"|"reject", id, note}
+// POST {op:"propose", employee, system, source, reason} | {op:"propose_sharing", source, driveId, itemId, reason} | {op:"approve"|"reject", id, note}
 export async function POST(req) {
   const operator = await requireOperator(req);
   if (operator instanceof Response) return operator;
@@ -29,6 +29,7 @@ export async function POST(req) {
   if (error) return error;
   try {
     if (value?.op === "propose") return reply(await proposeRemoval(operator, value), 201);
+    if (value?.op === "propose_sharing") return reply(await proposeSharingFix(operator, value), 201);
     if (value?.op === "approve" || value?.op === "reject") {
       if (typeof value.id !== "string" || !/^[0-9a-f-]{36}$/i.test(value.id)) return reply({ error: "Invalid removal ID" }, 400);
       return reply(await decideRemoval(operator, { id: value.id, decision: value.op, note: value.note }));

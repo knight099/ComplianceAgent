@@ -66,7 +66,25 @@ async function entra(work, { token }, send) {
   return "disabled the account; revoked sign-in sessions";
 }
 
-const handlers = { "github.remove_member": github, "aws.disable_credentials": aws, "entra.disable_account": entra };
+async function m365(work, { token }, send) {
+  const [driveId, itemId] = work.account.split("/");
+  if (!/^[\w!-]{1,200}$/.test(driveId ?? "") || !/^[\w!-]{1,200}$/.test(itemId ?? "")) throw Error("Invalid file reference");
+  const base = "https://graph.microsoft.com/v1.0/drives/" + encodeURIComponent(driveId) + "/items/" + encodeURIComponent(itemId) + "/permissions";
+  const headers = { Authorization: "Bearer " + token };
+  // Read the file's current permissions and remove only "Anyone with the link" links.
+  const list = await send(new URL(base), { headers, redirect: "error", signal: AbortSignal.timeout(30000) });
+  if (list.status === 404) return "file no longer exists";
+  if (!list.ok) throw Error("Could not read file permissions: HTTP " + list.status);
+  const anyone = ((await list.json()).value ?? []).filter((p) => p.link?.scope === "anonymous");
+  for (const p of anyone) {
+    const res = await send(new URL(base + "/" + encodeURIComponent(p.id)), { method: "DELETE", headers, redirect: "error", signal: AbortSignal.timeout(30000) });
+    if (res.status !== 204 && res.status !== 404) throw Error("Microsoft 365 refused link removal with HTTP " + res.status);
+  }
+  return anyone.length ? "removed " + anyone.length + " anyone-with-the-link sharing link(s)" : "no public links found at execution time";
+}
+
+const handlers = {
+  "m365.remove_anyone_links": m365, "github.remove_member": github, "aws.disable_credentials": aws, "entra.disable_account": entra };
 
 export async function executeRemoval(work, creds, { send = fetch, run } = {}) {
   const handler = handlers[work.action];

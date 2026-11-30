@@ -249,6 +249,29 @@ The executor's source must match the report source exactly (`github:<org>`, `aws
 | AWS IAM | AWS CLI profile allowing `iam:ListAccessKeys`, `iam:UpdateAccessKey`, `iam:DeleteLoginProfile`, `sts:GetCallerIdentity` |
 | Entra ID | Graph token with `User.EnableDisableAccount.All` and `User.RevokeSessions.All` in `ENTRA_ACCESS_TOKEN` |
 
+## Find and fix public Microsoft 365 files
+
+The sharing review finds SharePoint (and optionally OneDrive) files shared through an **Anyone with the link** link. For those files only, it reads the content on the relay and checks for personal data. Only categories and counts are sent to ComplyOS: file contents and matched values stay on the relay.
+
+1. In Entra ID, register an app for the relay with the **application** permissions `Sites.Read.All` and `Files.Read.All` (add `User.Read.All` to include OneDrive), and grant admin consent.
+2. Issue a relay credential bound to the tenant: `node scripts/identity.mjs issue relay m365-reader m365:contoso.onmicrosoft.com`.
+3. Run the review on the relay:
+
+   ```sh
+   M365_TENANT=contoso.onmicrosoft.com M365_ACCESS_TOKEN=... CONTROL_URL=... RELAY_TOKEN=... \
+   node relay/m365-sharing.mjs --upload            # add --onedrive to include OneDrive, --no-content to skip reading files
+   ```
+
+Results appear in **Operations → Files shared with anyone**. Each file is listed with its site, library and link (view or edit, with expiry), plus one of:
+
+- **Personal data:** emails, phone numbers, Aadhaar, PAN, card numbers, keys and so on were found, with counts.
+- **No personal data found.**
+- **Not inspected:** an unsupported type (images, PDFs), too large, or unreadable. Never treated as clean.
+
+The review reads text, CSV, JSON, Markdown, HTML, Word, Excel, PowerPoint and OpenDocument files up to 20 MB. Downloads are only accepted from SharePoint hosts. The Graph token is never sent to the download host.
+
+**Fix a public link.** Click **Request link removal**. A second approver approves. An executor with a Graph token that has `Files.ReadWrite.All` (`M365_ACCESS_TOKEN`, source `m365:<tenant>`) reads the file's current permissions and deletes only its **Anyone** links. People and groups with direct access keep it. The fix is marked *Fixed and verified* only when the next **complete** review no longer finds a public link on the file. A partial review cannot verify a fix. Set `RECHECK_COMMAND="node relay/m365-sharing.mjs --upload"` and `RECHECK_M365_ACCESS_TOKEN` on the executor to re-scan automatically after each fix.
+
 ## Health checks and upgrades
 
 `GET /api/health` needs no sign-in. It returns `{"status":"ok","database":"ok"}` with status 200 when the app can reach PostgreSQL, and 503 otherwise. Point your load balancer or uptime monitor at it. The Docker image uses it as its container health check.

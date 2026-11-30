@@ -1,4 +1,4 @@
-import test from "node:test";
+import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { database, migrate, organizationTransaction, scopedQuery } from "../../lib/store.mjs";
@@ -8,6 +8,7 @@ import {
 import { leaverOverview } from "../../lib/leavers.mjs";
 
 const org = "removal-org";
+after(() => database().end());
 const report = (decision, observedAt, account = "jordan-lee") => ({
   format: "complyos.leaver-access/v1", system: "github", source: "github:acme", observedAt, coverage: { members: true }, errors: [],
   results: [{ employeeId: "E1", account, decision, ...(decision === "ACCESS_RETAINED" ? { paths: ["Organization member"] } : {}) }],
@@ -28,7 +29,6 @@ test("two-person removal, source-bound execution and independent verification", 
   process.env.AUTH_MODE = "named";
   process.env.REMEDIATION_APPROVERS = JSON.stringify({ [org]: ["alice", "bob"] });
   const pool = database();
-  t.after(() => pool.end());
   await migrate();
   await pool.query("INSERT INTO organizations VALUES ($1), ('other-org') ON CONFLICT DO NOTHING", [org]);
   const alice = { name: "alice", organization_id: org };
@@ -77,4 +77,38 @@ test("two-person removal, source-bound execution and independent verification", 
   const crossOrg = await organizationTransaction("assessment", "other-org", (db) =>
     db.query("UPDATE access_removals SET state='approved' WHERE organization_id=$1", [org]));
   assert.equal(crossOrg.rowCount, 0, "another organization cannot change these removals");
+});
+
+test("public link fix: two-person approval and verification only by a complete re-scan", async (t) => {
+  process.env.DATABASE_URL = process.env.COMPLYOS_TEST_DATABASE_URL;
+  process.env.AUTH_MODE = "named";
+  process.env.REMEDIATION_APPROVERS = JSON.stringify({ [org]: ["alice", "bob"] });
+  const pool = database();
+  await migrate();
+  const { proposeSharingFix, verifySharingFixes } = await import("../../lib/access-removals.mjs");
+  const alice = { name: "alice", organization_id: org }, bob = { name: "bob", organization_id: org };
+  const executor = { name: "m365-exec", organization_id: org, source: "m365:contoso" };
+  const review = (findings, complete, observedAt) => ({ format: "complyos.sharing-review/v1", system: "m365", source: "m365:contoso",
+    observedAt, coverage: { complete }, errors: [], stats: {}, summary: {}, findings });
+  const file = { driveId: "d1", itemId: "f1", name: "Benefits.docx", webUrl: "https://x", links: [{ id: "p1", scope: "anonymous" }], categories: { email: 1 }, decision: "PUBLIC_WITH_PERSONAL_DATA" };
+  async function upload(r) {
+    const payload = JSON.stringify(r);
+    const id = createHash("sha256").update(payload).digest("hex");
+    return organizationTransaction("assessment", org, async (db) => {
+      await db.query("INSERT INTO sharing_reviews(organization_id,id,source,observed_at,submitted_by,report) VALUES ($1,$2,$3,$4,'reader',$5)",
+        [org, id, r.source, r.observedAt, payload]);
+      return verifySharingFixes(org, id, r, db);
+    });
+  }
+  await upload(review([file], true, new Date().toISOString()));
+  await assert.rejects(proposeSharingFix(alice, { source: "m365:contoso", driveId: "d1", itemId: "nope" }), /does not show/);
+  const { id } = await proposeSharingFix(alice, { source: "m365:contoso", driveId: "d1", itemId: "f1" });
+  await assert.rejects(decideRemoval(alice, { id, decision: "approve" }), /second person/);
+  await decideRemoval(bob, { id, decision: "approve" });
+  const work = await leaseRemoval(executor);
+  assert.deepEqual([work.action, work.account, work.target.name], ["m365.remove_anyone_links", "d1/f1", "Benefits.docx"]);
+  await completeRemoval(executor, { id, outcome: "executed", detail: "removed 1 link" });
+  const later = (ms) => new Date(Date.now() + ms).toISOString();
+  assert.deepEqual(await upload(review([], false, later(1000))), { verified: 0, reopened: 0 }, "a partial scan proves nothing");
+  assert.deepEqual(await upload(review([], true, later(2000))), { verified: 1, reopened: 0 });
 });

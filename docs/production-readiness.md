@@ -54,7 +54,7 @@ The guided demo promises these. Build them first so the product matches the demo
 | 2.1 ✅ | **AI policy-to-checklist agent.** Uses the customer’s model to read SOPs and regulations, proposes checks with line citations, and keeps the existing human approval. The keyword planner stays as the fallback. | On 10 real SOPs, at least 90% of checks cite the correct clause, and a reviewer approves before anything runs |
 | 2.2 🟡 | **AWS IAM connector** (users, roles, groups, S3 bucket policies) feeding access reviews. IAM users, keys, console passwords, groups and policies are built, fixture-tested and shown in Operations and to the investigator. Still to do: Identity Center (SSO) users, roles, S3, live qualification. | A leaver’s AWS role appears as a finding next to the PostgreSQL grant |
 | 2.3 🟡 | **GitHub connector** (org, team and repository access). Built, fixture-tested, uploaded to Operations and read by the investigator. Still to do: per-repository collaborator access, removal action, qualification on a real organization. | Same as above for GitHub |
-| 2.4 | **Microsoft 365 connector** (SharePoint and OneDrive sharing links, sensitivity labels) | A public link on a labelled file becomes a finding |
+| 2.4 ✅ | **Microsoft 365 connector** (SharePoint and OneDrive sharing links, sensitivity labels) | A public link on a labelled file becomes a finding |
 | 2.5 ✅ | **Entra remediation action** (remove group membership, disable account) through the same two-person flow | A leaver’s Entra access is removed and independently verified |
 | 2.6 ✅ | **Cross-system access graph** linking one person across HR, Entra, AWS, GitHub and PostgreSQL | The fix page lists all of a leaver’s access from real data |
 | 2.7 | **Auditor PDF report** generated on the server with an evidence hash | Auditor can check the PDF against stored evidence |
@@ -94,7 +94,7 @@ Every AI feature follows the same rules. Each is enforced in code and covered by
 
 ## Risks
 
-- **The demo shows more than the product.** Microsoft 365, AWS and GitHub access are simulated. Say so when asked. Stage 2 items 2.2–2.4 close the gap.
+- **Connectors not yet run on real tenants.** GitHub, AWS, Entra, Intune, Saviynt and Microsoft 365 are built and tested against simulated APIs. Qualify each on the pilot customer's accounts before relying on it.
 - **Fixture-tested connectors.** Entra, Intune and Saviynt have not run against a live tenant. Qualify them during the pilot (item 1.9).
 - **Single host.** Backups exist but must be copied off the host every night (see the [runbook](runbook.md#back-up)).
 - **Two front ends.** The guided demo and the live Operations page differ. Item 2.9 merges them.

@@ -4,6 +4,7 @@
 //   CONTROL_URL=https://complyos.example.com EXECUTOR_TOKEN=... \
 //   GITHUB_TOKEN=<admin:org token>        (github sources)
 //   ENTRA_ACCESS_TOKEN=<User.EnableDisableAccount.All token>   (entra sources)
+//   M365_ACCESS_TOKEN=<Files.ReadWrite.All token>             (m365 sources)
 //   AWS profile with iam:UpdateAccessKey, iam:DeleteLoginProfile, iam:ListAccessKeys  (aws sources)
 //   node relay/remove-access.mjs [--once]
 //
@@ -33,6 +34,7 @@ function recheck() {
     GITHUB_ORG: process.env.GITHUB_ORG, ENTRA_ACCESS_TOKEN: process.env.RECHECK_ENTRA_ACCESS_TOKEN,
     ENTRA_TENANT: process.env.ENTRA_TENANT, AWS_ACCOUNT_ID: process.env.AWS_ACCOUNT_ID,
     AWS_PROFILE: process.env.RECHECK_AWS_PROFILE,
+    M365_ACCESS_TOKEN: process.env.RECHECK_M365_ACCESS_TOKEN, M365_TENANT: process.env.M365_TENANT,
   };
   return new Promise((resolve) => {
     const child = spawn("sh", ["-c", command], { env, stdio: ["ignore", "ignore", "inherit"] });
@@ -51,7 +53,7 @@ async function once() {
   let outcome = "executed";
   let detail;
   try {
-    const token = work.system === "entra" ? process.env.ENTRA_ACCESS_TOKEN : process.env.GITHUB_TOKEN;
+    const token = { entra: process.env.ENTRA_ACCESS_TOKEN, m365: process.env.M365_ACCESS_TOKEN }[work.system] ?? process.env.GITHUB_TOKEN;
     detail = await executeRemoval(work, { token }, { run });
   } catch (e) {
     outcome = "failed";
