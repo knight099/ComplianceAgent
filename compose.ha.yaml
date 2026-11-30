@@ -1,0 +1,24 @@
+# High availability on one host: two app replicas and two collection monitors (one active,
+# one on standby) behind a health-checked load balancer.
+#   docker compose -f compose.yaml -f compose.ha.yaml up -d --wait
+# For several hosts, run the same app image on each host against a managed PostgreSQL
+# (DATABASE_URL), mount the report signing key from your secrets manager
+# (REPORT_SIGNING_KEY_FILE) and put your cloud load balancer in front (see docs/high-availability.md).
+services:
+  app:
+    ports: !reset []
+    deploy:
+      replicas: 2
+  collection-monitor:
+    deploy:
+      replicas: 2
+  lb:
+    image: caddy:2.10.2-alpine
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    ports: ["127.0.0.1:${HA_PORT:-3000}:80"]
+    volumes:
+      - ./deploy/ha/Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on:
+      app: {condition: service_healthy}

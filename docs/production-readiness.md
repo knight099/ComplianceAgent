@@ -73,7 +73,7 @@ The guided demo promises these. Build them first so the product matches the demo
 | 3.5 ✅ | Go relay (single binary, five platforms) with key-pair enrollment, signed requests with replay protection, revocation, encrypted offline spool and vendor-signed updates; macOS posture collector and launchd installer. |
 | 3.6 ✅ | Data discovery: automatic classification of PostgreSQL tables and SharePoint/OneDrive libraries on the relay (names and sampled values, categories only), with unreviewed sensitive tables flagged. |
 | 3.7 ✅ | Framework mapping: SOC 2, ISO 27001:2022, PCI DSS 4.0 and DPDP built in, with live coverage in the app and audit report; RBI and other frameworks via organization-uploaded mappings (template provided). |
-| 3.8 | High availability, documented RPO/RTO, load and failure tests, OpenTelemetry metrics and tracing |
+| 3.8 ✅ | High availability: stateless replicas behind a health-checked load balancer, monitor failover, database-backed device keys, documented RPO/RTO with managed PostgreSQL; Prometheus metrics, Caddy HTTP metrics and 12 alert rules; failover tested in CI with zero failed requests. Distributed tracing not added. |
 | 3.9 | Native SIEM and ticketing: Splunk, Sentinel, ServiceNow, Jira |
 
 ## AI robustness

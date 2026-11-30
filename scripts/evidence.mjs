@@ -2,7 +2,7 @@ import { readFileSync, mkdirSync, writeFileSync, existsSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { verifyDeviceUpload } from "../lib/evidence.mjs";
-import { saveEvidence } from "../lib/store.mjs";
+import { saveEvidence, scopedQuery, database } from "../lib/store.mjs";
 const [op, arg, enrollmentOrganization = "installation"] = process.argv.slice(2),
   read = (p) => JSON.parse(readFileSync(p, "utf8"));
 const dir = process.env.DATA_DIR || ".data",
@@ -11,16 +11,32 @@ mkdirSync(dir, { recursive: true, mode: 0o700 });
 if (op === "enroll") {
   if (!arg || arg === "__proto__" || !/^[a-zA-Z0-9_-]{1,64}$/.test(arg) || !enrollmentOrganization.trim())
     throw Error("Invalid device identifier");
-  const known = existsSync(keys) ? read(keys) : {};
-  if (Object.hasOwn(known, arg)) throw Error("Device already enrolled");
   const key = randomBytes(32).toString("hex");
-  known[arg] = { key, organization: enrollmentOrganization };
-  writeFileSync(keys, JSON.stringify(known), { mode: 0o600 });
+  try {
+    await scopedQuery("assessment", enrollmentOrganization,
+      "INSERT INTO device_keys(device,organization_id,key,enrolled_by) VALUES ($1,$2,$3,'cli')", [arg, enrollmentOrganization, key]);
+  } catch (e) {
+    if (e.code === "23505") throw Error("Device already enrolled");
+    throw e;
+  }
   writeFileSync(
     dir + "/" + arg + ".json",
     JSON.stringify({ device: arg, key }),
     { mode: 0o600, flag: "wx" },
   );
+  await database().end();
+} else if (op === "import-device-keys") {
+  // One-time move of an older installation's key file into the database.
+  const known = existsSync(keys) ? read(keys) : {};
+  let moved = 0;
+  for (const [device, entry] of Object.entries(known)) {
+    const { key, organization } = typeof entry === "string" ? { key: entry, organization: "installation" } : entry;
+    const r = await scopedQuery("assessment", organization,
+      "INSERT INTO device_keys(device,organization_id,key,enrolled_by) VALUES ($1,$2,$3,'import') ON CONFLICT DO NOTHING", [device, organization, key]);
+    moved += r.rowCount;
+  }
+  console.log("Moved " + moved + " device keys into the database");
+  await database().end();
 } else {
   let e, organization = "installation";
   if (op === "bundle") {

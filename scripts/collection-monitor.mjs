@@ -10,9 +10,25 @@ const config = webhookConfig(
   organization,
 );
 const once = process.argv.includes("--once");
+// Several monitors may run for failover; a session-level advisory lock lets exactly one work.
+const lockClient = once ? null : await database().connect();
+async function leader() {
+  if (!lockClient) return true;
+  const { rows } = await lockClient.query("SELECT pg_try_advisory_lock(hashtextextended('complyos-monitor:' || $1, 0)) AS ok", [organization]);
+  return rows[0].ok;
+}
+let standingBy = false;
 let lastRetention = 0;
 try {
   do {
+    if (!(await leader())) {
+      if (!standingBy) console.log(JSON.stringify({ message: "another monitor is active; standing by", organization }));
+      standingBy = true;
+      await delay(15000);
+      continue;
+    }
+    if (standingBy) console.log(JSON.stringify({ message: "monitor took over", organization }));
+    standingBy = false;
     try {
       await sweep(config?.destination, organization);
       if (config)
@@ -37,5 +53,6 @@ try {
     if (!once) await delay(60000);
   } while (!once);
 } finally {
+  lockClient?.release();
   await database().end();
 }

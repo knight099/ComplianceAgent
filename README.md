@@ -165,6 +165,7 @@ Check the first signed bundle or upload receipt for the enrolled device. A macOS
 - [Single sign-on (SAML) and user provisioning (SCIM) with Okta or Entra ID](docs/operator-guide.md#single-sign-on-saml-and-user-provisioning-scim)
 - [Operations runbook: HTTPS, backups, restore, upgrades](docs/runbook.md)
 - [Host ComplyOS for several customers](docs/hosting.md)
+- [High availability and monitoring](docs/high-availability.md)
 - [Install the Go relay](agent/README.md) · [macOS laptops](docs/laptop-audit.md#macos-laptops)
 - [Build an audit plan from your policies with AI](docs/operator-guide.md#build-an-audit-plan-from-policies)
 - [Audit laptop encryption, check vendor coverage and install the IT collector](docs/laptop-audit.md)

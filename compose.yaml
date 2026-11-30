@@ -35,6 +35,7 @@ services:
       SCIM_DEFAULT_ROLE: ${SCIM_DEFAULT_ROLE:-reviewer}
       APPROVAL_TTL_MINUTES: ${APPROVAL_TTL_MINUTES:-1440}
       PUBLIC_URL: ${PUBLIC_URL:-}
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
       RELAY_TOKEN: ${RELAY_TOKEN:-}
       DEVICE_KEYS_FILE: /app/.data/devices.json
     volumes: ["evidence:/app/.data"]

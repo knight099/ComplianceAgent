@@ -1,0 +1,22 @@
+# Prometheus and Alertmanager next to ComplyOS:
+#   echo "<METRICS_TOKEN>" > deploy/monitoring/metrics-token
+#   docker compose -f compose.yaml -f compose.ha.yaml -f deploy/monitoring/compose.monitoring.yaml up -d
+# Configure where alerts go in deploy/monitoring/alertmanager.yml.
+services:
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    restart: unless-stopped
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=30d"]
+    volumes:
+      - ./deploy/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./deploy/monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - ./deploy/monitoring/metrics-token:/etc/prometheus/metrics-token:ro
+      - prometheus-data:/prometheus
+    ports: ["127.0.0.1:9090:9090"]
+  alertmanager:
+    image: prom/alertmanager:v0.28.1
+    restart: unless-stopped
+    volumes: ["./deploy/monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro"]
+    ports: ["127.0.0.1:9093:9093"]
+volumes:
+  prometheus-data:

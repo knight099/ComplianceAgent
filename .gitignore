@@ -9,3 +9,4 @@ evidence/
 *.pem
 backups/
 .complyos-admin
+deploy/monitoring/metrics-token

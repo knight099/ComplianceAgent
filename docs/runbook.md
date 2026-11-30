@@ -30,6 +30,10 @@ Every API response carries an `X-Request-Id` header. Search the app logs for tha
 
 Write routes are rate-limited per client address: 60 relay uploads, 120 device uploads and 20 AI requests per minute. A blocked client receives `429` with `Retry-After`. Set `RATE_LIMIT_DISABLED=1` only while investigating a false positive.
 
+## Monitor
+
+Set `METRICS_TOKEN` and use the Prometheus setup in `deploy/monitoring/`, which has 12 ready alert rules. See [high availability and monitoring](high-availability.md).
+
 ## Back up
 
 Create a passphrase once and store a copy in your password manager. Without it, backups cannot be read.

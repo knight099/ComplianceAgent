@@ -2,6 +2,15 @@
 # /etc/caddy/sites by scripts/hosted/tenant.sh. Certificates are obtained automatically.
 {
 	email {$ACME_EMAIL:ops@example.com}
+	metrics {
+		per_host
+	}
+}
+
+# Prometheus metrics for every customer address (requests, status codes, latency).
+# Reachable only on the internal Docker network.
+:9180 {
+	metrics /metrics
 }
 
 :8081 {

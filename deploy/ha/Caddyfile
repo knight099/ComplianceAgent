@@ -1,0 +1,32 @@
+# Load balancer for several app replicas. Upstreams are discovered from DNS, checked every
+# 5 seconds, and a failed request is retried on another replica for up to 10 seconds.
+{
+	metrics {
+		per_host
+	}
+	auto_https off
+}
+
+:9180 {
+	metrics /metrics
+}
+
+{$SITE_ADDRESS::80} {
+	reverse_proxy {
+		dynamic a app 3000 {
+			refresh 5s
+		}
+		lb_policy round_robin
+		lb_try_duration 10s
+		lb_try_interval 250ms
+		fail_duration 30s
+		health_uri /api/health
+		health_interval 5s
+		health_timeout 3s
+		header_up X-Request-Id {http.request.uuid}
+	}
+	log {
+		output stdout
+		format json
+	}
+}

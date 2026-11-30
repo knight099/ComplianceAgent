@@ -1,0 +1,9 @@
+# Send ComplyOS alerts to your on-call tool. Replace the receiver with PagerDuty, Opsgenie,
+# Slack or email settings (see the Alertmanager documentation).
+route:
+  receiver: ops
+  group_by: [alertname]
+receivers:
+  - name: ops
+    webhook_configs:
+      - url: http://example.invalid/replace-with-your-receiver

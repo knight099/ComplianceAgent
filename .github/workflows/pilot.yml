@@ -81,6 +81,15 @@ jobs:
         with: {go-version: '1.24'}
       - run: cd agent && go vet ./... && go test ./...
 
+  high-availability:
+    name: High availability failover
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - run: bash scripts/ci-ha.sh
+
   hosted:
     name: Hosted customer lifecycle
     runs-on: ubuntu-latest

@@ -86,6 +86,6 @@ Status of `main` on 30 November 2026, mapped onto the target architecture. For w
 | Sign-in | Shared password for local use, individual accounts, OIDC tokens, and SAML single sign-on with SCIM user provisioning (Okta, Entra ID and others). |
 | CI | Six checks on every pull request and push to `main`: tests, build, PostgreSQL isolation, Compose restart, dependency audit, secret scan. |
 | Container | Multi-stage image, runs as a non-root user, `/api/health` probe with database check, security headers. |
-| Deployment | Single install with Docker Compose, or hosted: one isolated stack per customer behind a shared HTTPS edge, created, upgraded, backed up, restored and removed with `scripts/hosted/tenant.sh` (lifecycle tested in CI). No high availability yet. |
-| Observability | JSON access and error logs with request IDs, collection health and alerts. No metrics or tracing. |
+| Deployment | Single install with Docker Compose, or hosted: one isolated stack per customer behind a shared HTTPS edge, created, upgraded, backed up, restored and removed with `scripts/hosted/tenant.sh` (lifecycle tested in CI). High availability with replicas, monitor failover and a managed database (docs/high-availability.md). |
+| Observability | JSON logs with request IDs, Prometheus app metrics, Caddy HTTP metrics, 12 alert rules, collection health alerts. No distributed tracing. |
 | Abuse protection | Per-client rate limits on write routes. |
