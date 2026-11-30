@@ -3,6 +3,8 @@
 // Reads organization members, outside collaborators, pending invitations and team
 // membership. It never changes anything in GitHub.
 
+import { format, summarize } from "../../lib/leaver-access-contract.mjs";
+
 const api = "https://api.github.com";
 const maxPages = 200;
 
@@ -103,28 +105,24 @@ export async function auditGithubLeavers(scope, { org, token, mapping }, send = 
   const complete = coverage.members && coverage.outsideCollaborators;
   const results = leavers.map((employee) => {
     const login = mapping[employee.id];
-    const base = { employeeId: employee.id, employment: employee.status };
+    const base = { employeeId: employee.id };
     if (!login)
       return { ...base, decision: "UNKNOWN", reason: "No reviewed GitHub login mapping" };
     const paths = access.get(login.toLowerCase()) ?? [];
-    if (paths.length) return { ...base, login, decision: "ACCESS_RETAINED", paths };
+    if (paths.length) return { ...base, account: login, decision: "ACCESS_RETAINED", paths };
     if (!complete)
-      return { ...base, login, decision: "UNKNOWN", reason: "GitHub membership could not be read completely" };
-    return { ...base, login, decision: "NO_ACCESS" };
+      return { ...base, account: login, decision: "UNKNOWN", reason: "GitHub membership could not be read completely" };
+    return { ...base, account: login, decision: "NO_ACCESS" };
   });
   return {
-    type: "complyos.github-leaver-access/v1",
-    source: "GitHub organization " + org,
+    format,
+    system: "github",
+    source: "github:" + org,
     hrObserved: scope.hrObserved,
     observedAt,
     coverage,
     errors,
-    summary: {
-      leavers: leavers.length,
-      retained: results.filter((r) => r.decision === "ACCESS_RETAINED").length,
-      unknown: results.filter((r) => r.decision === "UNKNOWN").length,
-      noAccess: results.filter((r) => r.decision === "NO_ACCESS").length,
-    },
+    summary: summarize(results),
     results,
   };
 }

@@ -7,6 +7,7 @@ import AssessmentHistory from "../assessment-history";
 import ModelConnection from "../model-connection";
 import AiActivity from "../ai-activity";
 import AccessReviews from "../access-reviews";
+import LeaverAccess from "../leaver-access";
 export default function Page() {
   const [runs, setRuns] = useState(null),
     [error, setError] = useState("");
@@ -30,6 +31,7 @@ export default function Page() {
         Review PostgreSQL read privileges associated with terminated employees.
       </p>
       <AccessReviews />
+      <LeaverAccess />
       <div id="alerts"><CollectionAlerts runs={runs} /></div>
       <div id="health"><CollectionHealth runs={runs} /></div>
       <div id="model"><ModelConnection runs={runs} /><AiActivity /></div>

@@ -11,7 +11,7 @@
 <text x="380.0" y="142.0" fill="#d0d0d0" font-size="12" text-anchor="middle" dominant-baseline="middle">PostgreSQL · live</text>
 <rect x="510" y="92" width="220" height="72" rx="10" fill="#3d2c12" stroke="#f39b41" stroke-width="2"/>
 <text x="620.0" y="122.0" fill="#fafafa" font-size="16" font-weight="700" text-anchor="middle" dominant-baseline="middle">Cloud / SaaS</text>
-<text x="620.0" y="142.0" fill="#d0d0d0" font-size="12" text-anchor="middle" dominant-baseline="middle">GitHub leavers · AWS import · M365 none</text>
+<text x="620.0" y="142.0" fill="#d0d0d0" font-size="12" text-anchor="middle" dominant-baseline="middle">GitHub, AWS IAM leavers · M365 none</text>
 <rect x="750" y="92" width="220" height="72" rx="10" fill="#3d2c12" stroke="#f39b41" stroke-width="2"/>
 <text x="860.0" y="122.0" fill="#fafafa" font-size="16" font-weight="700" text-anchor="middle" dominant-baseline="middle">Endpoints</text>
 <text x="860.0" y="142.0" fill="#d0d0d0" font-size="12" text-anchor="middle" dominant-baseline="middle">Linux, Windows · Intune (fixture)</text>

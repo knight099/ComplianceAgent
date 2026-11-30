@@ -25,9 +25,10 @@ Status of `main` on 30 November 2026, mapped onto the target architecture. For w
 | Databases | MySQL, SQL Server, Oracle, Snowflake, BigQuery | Not started | |
 | Cloud / SaaS | AWS IAM (sandbox group membership) | Import only | `scripts/evidence.mjs aws` |
 | Cloud / SaaS | GitHub (branch protection) | Import only | `scripts/evidence.mjs github` |
-| Cloud / SaaS | GitHub leaver access (org members, outside collaborators, invitations, teams) | Fixture-tested | `connectors/github`, `relay/github-access.mjs` |
+| Cloud / SaaS | GitHub leaver access (org members, outside collaborators, invitations, teams), uploaded to Operations | Fixture-tested | `connectors/github`, `relay/github-access.mjs --upload` |
+| Cloud / SaaS | AWS IAM leaver access (IAM users, active access keys, console passwords, groups, policies), uploaded to Operations | Fixture-tested | `connectors/aws`, `relay/aws-access.mjs --upload` |
 | Cloud / SaaS | Trivy, Prowler scan results | Import only | `scripts/evidence.mjs` |
-| Cloud / SaaS | AWS IAM and S3 access paths | Not started | |
+| Cloud / SaaS | AWS IAM Identity Center (SSO) users, IAM roles, S3 bucket policies | Not started | |
 | Cloud / SaaS | Microsoft 365 (SharePoint and OneDrive sharing) | Demo only | |
 | Endpoints | Microsoft Intune (encryption, check-in) | Fixture-tested | `connectors/intune` |
 | Endpoints | Windows collector (local admins, BitLocker) | Live | `collectors/windows.ps1` |
@@ -50,7 +51,7 @@ Status of `main` on 30 November 2026, mapped onto the target architecture. For w
 | Laptop audit | Reconciles Intune devices with the issued-laptop inventory. | Fixture-tested · `relay/laptop-audit.mjs` |
 | AI summary | Explains assessment counts with the customer’s chosen model. Only aggregate numbers are sent. | Live · `lib/ai.mjs` |
 | AI policy-to-checklist agent | Reads SOPs and regulations and proposes checks from a fixed catalog, each citing a real document line. Masks personal identifiers before sending text to the model and falls back to rules. | Live · `lib/policy-planner.mjs`, **Policies** page (`/audit-plan`) |
-| AI investigator | Tool-using agent for one access incident. Reads evidence through five read-only tools, sees people and accounts only as aliases, must cite tool results for every finding and can only recommend actions from a fixed list. Falls back to a rule investigation. | Built, tested with simulated models · `lib/agent/investigator.mjs`, **Investigate** on each incident |
+| AI investigator | Tool-using agent for one access incident. Reads evidence through six read-only tools, including GitHub and AWS leaver results, sees people and accounts only as aliases, must cite tool results for every finding and can only recommend actions from a fixed list. Falls back to a rule investigation. | Built, tested with simulated models · `lib/agent/investigator.mjs`, **Investigate** on each incident |
 | Model client | Shared by every AI feature: OpenAI-compatible and Anthropic APIs, retries with backoff, timeouts, circuit breaker, `AI_DISABLED` kill switch, schema-checked JSON with one repair attempt. | Live · `lib/agent/model-client.mjs` |
 | AI activity log | Records every AI request (who, what, model, outcome, time). No prompts, replies or keys. Per-organization isolation. | Live · Operations → AI activity log |
 | Go relay | Certificate enrollment, signed updates, offline buffering. | Not started |

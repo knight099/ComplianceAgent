@@ -163,6 +163,24 @@ For an HR CSV, add its scope file as the third argument. For each employee HR ma
 
 The exit code is `2` when access is retained and `3` when anything is unknown, so a scheduler can alert on it. The connector only reads. It is fixture-tested and still needs qualification against your organization.
 
+Add `--upload` as the last argument to send the report to ComplyOS with the relay's `CONTROL_URL` and `RELAY_TOKEN`. It then appears in **Operations → Leaver access in other systems**, and the incident investigator takes it into account.
+
+## Check AWS IAM access for people who have left
+
+On the relay host, install the AWS CLI and sign in with a read-only identity (profile, SSO or role) that allows `iam:GetAccountAuthorizationDetails`, `iam:ListAccessKeys` and `iam:GetLoginProfile`. Prepare a reviewed JSON file that maps employee IDs to IAM user names, for example `{"EMP104":"jordan.lee"}`.
+
+```sh
+AWS_ACCOUNT_ID=123456789012 node relay/aws-access.mjs /secure/hr-scope.json /secure/iam-users.json --upload
+```
+
+For each employee HR marks as terminated:
+
+- **ACCESS_RETAINED** means the IAM user has an active access key or a console password. The report lists those, plus the user's groups and policies. Only the last four characters of a key ID are stored.
+- **NO_ACCESS** means there is no IAM user, or the user has no active credentials. A user left behind without credentials is noted for clean-up.
+- **UNKNOWN** means there is no mapping, or IAM or the user's credentials could not be read.
+
+IAM Identity Center (SSO) users and roles are not covered yet. The report marks this under `coverage.identityCenter`.
+
 ## Health checks and upgrades
 
 `GET /api/health` needs no sign-in. It returns `{"status":"ok","database":"ok"}` with status 200 when the app can reach PostgreSQL, and 503 otherwise. Point your load balancer or uptime monitor at it. The Docker image uses it as its container health check.

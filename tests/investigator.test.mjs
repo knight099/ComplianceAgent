@@ -104,3 +104,29 @@ test("rule investigation recommends removal for a direct grant", () => {
   assert.ok(r.recommendations.some((x) => x.action === "propose_select_removal"));
   assert.ok(r.findings.some((f) => /terminated/.test(f.statement)));
 });
+
+test("other-system access reaches the agent pseudonymized and drives a recommendation", async () => {
+  const withOthers = { ...caseData, otherSystems: [
+    { system: "github", decision: "ACCESS_RETAINED", account: "jordan-lee", paths: ["Organization member"], observedAt: "2026-11-30T00:00:00Z", reason: null },
+  ] };
+  const rules = ruleInvestigation(withOthers);
+  assert.ok(rules.recommendations.some((r) => r.action === "revoke_other_system_access"));
+  resetCircuits();
+  const bodies = [];
+  let alias;
+  const send = async (url, init) => {
+    bodies.push(init.body);
+    if (bodies.length === 1)
+      return Response.json({ choices: [{ message: { content: null, tool_calls: [call("a", "get_other_system_access")] } }] });
+    const tool = JSON.parse(init.body).messages.find((m) => m.role === "tool");
+    alias = JSON.parse(tool.content).data[0].account;
+    return Response.json({ choices: [{ message: { content: JSON.stringify({ summary: alias + " is still in GitHub.", risk: "high",
+      findings: [{ statement: "GitHub access remains for " + alias + ".", evidence: ["T1"] }],
+      recommendations: [{ action: "revoke_other_system_access", reason: "Remove " + alias + " from the org." }] }) } }] });
+  };
+  const r = await investigate(withOthers, conn, { ...fast, send });
+  assert.match(alias, /^Account-\d+$/);
+  assert.equal(r.mode, "model");
+  assert.equal(r.findings[0].statement, "GitHub access remains for jordan-lee.");
+  assert.ok(!bodies.join("").includes("jordan-lee"));
+});

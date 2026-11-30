@@ -36,6 +36,10 @@ read_api /api/v1/ai-activity | jq -e 'any(.[]; .operation == "plan" and .mode ==
 test "$(curl -s -o /dev/null -w '%{http_code}' -u "operator:$OPERATOR_PASSWORD" -H 'Content-Type: application/json' \
   -d "{\"review\":\"$(printf 'a%.0s' {1..64})\",\"employee\":\"x\",\"resource\":[\"a\",\"b\"]}" \
   "$base/api/v1/access-incidents/investigate")" = 404
+# Leaver access: a relay uploads a GitHub report and operators see it.
+leaver=$(jq -nc --arg now "$(date -u +%FT%TZ)" '{format:"complyos.leaver-access/v1",system:"github",source:"github:ci-org",observedAt:$now,coverage:{members:true},errors:[],results:[{employeeId:"ci-leaver",account:"ci-login",decision:"ACCESS_RETAINED",paths:["Organization member"]}]}')
+curl -fsS -H "Authorization: Bearer $RELAY_TOKEN" -H 'Content-Type: application/json' -d "$leaver" "$base/api/v1/leaver-access" | jq -e '.id | length == 64'
+read_api /api/v1/leaver-access | jq -e 'any(.[]; .system == "github" and .report.results[0].decision == "ACCESS_RETAINED")'
 docker compose exec -T collection-monitor node scripts/collection-monitor.mjs --once
 read_api /api/collection-alerts | jq -e '.checked_at != null'
 docker compose down

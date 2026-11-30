@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { auditGithubLeavers, validateMapping } from "../connectors/github/index.mjs";
+import { validateLeaverReport } from "../lib/leaver-access-contract.mjs";
 
 const scope = {
   hrObserved: "2026-11-30T00:00:00Z",
@@ -48,6 +49,7 @@ test("flags a leaver who is still a member, across pages and teams", async () =>
   assert.equal(byId.E3.decision, "UNKNOWN", "no mapping is never treated as no access");
   assert.equal(byId.E4, undefined, "active employees are not reported");
   assert.deepEqual(report.summary, { leavers: 3, retained: 1, unknown: 1, noAccess: 1 });
+  validateLeaverReport(report);
 });
 
 test("a failed membership read makes clean results UNKNOWN", async () => {
