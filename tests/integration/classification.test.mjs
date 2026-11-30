@@ -1,0 +1,58 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { database, migrate, scopedQuery } from "../../lib/store.mjs";
+import { classifyPostgres } from "../../connectors/postgres/classify.mjs";
+import { classificationOverview, validateClassification } from "../../lib/data-classification.mjs";
+import { signalStatus } from "../../lib/frameworks.mjs";
+import { resetSigningKey } from "../../lib/report-signing.mjs";
+
+test("PostgreSQL tables are classified on the relay without exporting values", async (t) => {
+  if (!process.env.COMPLYOS_TEST_DATABASE_URL) throw Error("Provide COMPLYOS_TEST_DATABASE_URL");
+  process.env.DATABASE_URL = process.env.COMPLYOS_TEST_DATABASE_URL;
+  process.env.DATA_DIR = mkdtempSync(join(tmpdir(), "cls-key-"));
+  resetSigningKey();
+  const pool = database();
+  t.after(() => pool.end());
+  await migrate();
+  await pool.query(`DROP SCHEMA IF EXISTS shop CASCADE; CREATE SCHEMA shop;
+    CREATE TABLE shop.customers(id int, customer_name text, contact text, pan_no text, notes text);
+    CREATE TABLE shop.payroll(emp text, salary numeric);
+    CREATE TABLE shop.products(id int, name text, sku text);
+    INSERT INTO shop.customers SELECT g, 'Customer ' || g, 'user' || g || '@mail.example', 'ABCPE' || lpad(g::text, 4, '0') || 'F', 'called on ' || g FROM generate_series(1, 20) g;
+    INSERT INTO shop.payroll SELECT 'E' || g, 50000 + g FROM generate_series(1, 5) g;
+    INSERT INTO shop.products SELECT g, 'Widget ' || g, 'SKU-' || g FROM generate_series(1, 5) g;`);
+  const report = await classifyPostgres((sql, p) => pool.query(sql, p), { source: "shop-db", schemas: ["shop"], sampleRows: 50 });
+  validateClassification(report);
+  const by = Object.fromEntries(report.entries.map((e) => [e.location, e]));
+  assert.equal(by["shop.customers"].level, "restricted");
+  const cols = Object.fromEntries(by["shop.customers"].columns.map((c) => [c.name, c.categories]));
+  assert.deepEqual(cols.contact.map((c) => [c.category, c.by]), [["email", "content"]], "an email column found by its values, not its name");
+  assert.deepEqual(cols.pan_no.map((c) => [c.category, c.by]), [["pan", "name and content"]]);
+  assert.deepEqual(cols.customer_name.map((c) => c.category), ["person name"]);
+  assert.equal(by["shop.payroll"].level, "financial");
+  assert.equal(by["shop.products"].level, "none", "a product's name is not a person's name");
+  const raw = JSON.stringify(report);
+  for (const v of ["user3@mail.example", "ABCPE0003F", "Customer 3", "50003"]) assert.ok(!raw.includes(v), v + " must stay on the relay");
+  assert.throws(() => validateClassification({ ...report, entries: [{ ...report.entries[0], samples: ["x"] }] }), /must not contain values/);
+
+  // Stored and compared with the access reviews: payroll is sensitive but unreviewed.
+  const org = "cls-org";
+  await pool.query("INSERT INTO organizations VALUES ($1) ON CONFLICT DO NOTHING", [org]);
+  await scopedQuery("assessment", org, "INSERT INTO data_classifications(organization_id,id,system,source,observed_at,submitted_by,report) VALUES ($1,$2,'postgres','shop-db',$3,'r',$4)",
+    [org, createHash("sha256").update(raw).digest("hex"), report.observedAt, raw]);
+  const review = { format: "complyos.access-review/v1", source: "shop-db", observedAt: new Date().toISOString(), rows: [{ employeeId: "E1", resource: ["shop", "customers"], outcome: "AS_EXPECTED" }] };
+  await scopedQuery("assessment", org, "INSERT INTO access_reviews(organization_id,id,source,observed_at,submitted_by,report) VALUES ($1,$2,'shop-db',now(),'r',$3)",
+    [org, "c".repeat(64), JSON.stringify(review)]);
+  const [overview] = await classificationOverview(org);
+  assert.deepEqual(overview.unreviewedSensitive, ["shop.payroll"]);
+  assert.equal(overview.entries.find((e) => e.location === "shop.customers").reviewed, true);
+  const signals = await signalStatus(org);
+  assert.equal(signals["check:classification"].status, "gap");
+  assert.match(signals["check:classification"].detail, /1 sensitive tables without an access review/);
+  await pool.query("DROP SCHEMA shop CASCADE");
+  resetSigningKey();
+});

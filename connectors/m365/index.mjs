@@ -18,11 +18,8 @@ export function personalData(text) {
   return categories;
 }
 
-export async function scanSharing({ token, tenant, includeOneDrive = false, inspect = true, maxFiles = 50000, maxBytes = 20 * 1024 * 1024 }, send = fetch) {
-  if (!token) throw Error("Configure M365_ACCESS_TOKEN");
-  if (!/^[\w.-]{1,100}$/.test(tenant ?? "")) throw Error("Set M365_TENANT to the tenant ID or domain");
-  const errors = [];
-  const coverage = { sites: false, drives: true, items: true, permissions: true, oneDrive: includeOneDrive ? false : null, content: inspect };
+// Microsoft Graph helpers shared by the sharing review and library classification.
+export function graphClient(token, send = fetch) {
   const auth = { Authorization: "Bearer " + token };
   async function get(url) {
     const res = await send(url, { headers: auth, redirect: "error", signal: AbortSignal.timeout(30000) });
@@ -54,6 +51,15 @@ export async function scanSharing({ token, tenant, includeOneDrive = false, insp
     if (!body.ok) throw Error("Download failed with HTTP " + body.status);
     return Buffer.from(await body.arrayBuffer());
   }
+  return { get, pages, download };
+}
+
+export async function scanSharing({ token, tenant, includeOneDrive = false, inspect = true, maxFiles = 50000, maxBytes = 20 * 1024 * 1024 }, send = fetch) {
+  if (!token) throw Error("Configure M365_ACCESS_TOKEN");
+  if (!/^[\w.-]{1,100}$/.test(tenant ?? "")) throw Error("Set M365_TENANT to the tenant ID or domain");
+  const errors = [];
+  const coverage = { sites: false, drives: true, items: true, permissions: true, oneDrive: includeOneDrive ? false : null, content: inspect };
+  const { get, pages, download } = graphClient(token, send);
 
   const drives = [];
   try {
@@ -162,4 +168,59 @@ export function validateSharingReport(r) {
     if (f.categories !== null && (typeof f.categories !== "object" || !Object.values(f.categories).every(Number.isInteger))) fail("categories");
   }
   return r;
+}
+
+// Classifies document libraries by sampling files in each (read on the relay, counts only).
+export async function classifyLibraries({ token, tenant, filesPerLibrary = 50, maxBytes = 10 * 1024 * 1024, includeOneDrive = false }, send = fetch) {
+  if (!token) throw Error("Configure M365_ACCESS_TOKEN");
+  if (!/^[\w.-]{1,100}$/.test(tenant ?? "")) throw Error("Set M365_TENANT to the tenant ID or domain");
+  const { levelFor, format: classificationFormat } = await import("../../lib/classifier.mjs");
+  const { get, pages, download } = graphClient(token, send);
+  const errors = [];
+  const drives = [];
+  let complete = true;
+  try {
+    for await (const site of pages("/v1.0/sites/getAllSites?$select=id,displayName,webUrl&$top=200"))
+      for await (const d of pages(`/v1.0/sites/${encodeURIComponent(site.id)}/drives?$select=id,name`))
+        drives.push({ id: d.id, location: (site.displayName ?? "site") + " / " + d.name });
+    if (includeOneDrive)
+      for await (const u of pages("/v1.0/users?$select=id&$top=999")) {
+        try {
+          const d = await get(new URL(`${graph}/v1.0/users/${encodeURIComponent(u.id)}/drive?$select=id`));
+          drives.push({ id: d.id, location: "OneDrive " + u.id.slice(0, 8) });
+        } catch {}
+      }
+  } catch (e) {
+    complete = false;
+    errors.push(e.message);
+  }
+  const entries = [];
+  for (const drive of drives) {
+    const counts = {};
+    let inspected = 0, files = 0;
+    try {
+      for await (const item of pages(`/v1.0/drives/${encodeURIComponent(drive.id)}/root/delta?$select=id,name,file,size,deleted`)) {
+        if (!item.file || item.deleted) continue;
+        files++;
+        if (inspected >= filesPerLibrary || (item.size ?? 0) > maxBytes || !(textTypes.test(item.name) || officeTypes.test(item.name))) continue;
+        try {
+          const raw = await download(drive.id, item.id);
+          const text = officeTypes.test(item.name) ? officeText(raw) : raw.toString("utf8");
+          inspected++;
+          for (const c of Object.keys(personalData(text))) counts[c] = (counts[c] ?? 0) + 1;
+        } catch {}
+      }
+    } catch (e) {
+      complete = false;
+      errors.push(drive.location + ": " + e.message);
+      continue;
+    }
+    const map = { email: "email", phone: "phone", aadhaar: "aadhaar", pan: "pan", ssn: "ssn", card: "card", iban: "bank account", "account number": "bank account",
+      "private key": "secret", "aws key": "secret", token: "secret", "secret value": "secret", "connection secret": "secret", "bearer token": "secret" };
+    const categories = [...new Set(Object.keys(counts).map((c) => map[c]).filter(Boolean))];
+    entries.push({ kind: "library", location: drive.location, files, inspected, level: levelFor(categories), categories,
+      filesWith: Object.fromEntries(Object.entries(counts).filter(([c]) => map[c]).map(([c, n]) => [map[c], n])) });
+  }
+  return { format: classificationFormat, system: "m365", source: "m365:" + tenant, observedAt: new Date().toISOString(),
+    coverage: { complete, sampled: true, libraries: entries.length }, errors: errors.slice(0, 50), entries };
 }

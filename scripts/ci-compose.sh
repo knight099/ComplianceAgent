@@ -52,6 +52,11 @@ curl -fsS -H 'Content-Type: application/json' --data-binary "@$scan_dir/bundle.j
 read_api /api/v1/device-scans | jq -e 'any(.[]; .device == "CI-LAPTOP" and .totals["email address"] == 1)'
 ! read_api /api/v1/device-scans | grep -q 'ci.person@example.com'
 rm -rf "$scan_dir"
+# Data classification: a relay uploads a table classification; values are refused.
+cls=$(jq -nc --arg now "$(date -u +%FT%TZ)" '{format:"complyos.data-classification/v1",system:"postgres",source:"ci-source",observedAt:$now,coverage:{complete:true},errors:[],entries:[{kind:"table",location:"public.customers",level:"restricted",categories:["pan"],columns:[{name:"pan_no",categories:[{category:"pan",by:"name"}]}]}]}')
+curl -fsS -H "Authorization: Bearer $RELAY_TOKEN" -H 'Content-Type: application/json' -d "$cls" "$base/api/v1/classifications" | jq -e '.id | length == 64'
+test "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $RELAY_TOKEN" -H 'Content-Type: application/json' -d "$(echo "$cls" | jq -c '.entries[0].samples=["ABCPE1234F"]')" "$base/api/v1/classifications")" = 400
+read_api /api/v1/classifications | jq -e 'any(.[]; .source == "ci-source" and .unreviewedSensitive == ["public.customers"])'
 docker compose exec -T collection-monitor node scripts/collection-monitor.mjs --once
 read_api /api/collection-alerts | jq -e '.checked_at != null'
 docker compose down

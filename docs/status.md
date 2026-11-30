@@ -64,7 +64,7 @@ Status of `main` on 30 November 2026, mapped onto the target architecture. For w
 
 | Module | Built | Missing |
 | --- | --- | --- |
-| Data discovery | Laptop content scan finds personal data and secrets in files and code. Data owner labels database tables in `policy.json`. | Classification of database columns, SharePoint and cloud storage. |
+| Data discovery | Laptop content scan finds personal data and secrets in files and code. Data owner labels database tables in `policy.json`. | Classification of other databases (MySQL, SQL Server, Snowflake) and cloud storage (S3). |
 | Access graph | PostgreSQL role and grant paths, stored per assessment, with row-level security. | Graph across HR, Entra, AWS, GitHub. Time-travel queries. |
 | Policy engine | Policy-to-checklist agent (AI or rules) with citations. JSON evaluator, OPA Rego rule, approved policy registry with effective dates, signed bundles delivered to relays, historical replay. | Rules for controls other than personal-data access. |
 | AI investigator | Incident investigation agent with read-only tools, aliases, citations and proposal-only actions. Aggregate summaries. Audit trail of all AI calls. Planner accuracy harness. | Qualification against a live model on real incidents. Investigation across systems beyond PostgreSQL. |

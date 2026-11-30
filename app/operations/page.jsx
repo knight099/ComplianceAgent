@@ -10,6 +10,7 @@ import AccessReviews from "../access-reviews";
 import LeaverAccess from "../leaver-access";
 import DeviceScans from "../device-scans";
 import PublicFiles from "../public-files";
+import DataMap from "../data-map";
 export default function Page() {
   const [runs, setRuns] = useState(null),
     [error, setError] = useState("");
@@ -34,6 +35,7 @@ export default function Page() {
       </p>
       <AccessReviews />
       <LeaverAccess />
+      <DataMap />
       <PublicFiles />
       <DeviceScans />
       <div id="alerts"><CollectionAlerts runs={runs} /></div>

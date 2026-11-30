@@ -83,3 +83,25 @@ test("executor removes only anyone-links", async () => {
   assert.deepEqual(deleted, ["p1"]);
   assert.match(detail, /removed 1/);
 });
+
+test("library classification samples files and reports counts per library", async () => {
+  const { classifyLibraries } = await import("../connectors/m365/index.mjs");
+  const g = "https://graph.microsoft.com/v1.0";
+  const send = async (url) => {
+    const key = url.origin + url.pathname;
+    if (url.pathname.endsWith("/content")) return new Response(null, { status: 302, headers: { location: "https://contoso.sharepoint.com/dl/" + url.pathname.split("/")[5] } });
+    if (url.hostname === "contoso.sharepoint.com") return new Response(url.pathname.endsWith("h1") ? "Employee jane@corp.example PAN ABCPE1234F" : "Meeting notes");
+    const routes = {
+      [g + "/sites/getAllSites"]: { value: [{ id: "s1", displayName: "HR" }] },
+      [g + "/sites/s1/drives"]: { value: [{ id: "d1", name: "Documents" }] },
+      [g + "/drives/d1/root/delta"]: { value: [{ id: "h1", name: "staff.csv", file: {}, size: 10 }, { id: "h2", name: "notes.txt", file: {}, size: 10 }, { id: "h3", name: "photo.png", file: {}, size: 10 }] },
+    };
+    return routes[key] ? Response.json(routes[key]) : new Response("", { status: 404 });
+  };
+  const r = await classifyLibraries({ token: "t", tenant: "contoso" }, send);
+  assert.equal(r.entries.length, 1);
+  const lib = r.entries[0];
+  assert.deepEqual([lib.location, lib.level, lib.files, lib.inspected], ["HR / Documents", "restricted", 3, 2]);
+  assert.deepEqual(lib.filesWith, { email: 1, pan: 1 });
+  assert.ok(!JSON.stringify(r).includes("jane@corp.example"));
+});

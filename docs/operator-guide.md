@@ -484,6 +484,39 @@ ComplyOS never claims a control without evidence. The built-in mappings are sugg
 
 **Your own frameworks.** For RBI directions, internal standards or any other framework, an administrator uploads a JSON file under **Add your own framework**. The file lists each control's ID, title and the signals it relies on. Start from `docs/frameworks/rbi-template.json`. It has the right structure and suggested signals, but your compliance team must fill in the exact paragraph references from the direction that applies to you. Uploaded frameworks belong to your organization and are recorded in the evidence vault.
 
+## Find where sensitive data lives (data classification)
+
+ComplyOS can find which database tables and SharePoint or OneDrive libraries hold personal, financial or secret data, so the data owner does not have to label everything by hand. Values are read and checked **on the relay**. ComplyOS receives only the category, how it was found (column name, values, or both) and the share of sampled values that matched.
+
+**Databases (PostgreSQL):**
+
+```sh
+SOURCE_DATABASE_URL=postgres://complyos_reader:…@db/payroll CONTROL_URL=… RELAY_TOKEN=… \
+node relay/classify-postgres.mjs payroll-primary --schemas public,hr --sample 100 --upload
+```
+
+The command checks column names in every table of the listed schemas. With `--sample N` (default 100, or `0` to check names only), it also reads up to N values per column, in a read-only transaction. A column counts as holding a category when at least 3 sampled values, and at least 20% of the non-empty ones, match.
+
+**SharePoint and OneDrive:**
+
+```sh
+M365_TENANT=contoso.onmicrosoft.com M365_ACCESS_TOKEN=… node relay/m365-classify.mjs --files 50 --upload
+```
+
+This samples up to 50 text and Office files per library, using the same Graph permissions as the sharing review.
+
+**Classes:**
+
+| Class | Contains, for example |
+| --- | --- |
+| restricted | Aadhaar, PAN, US SSN, card numbers, passport or licence numbers, health data, secrets and keys |
+| personal | email, phone, date of birth, person names, addresses |
+| financial | bank accounts, IBAN, IFSC, salary |
+
+Results appear in **Operations → Data map** and in the audit report. Each database table also shows whether an access review policy covers it. **Sensitive tables without an access review** are flagged, so you can add them to `policy.json` and ComplyOS starts checking who can read them. The classification feeds ISO 27001 A.5.9 and A.5.12 in Framework coverage.
+
+Name and pattern matching finds most structured personal data, but it is not perfect. A column of free text that only sometimes holds personal data can fall below the threshold. Treat the data map as a starting point for the data owner's review.
+
 ## Health checks and upgrades
 
 `GET /api/health` needs no sign-in. It returns `{"status":"ok","database":"ok"}` with status 200 when the app can reach PostgreSQL, and 503 otherwise. Point your load balancer or uptime monitor at it. The Docker image uses it as its container health check.
