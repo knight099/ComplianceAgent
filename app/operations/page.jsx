@@ -8,6 +8,7 @@ import ModelConnection from "../model-connection";
 import AiActivity from "../ai-activity";
 import AccessReviews from "../access-reviews";
 import LeaverAccess from "../leaver-access";
+import DeviceScans from "../device-scans";
 export default function Page() {
   const [runs, setRuns] = useState(null),
     [error, setError] = useState("");
@@ -32,6 +33,7 @@ export default function Page() {
       </p>
       <AccessReviews />
       <LeaverAccess />
+      <DeviceScans />
       <div id="alerts"><CollectionAlerts runs={runs} /></div>
       <div id="health"><CollectionHealth runs={runs} /></div>
       <div id="model"><ModelConnection runs={runs} /><AiActivity /></div>

@@ -40,6 +40,18 @@ test "$(curl -s -o /dev/null -w '%{http_code}' -u "operator:$OPERATOR_PASSWORD" 
 leaver=$(jq -nc --arg now "$(date -u +%FT%TZ)" '{format:"complyos.leaver-access/v1",system:"github",source:"github:ci-org",observedAt:$now,coverage:{members:true},errors:[],results:[{employeeId:"ci-leaver",account:"ci-login",decision:"ACCESS_RETAINED",paths:["Organization member"]}]}')
 curl -fsS -H "Authorization: Bearer $RELAY_TOKEN" -H 'Content-Type: application/json' -d "$leaver" "$base/api/v1/leaver-access" | jq -e '.id | length == 64'
 read_api /api/v1/leaver-access | jq -e 'any(.[]; .system == "github" and .report.results[0].decision == "ACCESS_RETAINED")'
+# Laptop data discovery: enroll, scan a sample folder, upload the signed bundle, read it back.
+docker compose exec -T app node scripts/evidence.mjs enroll CI-LAPTOP installation
+scan_dir=$(mktemp -d)
+mkdir -p "$scan_dir/Work"
+printf 'name,email\nA,ci.person@example.com\n' > "$scan_dir/Work/people.csv"
+docker compose exec -T app cat /app/.data/CI-LAPTOP.json |
+  jq --arg root "$scan_dir/Work" '. + {content_scan:{roots:[$root]}}' > "$scan_dir/device.json"
+python3 collectors/content_scan.py "$scan_dir/device.json" "$scan_dir/bundle.json"
+curl -fsS -H 'Content-Type: application/json' --data-binary "@$scan_dir/bundle.json" "$base/api/device" | jq -e '.id | length == 64'
+read_api /api/v1/device-scans | jq -e 'any(.[]; .device == "CI-LAPTOP" and .totals["email address"] == 1)'
+! read_api /api/v1/device-scans | grep -q 'ci.person@example.com'
+rm -rf "$scan_dir"
 docker compose exec -T collection-monitor node scripts/collection-monitor.mjs --once
 read_api /api/collection-alerts | jq -e '.checked_at != null'
 docker compose down

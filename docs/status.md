@@ -33,6 +33,7 @@ Status of `main` on 30 November 2026, mapped onto the target architecture. For w
 | Endpoints | Microsoft Intune (encryption, check-in) | Fixture-tested | `connectors/intune` |
 | Endpoints | Windows collector (local admins, BitLocker) | Live | `collectors/windows.ps1` |
 | Endpoints | Linux collector (sudo and wheel members) | Live | `collectors/linux.py` |
+| Endpoints | Content scan: personal data and secrets in documents, Office files, PDFs, code and (with OCR) images on Linux, macOS and Windows; only categories and counts are sent | Live, tested end to end in Docker | `collectors/content_scan.py`, Operations → Laptop data scan |
 | Endpoints | macOS collector, Jamf, CrowdStrike, Defender | Not started | |
 | Alerts out | Signed webhook (to SIEM, Slack and similar) | Live | `lib/alert-webhook.mjs` |
 | Alerts out | Native Splunk, Sentinel, ServiceNow, Jira | Not started | |
@@ -46,7 +47,7 @@ Status of `main` on 30 November 2026, mapped onto the target architecture. For w
 | Grant executor | Removes one approved PostgreSQL SELECT grant with a scoped credential and writes a receipt. | Live (PostgreSQL only) · `relay/execute-grant.mjs` |
 | Verification collector | After a change, collects fresh read-only evidence on a timer and closes or reopens the case. | Live · `relay/systemd/complyos-verification.*` |
 | Collection monitor | Flags stale or failed sources and overdue verifications, sends signed webhooks. | Live · `scripts/collection-monitor.mjs` |
-| Endpoint collectors | Hourly signed device evidence from Linux and Windows. | Live · `collectors/` |
+| Endpoint collectors | Hourly signed device evidence from Linux and Windows, plus a daily content scan of IT-approved folders. | Live · `collectors/` |
 | Evidence worker | Periodically imports AWS and GitHub CLI evidence. | Import only · `scripts/worker.mjs` |
 | Laptop audit | Reconciles Intune devices with the issued-laptop inventory. | Fixture-tested · `relay/laptop-audit.mjs` |
 | AI summary | Explains assessment counts with the customer’s chosen model. Only aggregate numbers are sent. | Live · `lib/ai.mjs` |
@@ -60,7 +61,7 @@ Status of `main` on 30 November 2026, mapped onto the target architecture. For w
 
 | Module | Built | Missing |
 | --- | --- | --- |
-| Data discovery | Data owner labels tables in `policy.json`. | Automatic classification of tables and files. |
+| Data discovery | Laptop content scan finds personal data and secrets in files and code. Data owner labels database tables in `policy.json`. | Classification of database columns, SharePoint and cloud storage. |
 | Access graph | PostgreSQL role and grant paths, stored per assessment, with row-level security. | Graph across HR, Entra, AWS, GitHub. Time-travel queries. |
 | Policy engine | Policy-to-checklist agent (AI or rules) with citations. JSON evaluator, OPA Rego rule, approved policy registry with effective dates, signed bundles delivered to relays, historical replay. | Rules for controls other than personal-data access. |
 | AI investigator | Incident investigation agent with read-only tools, aliases, citations and proposal-only actions. Aggregate summaries. Audit trail of all AI calls. Planner accuracy harness. | Qualification against a live model on real incidents. Investigation across systems beyond PostgreSQL. |

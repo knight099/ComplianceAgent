@@ -45,3 +45,54 @@ Use the endpoint collector when IT needs operating-system evidence from a specif
 5. Check the initial bundle and upload receipt, confirm its device ID and observation time, and qualify the schedule across logout/reboot under your deployment account. Use `.\install-windows.ps1 -Uninstall` or `sh collectors/install-linux.sh uninstall` to remove scheduling and collector code. Remove retained device JSON and bundles through IT's retention procedure and remove the device's enrollment from the control-plane registry to revoke it.
 
 Current installers are per-account scripts. Machine-wide signed packages, a managed Go agent, macOS collection, certificate rotation and fleet-wide updates remain planned.
+
+## Scan laptops for personal data and secrets
+
+The content scan collector (`collectors/content_scan.py`) looks inside files on enrolled company laptops and reports where personal data and secrets are stored. It runs daily at low priority and needs Python 3. It uses only the Python standard library.
+
+**What it finds**
+
+| Category | Examples |
+| --- | --- |
+| Personal data | Email addresses, phone numbers, Aadhaar numbers (checksum-verified), PAN, payment card numbers (Luhn-verified), US SSN, IBAN |
+| Secrets in code and config | Private keys, AWS access keys, GitHub and Slack tokens, API keys and passwords assigned in code |
+
+**What it reads**
+
+- Code and config: `.py`, `.js`, `.ts`, `.java`, `.go`, `.sql`, `.yaml`, `.env`, notebooks and similar.
+- Documents: `.txt`, `.csv`, `.md`, `.json`, `.xml`, `.log`, `.html`.
+- Office files: `.docx`, `.xlsx`, `.pptx` and OpenDocument.
+- PDF, when `pdftotext` (poppler) is installed.
+- Images, only when `"ocr": true` is set and `tesseract` is installed. Otherwise images are counted as **not inspected**, never as clean.
+
+**What leaves the laptop.** Only the data categories found, the number of matches, the file type, size, modified date and a SHA-256 hash of each file. File contents and the matched values themselves are never sent. Paths are relative to the scanned folder (`folder-1/...`), or hashed with `"paths": "hashed"`.
+
+**Configure it.** Add a `content_scan` block to the device’s enrollment JSON before installing. Only the listed folders are scanned. Symbolic links are not followed. Dependency, cache, `.git` and system folders are always skipped.
+
+```json
+{
+  "device": "LAPTOP-104",
+  "key": "…",
+  "url": "https://complyos.example.com/api/device",
+  "content_scan": {
+    "roots": ["~/Documents/Work", "~/Projects"],
+    "exclude": ["*/Personal/*"],
+    "ocr": false,
+    "paths": "relative",
+    "max_file_mb": 20,
+    "time_limit_s": 1800
+  }
+}
+```
+
+Then install the collector as before. Both installers set up the daily scan only when `content_scan` is present: `install-linux.sh` uses a systemd timer, and `install-windows.ps1` uses a scheduled task when Python 3 is found. To test a configuration before rollout, run:
+
+```sh
+python3 collectors/content_scan.py device.json /tmp/bundle.json --print
+```
+
+**Review results** in **Operations → Laptop data scan**, or with `GET /api/v1/device-scans`. Each laptop shows files with findings, totals by category, files that could not be inspected, and whether the scan finished within its time and file limits.
+
+**Before you roll this out.** Scanning employee devices is monitoring. Agree the scanned folders with your privacy and legal team, tell employees what is scanned and why, and keep personal folders out of `roots`. Local laws (for example India’s DPDP Act, GDPR, or works-council rules) may require a notice, a legitimate-interest assessment or consultation.
+
+**Limits.** Matching uses patterns and checksums, so expect some false positives, such as numbers that happen to look like phone numbers. Scanned images need OCR. Encrypted or password-protected files are counted as unreadable. A macOS installer and a signed Windows package without a Python dependency are planned.

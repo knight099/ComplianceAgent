@@ -14,7 +14,7 @@
 <text x="620.0" y="142.0" fill="#d0d0d0" font-size="12" text-anchor="middle" dominant-baseline="middle">GitHub, AWS IAM leavers · M365 none</text>
 <rect x="750" y="92" width="220" height="72" rx="10" fill="#3d2c12" stroke="#f39b41" stroke-width="2"/>
 <text x="860.0" y="122.0" fill="#fafafa" font-size="16" font-weight="700" text-anchor="middle" dominant-baseline="middle">Endpoints</text>
-<text x="860.0" y="142.0" fill="#d0d0d0" font-size="12" text-anchor="middle" dominant-baseline="middle">Linux, Windows · Intune (fixture)</text>
+<text x="860.0" y="142.0" fill="#d0d0d0" font-size="12" text-anchor="middle" dominant-baseline="middle">Linux, Windows, content scan · Intune (fixture)</text>
 <path d="M140 164V184H860V164M380 164V184M620 164V184" fill="none" stroke="#bcbcbc" stroke-width="2"/>
 <line x1="500" y1="184" x2="500" y2="206" stroke="#bcbcbc" stroke-width="2" marker-end="url(#a)"/>
 <rect x="120" y="214" width="760" height="74" rx="10" fill="#123d2a" stroke="#32ba76" stroke-width="2"/>
@@ -23,9 +23,9 @@
 <line x1="500" y1="288" x2="500" y2="314" stroke="#bcbcbc" stroke-width="2" marker-end="url(#a)"/>
 <rect x="60" y="322" width="880" height="318" rx="14" fill="#18202b" stroke="#4a90d9" stroke-width="2"/>
 <text x="500" y="352" fill="#7ab8ff" font-size="17" font-weight="700" text-anchor="middle" letter-spacing="1">COMPLYOS INTELLIGENCE ENGINE</text>
-<rect x="90" y="370" width="400" height="74" rx="10" fill="#262626" stroke="#7a7a7a" stroke-width="2" stroke-dasharray="6 5"/>
+<rect x="90" y="370" width="400" height="74" rx="10" fill="#3d2c12" stroke="#f39b41" stroke-width="2"/>
 <text x="290.0" y="401.0" fill="#fafafa" font-size="16" font-weight="700" text-anchor="middle" dominant-baseline="middle">Data Discovery</text>
-<text x="290.0" y="421.0" fill="#d0d0d0" font-size="12" text-anchor="middle" dominant-baseline="middle">Owner-supplied labels only</text>
+<text x="290.0" y="421.0" fill="#d0d0d0" font-size="12" text-anchor="middle" dominant-baseline="middle">Laptop file and code scan · DB labels manual</text>
 <rect x="510" y="370" width="400" height="74" rx="10" fill="#3d2c12" stroke="#f39b41" stroke-width="2"/>
 <text x="710.0" y="401.0" fill="#fafafa" font-size="16" font-weight="700" text-anchor="middle" dominant-baseline="middle">Access Graph</text>
 <text x="710.0" y="421.0" fill="#d0d0d0" font-size="12" text-anchor="middle" dominant-baseline="middle">PostgreSQL grant paths only</text>

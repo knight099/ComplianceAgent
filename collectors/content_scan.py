@@ -1,0 +1,233 @@
+#!/usr/bin/env python3
+"""ComplyOS endpoint data discovery.
+
+Scans the folders IT configures on a company laptop for personal data and secrets in
+documents, spreadsheets, code and (optionally) images, then sends a signed report.
+
+Privacy rules, enforced here:
+- Only folders listed in the enrollment file are scanned. Symlinks are not followed.
+- File contents and matched values never leave the laptop. The report holds only the
+  data categories found, how many matches, file type, size, modified time and a hash.
+- Paths are reported relative to the configured folder, or as hashes when
+  "paths": "hashed" is set.
+- Images are read only when OCR is enabled and the tesseract program is installed.
+  Otherwise they are counted as "not inspected", never as clean.
+"""
+import argparse, base64, datetime, fnmatch, hashlib, hmac, io, json, os, pathlib, re
+import shutil, subprocess, sys, time, urllib.request, zipfile
+
+COLLECTOR = "content-scan/1"
+
+# ---------- detectors ----------
+VERHOEFF_D = [[0,1,2,3,4,5,6,7,8,9],[1,2,3,4,0,6,7,8,9,5],[2,3,4,0,1,7,8,9,5,6],[3,4,0,1,2,8,9,5,6,7],
+              [4,0,1,2,3,9,5,6,7,8],[5,9,8,7,6,0,4,3,2,1],[6,5,9,8,7,1,0,4,3,2],[7,6,5,9,8,2,1,0,4,3],
+              [8,7,6,5,9,3,2,1,0,4],[9,8,7,6,5,4,3,2,1,0]]
+VERHOEFF_P = [[0,1,2,3,4,5,6,7,8,9],[1,5,7,6,2,8,3,0,9,4],[5,8,0,3,7,9,6,1,4,2],[8,9,1,6,0,4,3,5,2,7],
+              [9,4,5,3,1,2,6,8,7,0],[4,2,8,6,5,7,3,9,0,1],[2,7,9,3,8,0,6,4,1,5],[7,0,4,6,9,1,3,2,5,8]]
+
+def verhoeff_ok(num):
+    c = 0
+    for i, ch in enumerate(reversed(num)):
+        c = VERHOEFF_D[c][VERHOEFF_P[i % 8][int(ch)]]
+    return c == 0
+
+def luhn_ok(num):
+    total, alt = 0, False
+    for ch in reversed(num):
+        d = int(ch)
+        if alt:
+            d *= 2
+            if d > 9: d -= 9
+        total += d
+        alt = not alt
+    return total % 10 == 0
+
+def digits(s):
+    return re.sub(r"\D", "", s)
+
+DETECTORS = [
+    # (category, regex, validator or None)
+    ("email address", re.compile(r"\b[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}\b"), None),
+    ("phone number", re.compile(r"(?<![\w+])\+?\d[\d\s().-]{8,16}\d(?![\w])"),
+        lambda m: 10 <= len(digits(m)) <= 13 and not re.fullmatch(r"\d{4}-\d{2}-\d{2}.*", m.strip())),
+    ("Aadhaar number", re.compile(r"(?<!\d)[2-9]\d{3}[\s-]?\d{4}[\s-]?\d{4}(?!\d)"), lambda m: verhoeff_ok(digits(m))),
+    ("PAN", re.compile(r"\b[A-Z]{3}[PCHFATBLJG][A-Z]\d{4}[A-Z]\b"), None),
+    ("payment card number", re.compile(r"(?<!\d)(?:\d[ -]?){13,19}(?!\d)"), lambda m: luhn_ok(digits(m)) and 13 <= len(digits(m)) <= 19),
+    ("US SSN", re.compile(r"(?<!\d)(?!000|666|9\d\d)\d{3}-(?!00)\d{2}-(?!0000)\d{4}(?!\d)"), None),
+    ("IBAN", re.compile(r"\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){3,7}\b"), None),
+    ("private key", re.compile(r"-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----"), None),
+    ("AWS access key", re.compile(r"\b(?:AKIA|ASIA)[A-Z0-9]{16}\b"), None),
+    ("GitHub token", re.compile(r"\bgh[pousr]_[A-Za-z0-9]{36,}\b"), None),
+    ("Slack token", re.compile(r"\bxox[abprs]-[A-Za-z0-9-]{10,}\b"), None),
+    ("API key or password in code", re.compile(
+        r"(?i)\b(?:api[_-]?key|secret|passw(?:or)?d|access[_-]?token|client[_-]?secret)\b[\"']?\s*[:=]\s*[\"'][^\"'\s]{8,}[\"']"), None),
+]
+
+NUMERIC = {"Aadhaar number", "payment card number", "US SSN", "IBAN"}
+WEAK = {"phone number"}  # skipped where a stronger identifier already matched the same digits
+
+def detect(text):
+    found, taken = {}, []
+    for name, rx, check in sorted(DETECTORS, key=lambda d: d[0] in WEAK):
+        n = 0
+        for m in rx.finditer(text):
+            if check is not None and not check(m.group(0)):
+                continue
+            if name in WEAK and any(a < m.end() and m.start() < b for a, b in taken):
+                continue
+            if name in NUMERIC:
+                taken.append(m.span())
+            n += 1
+        if n:
+            found[name] = n
+    return found
+
+# ---------- file types ----------
+CODE = {".py",".js",".mjs",".cjs",".ts",".tsx",".jsx",".java",".kt",".go",".rb",".php",".cs",".c",".cc",".cpp",".h",
+        ".rs",".swift",".scala",".sh",".ps1",".sql",".tf",".yaml",".yml",".toml",".ini",".cfg",".conf",".properties",".env",".ipynb"}
+TEXT = {".txt",".csv",".tsv",".md",".json",".xml",".log",".html",".htm",".rtf"}
+OFFICE = {".docx",".xlsx",".pptx",".odt",".ods",".odp"}
+IMAGES = {".png",".jpg",".jpeg",".tif",".tiff",".bmp",".gif",".webp",".heic"}
+PDF = {".pdf"}
+
+DEFAULT_EXCLUDES = ["*/.git/*", "*/node_modules/*", "*/.venv/*", "*/venv/*", "*/__pycache__/*", "*/.cache/*",
+                    "*/Library/*", "*/AppData/*", "*/.Trash/*", "*/$RECYCLE.BIN/*"]
+
+def kind_of(path):
+    ext = path.suffix.lower()
+    if path.name.startswith(".env"): return "code"
+    if ext in CODE: return "code"
+    if ext in TEXT: return "document"
+    if ext in OFFICE: return "office"
+    if ext in PDF: return "pdf"
+    if ext in IMAGES: return "image"
+    return None
+
+def read_text(path, kind, limit, tools):
+    """Returns text, or None with a reason when the file cannot be inspected."""
+    if kind in ("code", "document"):
+        with open(path, "rb") as f:
+            raw = f.read(limit)
+        if b"\0" in raw[:4096]:
+            return None, "binary"
+        return raw.decode("utf-8", "replace"), None
+    if kind == "office":
+        parts = []
+        with zipfile.ZipFile(path) as z:
+            for info in z.infolist():
+                n = info.filename
+                if n.endswith(".xml") and (n.startswith(("word/", "xl/sharedStrings", "xl/worksheets/", "ppt/slides/")) or n == "content.xml"):
+                    if info.file_size > limit: continue
+                    parts.append(re.sub(r"<[^>]+>", " ", z.read(info).decode("utf-8", "replace")))
+        return " ".join(parts), None
+    if kind == "pdf":
+        if not tools.get("pdftotext"): return None, "pdf reader not installed"
+        out = subprocess.run([tools["pdftotext"], "-q", "-l", "50", str(path), "-"], capture_output=True, timeout=60)
+        return out.stdout[:limit].decode("utf-8", "replace"), None
+    if kind == "image":
+        if not tools.get("tesseract"): return None, "OCR not enabled"
+        out = subprocess.run([tools["tesseract"], str(path), "-", "--psm", "3"], capture_output=True, timeout=60)
+        return out.stdout[:limit].decode("utf-8", "replace"), None
+    return None, "unsupported"
+
+# ---------- scan ----------
+def scan(cfg, salt=b""):
+    opts = cfg.get("content_scan") or {}
+    roots = opts.get("roots") or []
+    if not roots: raise ValueError("content_scan.roots must list the folders IT approved for scanning")
+    excludes = DEFAULT_EXCLUDES + list(opts.get("exclude") or [])
+    max_bytes = int(opts.get("max_file_mb", 20)) * 1024 * 1024
+    read_limit = int(opts.get("read_limit_mb", 5)) * 1024 * 1024
+    max_files = int(opts.get("max_files", 200000))
+    deadline = time.monotonic() + int(opts.get("time_limit_s", 1800))
+    path_mode = opts.get("paths", "relative")
+    max_findings = int(opts.get("max_findings", 1500))
+    tools = {"pdftotext": shutil.which("pdftotext")}
+    if opts.get("ocr"): tools["tesseract"] = shutil.which("tesseract")
+
+    stats = {"files_seen": 0, "inspected": 0, "with_findings": 0, "skipped_large": 0, "unreadable": 0,
+             "not_inspected": {}, "by_kind": {}}
+    totals, findings = {}, []
+    partial = False
+    for root_label, root in enumerate(roots):
+        base = pathlib.Path(os.path.expandvars(os.path.expanduser(root)))
+        if not base.is_dir():
+            stats["not_inspected"]["missing folder"] = stats["not_inspected"].get("missing folder", 0) + 1
+            continue
+        for dirpath, dirnames, filenames in os.walk(base, followlinks=False):
+            dirnames[:] = [d for d in dirnames if not any(fnmatch.fnmatch(os.path.join(dirpath, d) + "/", p) for p in excludes)]
+            for name in filenames:
+                if time.monotonic() > deadline or stats["files_seen"] >= max_files:
+                    partial = True
+                    break
+                path = pathlib.Path(dirpath, name)
+                if path.is_symlink() or any(fnmatch.fnmatch(str(path), p) for p in excludes): continue
+                kind = kind_of(path)
+                if not kind: continue
+                stats["files_seen"] += 1
+                stats["by_kind"][kind] = stats["by_kind"].get(kind, 0) + 1
+                try:
+                    st = path.stat()
+                    if st.st_size > max_bytes:
+                        stats["skipped_large"] += 1
+                        continue
+                    text, reason = read_text(path, kind, read_limit, tools)
+                except Exception:
+                    stats["unreadable"] += 1
+                    continue
+                if text is None:
+                    stats["not_inspected"][reason] = stats["not_inspected"].get(reason, 0) + 1
+                    continue
+                stats["inspected"] += 1
+                found = detect(text)
+                del text
+                if not found: continue
+                stats["with_findings"] += 1
+                for k, v in found.items(): totals[k] = totals.get(k, 0) + v
+                if len(findings) >= max_findings:
+                    partial = True
+                    continue
+                rel = str(path.relative_to(base)).replace("\\", "/")
+                shown = ("folder-%d/" % (root_label + 1)) + rel if path_mode == "relative" else \
+                    hmac.new(salt, str(path).encode(), hashlib.sha256).hexdigest()[:24]
+                with open(path, "rb") as f:
+                    digest = hashlib.sha256(f.read(max_bytes)).hexdigest()
+                findings.append({
+                    "file": shown, "kind": kind, "size": st.st_size,
+                    "modified": datetime.datetime.fromtimestamp(st.st_mtime, datetime.timezone.utc).isoformat(),
+                    "sha256": digest, "categories": found,
+                })
+            else:
+                continue
+            break
+    findings.sort(key=lambda f: -sum(f["categories"].values()))
+    return {"roots": len(roots), "partial": partial, "ocr": bool(tools.get("tesseract")),
+            "stats": stats, "totals": totals, "findings": findings}
+
+def main():
+    p = argparse.ArgumentParser(description="Scan approved folders for personal data and secrets")
+    p.add_argument("config", help="enrollment JSON with device, key, optional url and content_scan settings")
+    p.add_argument("output", help="where to write the signed bundle")
+    p.add_argument("--print", action="store_true", help="also print the unsigned report (for IT testing)")
+    args = p.parse_args()
+    try: os.nice(10)
+    except Exception: pass
+    cfg = json.loads(pathlib.Path(args.config).read_text())
+    key = bytes.fromhex(cfg["key"])
+    result = scan(cfg, salt=key)
+    report = dict(source=cfg["device"], mode="Imported", status="Observed", collector=COLLECTOR,
+                  observed=datetime.datetime.now(datetime.timezone.utc).isoformat(), facts=[result])
+    payload = json.dumps(report).encode()
+    if args.print: print(json.dumps(report, indent=2))
+    bundle = json.dumps(dict(device=cfg["device"], payload=base64.b64encode(payload).decode(),
+                             mac=hmac.new(key, payload, hashlib.sha256).hexdigest())).encode()
+    out = pathlib.Path(args.output)
+    out.write_bytes(bundle)
+    try: os.chmod(out, 0o600)
+    except Exception: pass
+    if cfg.get("url"):
+        if not cfg["url"].startswith("https://"): raise ValueError("HTTPS required")
+        urllib.request.urlopen(urllib.request.Request(cfg["url"], bundle, {"Content-Type": "application/json"}), timeout=30).read()
+
+if __name__ == "__main__":
+    main()
