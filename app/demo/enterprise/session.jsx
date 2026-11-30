@@ -2,10 +2,9 @@
 import { useEffect, useState } from "react";
 import { sources } from "../../../lib/demo-enterprise.mjs";
 import { actions } from "../../../lib/demo-workspace.mjs";
-import { Metric, Panel } from "../../ui/workspace";
+import { Panel } from "../../ui/workspace";
 import { demoLink, demoScreens, demoSteps } from "./screens";
 import styles from "../audit.module.css";
-import layout from "../../ui/workspace.module.css";
 
 const endpoint = "/api/demo/workspace";
 const names = (ids) => ids.map((id) => sources[id]).join(", ");
@@ -147,16 +146,6 @@ function Walkthrough({ screen, data, scope, busy, submit }) {
   let run;
   let disabled = busy;
   switch (screen) {
-    case "overview":
-      action = !analysis
-        ? "Start guided demo"
-        : next === "reports"
-          ? "Open audit report"
-          : "Resume guided demo";
-      description =
-        "Follow a former employee’s access from company policy to verified removal. Everything runs against a simulated organization.";
-      destination = next;
-      break;
     case "policies":
     case "regulations":
       action = analysis ? "Review audit plan" : "Analyze documents";
@@ -227,17 +216,7 @@ function Walkthrough({ screen, data, scope, busy, submit }) {
         action = "Download audit report";
         description =
           "Review initial findings, recorded actions and the latest results before you export.";
-        run = () =>
-          download("northstar-simulated-audit.json", {
-            mode: "simulation",
-            scope: data.scope,
-            analysis,
-            auditAt: data.auditAt,
-            baseline: data.baseline,
-            latest,
-            history: data.history,
-            verifiedAt,
-          });
+        run = () => exportAudit(data);
       } else {
         action = "Continue guided demo";
         description = "Run the audit to generate a report.";
@@ -277,6 +256,207 @@ function Walkthrough({ screen, data, scope, busy, submit }) {
   );
 }
 
+function AuditCase({ data, busy, update }) {
+  const { analysis, latest, targets, status, verifiedAt, history } = data;
+  const openTargets = data.grants.filter((grant) =>
+    targets.includes(grant.source),
+  );
+  const needsRemoval = targets.length > 0 && !verifiedAt;
+  const reportReady = Boolean(latest && !needsRemoval);
+  const analysisBlocked = analysis && analysis.controls.length === 0;
+  const otherResults = latest?.filter(
+    (row) => !["database", "identity"].includes(row.id),
+  );
+  const otherFindings = otherResults?.flatMap((row) => row.findings) ?? [];
+  const coverageGaps =
+    latest?.flatMap((row) => [
+      ...row.unknown,
+      ...(row.missing.length
+        ? [row.title + " · missing " + names(row.missing)]
+        : []),
+    ]) ?? [];
+  const phase = !latest ? "check" : needsRemoval ? "fix" : "report";
+  let label = "Run audit";
+  let heading = "Check what the former employee can still access";
+  let description =
+    "Run the sample policies against payroll, cloud access, shared files and managed laptops.";
+  let perform = () =>
+    update(async (send, current) => {
+      const planned = current.analysis
+        ? current
+        : await send(current, "analyze");
+      if (planned.requested.length)
+        await send(planned, "audit", { scope: planned.requested });
+    });
+
+  if (needsRemoval) {
+    const retry = status === "partial";
+    const verify = retry || status === "executed";
+    heading = verify
+      ? "Confirm the access is gone"
+      : "Approve removal of former employee access";
+    label = retry
+      ? "Retry and verify"
+      : verify
+        ? "Verify removal"
+        : status === "approved"
+          ? "Apply approved removal"
+          : "Approve and remove access";
+    description = retry
+      ? "The payroll connection was temporarily unavailable. Retry that grant and check all approved access again."
+      : verify
+        ? "Collect fresh evidence to confirm the approved grants were removed."
+        : "Review the exact grants below. Approval applies only to EMP104’s listed access.";
+    perform = () =>
+      update(async (send, current) => {
+        let next = current;
+        if (next.status === "ready") next = await send(next, "remediate");
+        if (next.status === "proposed") next = await send(next, "remediate");
+        if (next.status === "approved") await send(next, "remediate");
+        else {
+          if (next.status === "partial") next = await send(next, "remediate");
+          if (next.status === "executed") await send(next, "remediate");
+        }
+      });
+  }
+
+  if (reportReady) {
+    heading = verifiedAt
+      ? "Former employee access removed and verified"
+      : "Audit results ready";
+    description =
+      "The report records the evidence, decisions and items that still need attention.";
+    label = "Download audit report";
+    perform = () => exportAudit(data);
+  }
+
+  return (
+    <>
+      <ol className={styles.steps} aria-label="Audit progress">
+        {[
+          ["check", "Check access"],
+          ["fix", "Fix access"],
+          ["report", "Report"],
+        ].map(([id, text]) => (
+          <li key={id} aria-current={phase === id ? "step" : undefined}>
+            {text}
+          </li>
+        ))}
+      </ol>
+      <section className={styles.walkthrough} aria-labelledby="case-action">
+        <h2 id="case-action">{heading}</h2>
+        <p>{description}</p>
+        {analysisBlocked ? (
+          <p>
+            The uploaded documents produced no supported checks.{" "}
+            <a href={demoLink("policies")}>Choose different policies</a>.
+          </p>
+        ) : (
+          <button className={styles.primary} disabled={busy} onClick={perform}>
+            {busy ? "Working…" : label}
+          </button>
+        )}
+        {needsRemoval && (
+          <div className={styles.accessList}>
+            <h3>
+              {openTargets.length}{" "}
+              {openTargets.length === 1 ? "access path" : "access paths"} still
+              open
+            </h3>
+            <ul>
+              {targets.map((id) => {
+                const grant = openTargets.find((item) => item.source === id);
+                return (
+                  <li key={id}>
+                    <strong>{sources[id]}</strong>
+                    <span>
+                      {grant?.target ?? "Removed · awaiting verification"}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+      </section>
+      {latest && (
+        <Panel title="Still needs attention">
+          {otherFindings.length > 0 && (
+            <ul>
+              {otherFindings.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          )}
+          {coverageGaps.length > 0 && (
+            <>
+              <h3>Missing evidence</h3>
+              <ul>
+                {coverageGaps.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            </>
+          )}
+          {!otherFindings.length && !coverageGaps.length && (
+            <p>No other findings or evidence gaps in this audit.</p>
+          )}
+        </Panel>
+      )}
+      <details>
+        <summary>Policies and evidence</summary>
+        {analysis ? (
+          <DocumentReport analysis={analysis} />
+        ) : (
+          <ul>
+            {data.docs.map((doc, index) => (
+              <li key={index}>{doc.name}</li>
+            ))}
+          </ul>
+        )}
+        {latest && (
+          <details>
+            <summary>Original audit findings</summary>
+            <Outcomes rows={data.baseline} />
+          </details>
+        )}
+        {history.length > 0 && (
+          <details>
+            <summary>Action history</summary>
+            <ol>
+              {history.map((item, index) => (
+                <li key={index}>
+                  {item.actor} · {item.event}
+                </li>
+              ))}
+            </ol>
+          </details>
+        )}
+      </details>
+      {reportReady && (
+        <p>
+          <a href={demoLink("settings")}>Start a new rehearsal →</a>
+        </p>
+      )}
+    </>
+  );
+}
+
+function exportAudit(data) {
+  const { scope, analysis, auditAt, baseline, latest, history, verifiedAt } =
+    data;
+  download("northstar-simulated-audit.json", {
+    mode: "simulation",
+    scope,
+    analysis,
+    auditAt,
+    baseline,
+    latest,
+    history,
+    verifiedAt,
+  });
+}
+
 export default function Session({ screen }) {
   const [data, setData] = useState(null);
   const [scope, setScope] = useState([]);
@@ -297,25 +477,39 @@ export default function Session({ screen }) {
       });
     return () => controller.abort();
   }, []);
-  async function submit(action, payload = {}, destination) {
+  async function update(work) {
     setBusy(true);
     setError("");
-    try {
+    async function send(current, action, payload = {}) {
       const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, revision: data.revision, ...payload }),
+        body: JSON.stringify({
+          action,
+          revision: current.revision,
+          ...payload,
+        }),
       });
       const value = await response.json();
       if (!response.ok) throw Error(value.error);
       setData(value);
       setScope(value.latest ? value.scope : value.requested);
-      if (destination) window.location.assign(demoLink(destination));
+      return value;
+    }
+    try {
+      await work(send, data);
     } catch (err) {
       setError(err.message || "Could not update the mock workspace.");
     } finally {
       setBusy(false);
     }
+  }
+
+  function submit(action, payload = {}, destination) {
+    return update(async (send, current) => {
+      await send(current, action, payload);
+      if (destination) window.location.assign(demoLink(destination));
+    });
   }
 
   async function upload(files) {
@@ -346,13 +540,22 @@ export default function Session({ screen }) {
   }
 
   const content =
-    data && renderScreen(screen, data, scope, setScope, busy, submit, upload);
+    data &&
+    (screen === "overview" ? (
+      <AuditCase data={data} busy={busy} update={update} />
+    ) : (
+      renderScreen(screen, data, scope, setScope, busy, submit, upload)
+    ));
   return (
     <main className={styles.workspace}>
       <p>Northstar Finance · simulated workspace</p>
-      <h1>{demoScreens[screen] ?? "Demo workspace"}</h1>
+      <h1>
+        {screen === "overview"
+          ? "Employee offboarding audit"
+          : (demoScreens[screen] ?? "Demo workspace")}
+      </h1>
       {error && <p role="alert">{error}</p>}
-      {data && (
+      {data && screen !== "overview" && (
         <Walkthrough
           screen={screen}
           data={data}
@@ -367,18 +570,8 @@ export default function Session({ screen }) {
 }
 
 function renderScreen(screen, data, scope, setScope, busy, submit, upload) {
-  const {
-    analysis,
-    counts,
-    history,
-    latest,
-    requested,
-    status,
-    targets,
-    verifiedAt,
-  } = data;
-  const findings =
-    latest?.reduce((total, row) => total + row.findings.length, 0) ?? "—";
+  const { analysis, history, latest, requested, status, targets, verifiedAt } =
+    data;
   const gaps =
     latest?.reduce(
       (total, row) =>
@@ -387,21 +580,6 @@ function renderScreen(screen, data, scope, setScope, busy, submit, upload) {
     ) ?? "—";
   const payrollUnavailable = status === "partial";
   switch (screen) {
-    case "overview":
-      return (
-        <>
-          <div className={layout.metrics}>
-            <Metric label="Employees" value={counts.people.toLocaleString()} />
-            <Metric label="Files" value={counts.files} />
-            <Metric label="Managed laptops" value={counts.devices} />
-            <Metric
-              label="Open findings"
-              value={findings}
-              tone={findings > 0 ? "warning" : "neutral"}
-            />
-          </div>
-        </>
-      );
     case "regulations":
     case "policies":
       return (

@@ -15,7 +15,7 @@ npm ci
 npm run demo:mock
 ```
 
-Click **Start guided demo** and follow the six steps from preloaded policies to the audit report. The demo selects the eight mock connections by default and walks you through the offboarding fix, retry and verification. The report retains the open file-sharing and device issues. The demo uses a local SQLite database, mock endpoints, simulated operator roles and a deterministic document analysis agent. Analysis reports include cited excerpts and evidence requests. The session survives navigation and refresh. Use **More screens → Settings → Restart simulation** to reset it. [Five-minute presentation cues](docs/live-demo.md#fully-simulated-enterprise-presentation)
+The demo opens on one case, **Employee offboarding audit**. Click **Run audit** to check the sample policies across eight mock sources, approve the listed access removals, then retry and verify. Download the report from the same page. Open **Policies and evidence** for citations, findings and action history. Use **Workspace tools → Settings → Restart simulation** to reset. [Five-minute presentation cues](docs/live-demo.md#fully-simulated-enterprise-presentation)
 
 ### Mixed-source walkthrough
 

@@ -20,7 +20,7 @@ import {
   Bell,
   CircleUserRound,
 } from "lucide-react";
-import { demoLink, demoScreens, demoSteps } from "../demo/enterprise/screens";
+import { demoLink, demoScreens } from "../demo/enterprise/screens";
 import styles from "./workspace.module.css";
 
 const navigation = [
@@ -61,11 +61,7 @@ export default function Shell({ children, logout, liveDemo, mockDemo }) {
     (link) => link[2] === path + (mockDemo ? "" : hash),
   ) ?? links.find((link) => link[2] === path))?.[0];
 
-  const primaryLabels = [
-    "Overview",
-    ...demoSteps.map(([id]) => demoScreens[id]),
-  ];
-  const extraLinks = links.filter(([label]) => !primaryLabels.includes(label));
+  const extraLinks = links.filter(([label]) => label !== "Overview");
 
   function renderLink([label, Icon, href]) {
     const NavigationLink = href.includes("#") ? "a" : Link;
@@ -73,7 +69,11 @@ export default function Shell({ children, logout, liveDemo, mockDemo }) {
       <NavigationLink
         key={label}
         href={href}
-        aria-current={active === label ? "page" : undefined}
+        aria-current={
+          active === label || (label === "Audit case" && active === "Overview")
+            ? "page"
+            : undefined
+        }
         title={label}
       >
         <Icon size={18} aria-hidden="true" />
@@ -112,9 +112,7 @@ export default function Shell({ children, logout, liveDemo, mockDemo }) {
       <div className={styles.layout}>
         <nav className={styles.navigation} aria-label="Workspace">
           {(mockDemo
-            ? primaryLabels.map((label) =>
-                links.find((link) => link[0] === label),
-              )
+            ? [["Audit case", LayoutGrid, demoLink("overview")]]
             : links
           ).map(renderLink)}
           {mockDemo && (
@@ -122,9 +120,9 @@ export default function Shell({ children, logout, liveDemo, mockDemo }) {
               className={styles.more}
               open={extraLinks.some(([label]) => label === active) || undefined}
             >
-              <summary title="More screens">
+              <summary title="Workspace tools">
                 <Ellipsis size={18} aria-hidden="true" />
-                <span>More screens</span>
+                <span>Workspace tools</span>
               </summary>
               {extraLinks.map(renderLink)}
             </details>
