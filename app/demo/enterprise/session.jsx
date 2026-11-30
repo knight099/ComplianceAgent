@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { sources } from "../../../lib/demo-enterprise.mjs";
+import { AgentFlow, EvidenceExamples, AccessMap } from "./agent-graphs";
 import { Panel } from "../../ui/workspace";
 import { demoLink, demoScreens, demoSteps } from "./screens";
 import styles from "../audit.module.css";
@@ -131,21 +132,27 @@ function Walkthrough({ screen, data, scope, busy, submit }) {
       else run = () => submit("analyze", {}, "copilot");
       break;
     case "copilot":
-      action = !analysis
-        ? "Open policies"
-        : analysis.controls.length
-          ? "Review evidence sources"
-          : "Choose different documents";
+      action = latest
+        ? "Review findings"
+        : !analysis
+          ? "Open policies"
+          : analysis.controls.length
+            ? "Review evidence sources"
+            : "Choose different documents";
       description = analysis?.controls.length
         ? "See which policy lines support each check and what evidence the check needs."
         : "Use the sample policies or documents that describe the controls covered in this demo.";
-      destination = analysis?.controls.length ? "integrations" : "policies";
+      destination = latest
+        ? "incidents"
+        : analysis?.controls.length
+          ? "integrations"
+          : "policies";
       break;
     case "integrations":
       action = latest
         ? "Review findings"
         : analysis?.controls.length
-          ? "Run mock audit"
+          ? "Run audit agent"
           : "Open audit plan";
       description = latest
         ? "The audit has collected evidence for the selected sources."
@@ -155,7 +162,7 @@ function Walkthrough({ screen, data, scope, busy, submit }) {
       if (latest) destination = "incidents";
       else if (!analysis?.controls.length) destination = "copilot";
       else {
-        run = () => submit("audit", { scope }, "incidents");
+        run = () => submit("audit", { scope }, "copilot");
         disabled ||= !scope.length;
       }
       break;
@@ -287,6 +294,9 @@ function WorkQueue({ data, busy, submit }) {
         </Panel>
       ) : (
         <>
+          <p>
+            <a href={demoLink("copilot")}>See how the audit agent worked →</a>
+          </p>
           <p>
             Last audit {checkedAt(data.auditAt)} · {data.scope.length} sources
             in scope
@@ -635,6 +645,7 @@ function AuditCase({ data, busy, update }) {
           )}
         </Panel>
       )}
+      {targets.length > 0 && <AccessMap data={data} />}
       <details>
         <summary>Policies and evidence</summary>
         {analysis ? (
@@ -866,7 +877,16 @@ function renderScreen(screen, data, scope, setScope, busy, submit, upload) {
         </Panel>
       );
     case "copilot":
-      return <DocumentReport analysis={analysis} />;
+      return (
+        <>
+          <AgentFlow data={data} />
+          <EvidenceExamples data={data} />
+          <details>
+            <summary>Read the full document analysis</summary>
+            <DocumentReport analysis={analysis} />
+          </details>
+        </>
+      );
     case "integrations":
       return (
         <Panel title="Evidence connections">
@@ -948,32 +968,7 @@ function renderScreen(screen, data, scope, setScope, busy, submit, upload) {
         </Panel>
       );
     case "graph":
-      return (
-        <Panel title="EMP104 access paths">
-          {targets.length ? (
-            <ul>
-              {targets.map((source) => {
-                const grant = data.grants.find(
-                  (item) => item.source === source,
-                );
-                return (
-                  <li key={source}>
-                    EMP104 → {sources[source]} →{" "}
-                    {grant?.target ??
-                      (verifiedAt
-                        ? "Removal verified"
-                        : "Removed · awaiting verification")}
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <p>
-              The graph shows access paths observed in the authorized scope.
-            </p>
-          )}
-        </Panel>
-      );
+      return <AccessMap data={data} />;
     case "fleet":
       return (
         <Panel title="Endpoint fleet">

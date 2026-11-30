@@ -67,7 +67,15 @@ Use Node.js 24 and run `npm ci` once. Start `npm run demo:mock` and open `http:/
 | 3:10–4:20 | Click **Retry and verify**. Return to the queue and show the verified case alongside the items still open. |
 | 4:20–5:00 | Open the audit report, show the original findings and fresh verification evidence, and use **Print or save PDF** or **Download JSON**. |
 
-To demonstrate the setup flow, choose **Run a new audit** before opening the case. This starts a new demo run with the current policy documents and replaces the current results.
+To demonstrate the agent, open **See how the audit agent worked** from the work queue. The activity graph shows which steps ran. The evidence chains explain why each check passed, raised a finding or needs more data.
+
+| Example | What to point out |
+| --- | --- |
+| Payroll and offboarding | HR marks EMP104 as terminated. PostgreSQL still shows a payroll grant. On the access map, the PostgreSQL path stays active when the first removal attempt fails. |
+| Public file | The file collector finds a public link and detects email and phone patterns. The report shows those categories and keeps the values out of the export. |
+| Laptop encryption | Intune shows encryption disabled on LT-11. On LT-12, the encryption setting is missing, so the agent asks for fresh evidence. |
+
+Choose **Run a new audit** to start with the current policy documents. Review the proposed checks and authorize sources before selecting **Run audit agent**. The audit results replace the previous run.
 
 All sources and operator actions are simulated. The planner uses rules to map text to supported controls. File findings report detected categories without exposing raw values. The fixture contains 1,000 employees, 500 files and 800 laptops. The sidebar pages read the same persisted session. Use **Workspace tools → Settings → Restart simulation** before a fresh presentation.
 
