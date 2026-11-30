@@ -1,9 +1,5 @@
 import styles from "./workspace.module.css";
 
-export function Workspace({ children }) {
-  return <div className={styles.canvas}><div className={styles.workspace}>{children}</div></div>;
-}
-
 export function Metric({ label, value, tone = "neutral" }) {
   return <div className={styles.metric}><span>{label}</span><strong data-tone={tone}>{value}</strong></div>;
 }

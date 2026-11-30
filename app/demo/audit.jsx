@@ -67,7 +67,6 @@ export default function Audit({model}) {
     setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
   return <main className={styles.workspace}>
-    <header><strong>ComplyOS</strong><a href="/operations">Operations ↗</a></header>
     <h1>Organization audit</h1><p>Trace a policy clause from its source document to a check, a finding and a verified correction.</p>
     <fieldset disabled={busy}><legend>1 · Choose compliance documents</legend>
       <p>Choose TXT or Markdown files, or use the example SOP and privacy controls. Document text stays in this browser.</p>

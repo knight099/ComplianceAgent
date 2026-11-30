@@ -24,12 +24,7 @@ export default function Page() {
   }, []);
   return (
     <main>
-      <header>
-        <a href="/">ComplyOS</a> / Control assurance<button onClick={load}>Refresh</button>
-      </header>
-      <section className="title">
-        <h1>Offboarding assurance</h1>
-      </section>
+      <div className="page-heading"><h1>Offboarding assurance</h1><button onClick={load}>Refresh</button></div>
       <p>
         Review PostgreSQL read privileges associated with terminated employees.
       </p>

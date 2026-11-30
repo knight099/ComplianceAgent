@@ -156,10 +156,7 @@ function Workspace({ reset }) {
   }
   return (
     <main className={styles.workspace}>
-      <header>
-        <strong>ComplyOS</strong>
-        <span>Northstar Finance · simulated workspace</span>
-      </header>
+      <p>Northstar Finance · simulated workspace</p>
       <p>
         Step {step + 1} of 6 · {stages[step]}
       </p>
