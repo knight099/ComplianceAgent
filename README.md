@@ -6,6 +6,10 @@ ComplyOS helps security teams check who still has permission to read sensitive P
 
 *The running dashboard with illustrative collection data. A new installation shows an empty inventory until its first collection.*
 
+## Run the live offboarding demo
+
+See what happens when an employee leaves but their database role can still read the payroll table. Use two browser profiles to investigate the finding and approve a scoped grant removal. A separate read-only collector checks the database again before the incident closes. The launcher creates disposable local databases with synthetic HR records. [Setup, presenter steps and screenshot](docs/live-demo.md)
+
 ## Start locally
 
 Install Git, Docker with Compose and OpenSSL. On a new installation, clone the repository and create a private file containing separate random credentials.
