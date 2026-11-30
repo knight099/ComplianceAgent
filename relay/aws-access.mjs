@@ -1,52 +1,109 @@
-// Usage: AWS_ACCOUNT_ID=123456789012 node relay/aws-access.mjs hr-scope.json iam-users.json [hr.csv scope] [--upload]
+// Usage: AWS_ACCOUNT_ID=123456789012 node relay/aws-access.mjs hr-scope.json aws-identities.json [hr.csv scope] [--sso] [--s3] [--upload]
 // Uses the AWS CLI with the relay host's read-only credentials (profile, SSO or role).
-// Required IAM permissions: iam:GetAccountAuthorizationDetails, iam:ListAccessKeys, iam:GetLoginProfile.
+// IAM: iam:GetAccountAuthorizationDetails, iam:ListAccessKeys, iam:GetLoginProfile
+// --sso (IAM Identity Center): sso:ListInstances, sso:ListAccountAssignmentsForPrincipal,
+//        identitystore:GetUserId, identitystore:ListGroupMembershipsForMember, identitystore:DescribeGroup
+// --s3: s3:ListAllMyBuckets, s3:GetBucketPolicy
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { readFile } from "node:fs/promises";
 import { readHrInput } from "../connectors/hr/input.mjs";
-import { auditAwsLeavers, validateMapping } from "../connectors/aws/index.mjs";
+import { auditAwsLeavers, normalizeMapping } from "../connectors/aws/index.mjs";
 import { uploadLeaverReport } from "./leaver-upload.mjs";
 
 const run = promisify(execFile);
-const args = process.argv.slice(2);
-const upload = args.at(-1) === "--upload";
-if (upload) args.pop();
-const [hr, mappingPath, scopePath] = args;
-if (!hr || !mappingPath) throw Error("Supply the HR input and the reviewed employee-to-IAM-user JSON");
+const flags = new Set(process.argv.slice(2).filter((a) => a.startsWith("--")));
+const [hr, mappingPath, scopePath] = process.argv.slice(2).filter((a) => !a.startsWith("--"));
+if (!hr || !mappingPath) throw Error("Supply the HR input and the reviewed employee-to-AWS-identity JSON");
 const scope = await readHrInput(hr, scopePath);
-const mapping = validateMapping(JSON.parse(await readFile(mappingPath, "utf8")));
+const mapping = normalizeMapping(JSON.parse(await readFile(mappingPath, "utf8")));
 const aws = async (...a) => JSON.parse((await run("aws", [...a, "--output", "json"], { timeout: 120000, maxBuffer: 256 * 1024 * 1024 })).stdout || "{}");
+const firstLine = (e) => String(e.stderr || e.message).split("\n").find(Boolean)?.slice(0, 300) ?? "failed";
+const missing = (e) => /NoSuchEntity|ResourceNotFound|NoSuchBucketPolicy/.test(String(e.stderr ?? e.message));
 
 const errors = [];
+const leavers = scope.employees.filter((e) => e.status === "terminated" && mapping[e.id]).map((e) => mapping[e.id]);
+
 let details = null;
 try {
-  details = await aws("iam", "get-account-authorization-details", "--filter", "User");
+  details = await aws("iam", "get-account-authorization-details", "--filter", "User", "Role");
 } catch (e) {
-  errors.push("get-account-authorization-details failed: " + String(e.stderr || e.message).split("\n")[0].slice(0, 300));
+  errors.push("get-account-authorization-details failed: " + firstLine(e));
 }
-const leaverUsers = scope.employees
-  .filter((e) => e.status === "terminated" && mapping[e.id])
-  .map((e) => mapping[e.id])
-  .filter((u) => details?.UserDetailList?.some((x) => x.UserName === u));
 const credentials = new Map();
-for (const user of leaverUsers) {
+for (const { iamUser } of leavers) {
+  if (!iamUser || !details?.UserDetailList?.some((x) => x.UserName === iamUser)) continue;
   const entry = { keys: null, console: null };
-  try {
-    entry.keys = (await aws("iam", "list-access-keys", "--user-name", user)).AccessKeyMetadata ?? [];
-  } catch (e) {
-    errors.push("list-access-keys failed for one user");
-  }
-  try {
-    await aws("iam", "get-login-profile", "--user-name", user);
-    entry.console = true;
-  } catch (e) {
-    if (/NoSuchEntity/.test(String(e.stderr))) entry.console = false;
-    else errors.push("get-login-profile failed for one user");
-  }
-  credentials.set(user, entry);
+  try { entry.keys = (await aws("iam", "list-access-keys", "--user-name", iamUser)).AccessKeyMetadata ?? []; }
+  catch { errors.push("list-access-keys failed for one user"); }
+  try { await aws("iam", "get-login-profile", "--user-name", iamUser); entry.console = true; }
+  catch (e) { if (missing(e)) entry.console = false; else errors.push("get-login-profile failed for one user"); }
+  credentials.set(iamUser, entry);
 }
-const report = auditAwsLeavers(scope, { account: process.env.AWS_ACCOUNT_ID, mapping, details, credentials, errors });
-if (upload) console.error("Uploaded", await uploadLeaverReport(report));
+
+let buckets = null;
+const coverageExtra = {};
+if (flags.has("--s3")) {
+  buckets = new Map();
+  try {
+    const list = (await aws("s3api", "list-buckets")).Buckets ?? [];
+    coverageExtra.s3Complete = list.length <= 1000;
+    for (const { Name } of list.slice(0, 1000)) {
+      try { buckets.set(Name, JSON.parse((await aws("s3api", "get-bucket-policy", "--bucket", Name)).Policy)); }
+      catch (e) { buckets.set(Name, missing(e) ? {} : null); if (!missing(e)) coverageExtra.s3Complete = false; }
+    }
+  } catch (e) {
+    errors.push("list-buckets failed: " + firstLine(e));
+    buckets = null;
+  }
+}
+
+let sso = null;
+if (flags.has("--sso")) {
+  try {
+    const instance = (await aws("sso-admin", "list-instances")).Instances?.[0];
+    if (!instance) throw Error("No IAM Identity Center instance found");
+    const store = instance.IdentityStoreId, arn = instance.InstanceArn;
+    sso = new Map();
+    const groupNames = new Map();
+    const assignmentsFor = async (type, id, via) =>
+      ((await aws("sso-admin", "list-account-assignments-for-principal", "--instance-arn", arn, "--principal-id", id, "--principal-type", type)).AccountAssignments ?? [])
+        .map((a) => ({ account: a.AccountId, permissionSet: String(a.PermissionSetArn).split("/").pop(), via }));
+    for (const { ssoUser } of leavers) {
+      if (!ssoUser) continue;
+      try {
+        let userId;
+        try {
+          userId = (await aws("identitystore", "get-user-id", "--identity-store-id", store, "--alternate-identifier",
+            JSON.stringify({ UniqueAttribute: { AttributePath: "userName", AttributeValue: ssoUser } }))).UserId;
+        } catch (e) {
+          if (missing(e)) { sso.set(ssoUser, { exists: false, groups: [], assignments: [] }); continue; }
+          throw e;
+        }
+        const memberships = (await aws("identitystore", "list-group-memberships-for-member", "--identity-store-id", store,
+          "--member-id", JSON.stringify({ UserId: userId }))).GroupMemberships ?? [];
+        const groups = [];
+        const assignments = await assignmentsFor("USER", userId, null);
+        for (const m of memberships) {
+          if (!groupNames.has(m.GroupId))
+            groupNames.set(m.GroupId, (await aws("identitystore", "describe-group", "--identity-store-id", store, "--group-id", m.GroupId)).DisplayName ?? m.GroupId);
+          const name = groupNames.get(m.GroupId);
+          groups.push(name);
+          assignments.push(...(await assignmentsFor("GROUP", m.GroupId, name)));
+        }
+        sso.set(ssoUser, { exists: true, groups, assignments });
+      } catch (e) {
+        sso.set(ssoUser, null);
+        errors.push("Identity Center read failed for one user: " + firstLine(e));
+      }
+    }
+  } catch (e) {
+    errors.push("Identity Center: " + firstLine(e));
+    sso = null;
+  }
+}
+
+const report = auditAwsLeavers(scope, { account: process.env.AWS_ACCOUNT_ID, mapping, details, credentials, buckets, sso, errors, coverageExtra });
+if (flags.has("--upload")) console.error("Uploaded", await uploadLeaverReport(report));
 console.log(JSON.stringify(report, null, 2));
 process.exitCode = report.summary.retained ? 2 : report.summary.unknown ? 3 : 0;

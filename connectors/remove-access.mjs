@@ -1,3 +1,4 @@
+import { parseAccountKey } from "./aws/index.mjs";
 // Write actions run by the source-bound executor on the customer network, with
 // credentials that only the executor holds. Each action re-checks its target first and
 // does exactly one thing. They never delete users or data.
@@ -24,28 +25,81 @@ async function github(work, { token }, send) {
   const collab = await call("DELETE", `/orgs/${o}/outside_collaborators/${u}`);
   if (collab.status === 204) steps.push("removed outside collaborator access");
   else if (![404, 422].includes(collab.status)) throw Error("GitHub refused collaborator removal with HTTP " + collab.status);
+  // Pending repository invitations survive organization removal; cancel them too.
+  let page = 1;
+  for (;;) {
+    const res = await call("GET", `/orgs/${o}/repos?type=all&per_page=100&page=${page}`);
+    if (!res.ok) throw Error("GitHub repository list failed with HTTP " + res.status);
+    const repos = await res.json();
+    for (const repo of repos) {
+      const inv = await call("GET", `/repos/${o}/${encodeURIComponent(repo.name)}/invitations?per_page=100`);
+      if (!inv.ok) continue;
+      for (const i of await inv.json())
+        if (String(i.invitee?.login).toLowerCase() === user.toLowerCase()) {
+          const del = await call("DELETE", `/repos/${o}/${encodeURIComponent(repo.name)}/invitations/${i.id}`);
+          if (del.status === 204) steps.push("cancelled invitation to " + repo.name);
+        }
+    }
+    if (repos.length < 100 || page++ >= 30) break;
+  }
   return steps.length ? steps.join("; ") : "no access found at execution time";
 }
 
 async function aws(work, _creds, _send, run) {
   const account = work.source.replace(/^aws:/, "");
-  const user = work.account;
-  if (!/^\d{12}$/.test(account) || !/^[\w+=,.@-]{1,64}$/.test(user)) throw Error("Invalid AWS target");
+  const { iamUser, ssoUser } = parseAccountKey(work.account);
+  if (!/^\d{12}$/.test(account)) throw Error("Invalid AWS target");
+  if (iamUser !== undefined && !/^[\w+=,.@-]{1,64}$/.test(iamUser)) throw Error("Invalid IAM user");
+  if (ssoUser !== undefined && !/^[\w+=,.@-]{1,128}$/.test(ssoUser)) throw Error("Invalid Identity Center user");
   const identity = await run(["sts", "get-caller-identity"]);
   if (identity.Account !== account) throw Error("Executor credentials belong to a different AWS account");
+  const missing = (e) => /NoSuchEntity|ResourceNotFound/.test(String(e.stderr ?? e.message));
   const steps = [];
-  const keys = (await run(["iam", "list-access-keys", "--user-name", user])).AccessKeyMetadata ?? [];
-  for (const key of keys.filter((k) => k.Status === "Active")) {
-    await run(["iam", "update-access-key", "--user-name", user, "--access-key-id", key.AccessKeyId, "--status", "Inactive"]);
-    steps.push("deactivated access key …" + String(key.AccessKeyId).slice(-4));
+  if (iamUser) {
+    let keys = [];
+    try {
+      keys = (await run(["iam", "list-access-keys", "--user-name", iamUser])).AccessKeyMetadata ?? [];
+    } catch (e) {
+      if (!missing(e)) throw e;
+    }
+    for (const key of keys.filter((k) => k.Status === "Active")) {
+      await run(["iam", "update-access-key", "--user-name", iamUser, "--access-key-id", key.AccessKeyId, "--status", "Inactive"]);
+      steps.push("deactivated access key …" + String(key.AccessKeyId).slice(-4));
+    }
+    try {
+      await run(["iam", "delete-login-profile", "--user-name", iamUser]);
+      steps.push("removed console password");
+    } catch (e) {
+      if (!missing(e)) throw e;
+    }
   }
-  try {
-    await run(["iam", "delete-login-profile", "--user-name", user]);
-    steps.push("removed console password");
-  } catch (e) {
-    if (!/NoSuchEntity/.test(String(e.stderr ?? e.message))) throw e;
+  if (ssoUser) {
+    const instance = (await run(["sso-admin", "list-instances"])).Instances?.[0];
+    if (!instance) throw Error("No IAM Identity Center instance found");
+    let userId;
+    try {
+      userId = (await run(["identitystore", "get-user-id", "--identity-store-id", instance.IdentityStoreId, "--alternate-identifier",
+        JSON.stringify({ UniqueAttribute: { AttributePath: "userName", AttributeValue: ssoUser } })])).UserId;
+    } catch (e) {
+      if (!missing(e)) throw e;
+    }
+    if (userId) {
+      const direct = (await run(["sso-admin", "list-account-assignments-for-principal", "--instance-arn", instance.InstanceArn,
+        "--principal-id", userId, "--principal-type", "USER"])).AccountAssignments ?? [];
+      for (const a of direct) {
+        await run(["sso-admin", "delete-account-assignment", "--instance-arn", instance.InstanceArn, "--target-id", a.AccountId,
+          "--target-type", "AWS_ACCOUNT", "--permission-set-arn", a.PermissionSetArn, "--principal-type", "USER", "--principal-id", userId]);
+        steps.push("removed SSO assignment to account " + a.AccountId);
+      }
+      const memberships = (await run(["identitystore", "list-group-memberships-for-member", "--identity-store-id", instance.IdentityStoreId,
+        "--member-id", JSON.stringify({ UserId: userId })])).GroupMemberships ?? [];
+      for (const m of memberships) {
+        await run(["identitystore", "delete-group-membership", "--identity-store-id", instance.IdentityStoreId, "--membership-id", m.MembershipId]);
+        steps.push("removed from an Identity Center group");
+      }
+    }
   }
-  return steps.length ? steps.join("; ") : "no active credentials found at execution time";
+  return steps.length ? steps.join("; ") : "no active credentials or assignments found at execution time";
 }
 
 async function entra(work, { token }, send) {

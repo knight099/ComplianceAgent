@@ -1,4 +1,4 @@
-// Usage: GITHUB_ORG=acme GITHUB_TOKEN=... node relay/github-access.mjs hr-scope.json github-logins.json [hr.csv scope] [--upload]
+// Usage: GITHUB_ORG=acme GITHUB_TOKEN=... node relay/github-access.mjs hr-scope.json github-logins.json [hr.csv scope] [--repos] [--upload]
 // Prints a JSON report of GitHub access still held by employees HR marks as terminated.
 import { readFile } from "node:fs/promises";
 import { readHrInput } from "../connectors/hr/input.mjs";
@@ -6,8 +6,9 @@ import { auditGithubLeavers } from "../connectors/github/index.mjs";
 import { uploadLeaverReport } from "./leaver-upload.mjs";
 
 const args = process.argv.slice(2);
-const upload = args.at(-1) === "--upload";
-if (upload) args.pop();
+const upload = args.includes("--upload");
+const repos = args.includes("--repos");
+for (const flag of ["--upload", "--repos"]) if (args.includes(flag)) args.splice(args.indexOf(flag), 1);
 const [hr, mappingPath, scopePath] = args;
 if (!hr || !mappingPath)
   throw Error("Supply the HR input, the reviewed employee-to-GitHub-login JSON, and a scope file for CSV input");
@@ -17,6 +18,7 @@ const report = await auditGithubLeavers(scope, {
   org: process.env.GITHUB_ORG,
   token: process.env.GITHUB_TOKEN,
   mapping,
+  repos,
 });
 if (upload) console.error("Uploaded", await uploadLeaverReport(report));
 console.log(JSON.stringify(report, null, 2));

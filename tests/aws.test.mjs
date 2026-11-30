@@ -48,3 +48,56 @@ test("failed IAM read makes every mapped leaver UNKNOWN", () => {
   assert.throws(() => validateMapping({ a: "x", b: "x" }), /two employees/);
   assert.throws(() => auditAwsLeavers(scope, { account: "12", mapping, details, credentials }), /account/);
 });
+
+test("Identity Center, assumable roles and S3 bucket policies", async () => {
+  const { auditAwsLeavers, parseAccountKey } = await import("../connectors/aws/index.mjs");
+  const arn = "arn:aws:iam::123456789012:user/jordan.lee";
+  const scope2 = { employees: [{ id: "E1", status: "terminated" }, { id: "E2", status: "terminated" }, { id: "E3", status: "terminated" }] };
+  const mapping2 = { E1: { iamUser: "jordan.lee", ssoUser: "jordan@corp" }, E2: { ssoUser: "sam@corp" }, E3: { ssoUser: "gone@corp" } };
+  const details2 = {
+    UserDetailList: [{ UserName: "jordan.lee", Arn: arn }],
+    RoleDetailList: [
+      { RoleName: "PayrollAdmin", AssumeRolePolicyDocument: encodeURIComponent(JSON.stringify({ Statement: [{ Effect: "Allow", Principal: { AWS: arn } }] })) },
+      { RoleName: "Other", AssumeRolePolicyDocument: { Statement: [{ Effect: "Allow", Principal: { AWS: "arn:aws:iam::123456789012:root" } }] } },
+    ],
+  };
+  const buckets = new Map([["payroll-exports", { Statement: [{ Effect: "Allow", Principal: { AWS: [arn] } }] }], ["public-site", {}]]);
+  const sso = new Map([
+    ["jordan@corp", { exists: true, groups: ["Finance"], assignments: [{ account: "123456789012", permissionSet: "ReadOnly", via: "Finance" }] }],
+    ["sam@corp", { exists: true, groups: [], assignments: [] }],
+    ["gone@corp", { exists: false, groups: [], assignments: [] }],
+  ]);
+  const credentials2 = new Map([["jordan.lee", { keys: [], console: false }]]);
+  const r = auditAwsLeavers(scope2, { account: "123456789012", mapping: mapping2, details: details2, credentials: credentials2, buckets, sso });
+  validateLeaverReport(r);
+  const by = Object.fromEntries(r.results.map((x) => [x.employeeId, x]));
+  assert.equal(by.E1.decision, "ACCESS_RETAINED", "SSO assignment alone keeps access");
+  assert.equal(by.E1.account, "iam/jordan.lee+sso/jordan@corp");
+  assert.deepEqual(by.E1.paths, ["SSO access to account 123456789012 as ReadOnly via group Finance", "Can assume role PayrollAdmin", "Named in S3 bucket policy payroll-exports", "Identity Center group Finance"]);
+  assert.equal(by.E2.decision, "NO_ACCESS");
+  assert.match(by.E2.notes[0], /still exists/);
+  assert.equal(by.E3.decision, "NO_ACCESS");
+  assert.equal(r.coverage.identityCenter, true);
+  const unchecked = auditAwsLeavers(scope2, { account: "123456789012", mapping: mapping2, details: details2, credentials: credentials2 });
+  assert.equal(unchecked.results.find((x) => x.employeeId === "E2").decision, "UNKNOWN", "SSO users are never cleared without checking Identity Center");
+  assert.deepEqual(parseAccountKey("iam/a+sso/b@c"), { iamUser: "a", ssoUser: "b@c" });
+  assert.deepEqual(parseAccountKey("legacy.user"), { iamUser: "legacy.user" });
+});
+
+test("executor removes Identity Center assignments and group memberships, never the user", async () => {
+  const { executeRemoval } = await import("../connectors/remove-access.mjs");
+  const ran = [];
+  const run = async (args) => {
+    ran.push(args.slice(0, 2).join(" "));
+    if (args[1] === "get-caller-identity") return { Account: "123456789012" };
+    if (args[1] === "list-instances") return { Instances: [{ IdentityStoreId: "d-1", InstanceArn: "arn:sso:1" }] };
+    if (args[1] === "get-user-id") return { UserId: "u-1" };
+    if (args[1] === "list-account-assignments-for-principal") return { AccountAssignments: [{ AccountId: "123456789012", PermissionSetArn: "arn:ps/ReadOnly" }] };
+    if (args[1] === "list-group-memberships-for-member") return { GroupMemberships: [{ MembershipId: "m-1" }] };
+    return {};
+  };
+  const detail = await executeRemoval({ action: "aws.disable_credentials", source: "aws:123456789012", account: "sso/jordan@corp" }, {}, { run });
+  assert.equal(detail, "removed SSO assignment to account 123456789012; removed from an Identity Center group");
+  assert.ok(ran.includes("sso-admin delete-account-assignment") && ran.includes("identitystore delete-group-membership"));
+  assert.ok(!ran.some((r) => /delete-user/.test(r)));
+});

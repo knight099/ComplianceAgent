@@ -54,13 +54,13 @@ export function validateMapping(mapping) {
   return mapping;
 }
 
-export async function auditGithubLeavers(scope, { org, token, mapping }, send = fetch) {
+export async function auditGithubLeavers(scope, { org, token, mapping, repos = false, maxRepos = 3000 }, send = fetch) {
   if (!/^[a-z\d](?:[a-z\d-]{0,38})$/i.test(org ?? "")) throw Error("Invalid GitHub organization");
   if (!token) throw Error("Configure GITHUB_TOKEN");
   validateMapping(mapping);
   const leavers = scope.employees.filter((e) => e.status === "terminated");
   const observedAt = new Date().toISOString();
-  const coverage = { members: false, outsideCollaborators: false, invitations: false, teams: false };
+  const coverage = { members: false, outsideCollaborators: false, invitations: false, teams: false, ...(repos ? { repositories: false } : {}) };
   const access = new Map(); // login -> [paths]
   const add = (login, path) => {
     if (!login) return;
@@ -102,7 +102,26 @@ export async function auditGithubLeavers(scope, { org, token, mapping }, send = 
     }
   });
 
-  const complete = coverage.members && coverage.outsideCollaborators;
+  // Repository level: direct collaborators and pending repository invitations.
+  if (repos)
+    await step("repositories", async () => {
+      const list = await readAll(`/orgs/${o}/repos?type=all`, token, send);
+      if (list.length > maxRepos) throw Error("More than " + maxRepos + " repositories; checked none");
+      for (const repo of list) {
+        if (typeof repo?.name !== "string") throw Error("Invalid repository record");
+        const r = encodeURIComponent(repo.name);
+        for (const row of await readAll(`/repos/${o}/${r}/collaborators?affiliation=direct`, token, send)) {
+          const login = loginOf(row);
+          if (leaverLogins.has(login)) add(login, "Direct " + (row.role_name ?? "access") + " on repository " + repo.name);
+        }
+        for (const inv of await readAll(`/repos/${o}/${r}/invitations`, token, send)) {
+          const login = loginOf(inv.invitee);
+          if (leaverLogins.has(login)) add(login, "Pending invitation to repository " + repo.name);
+        }
+      }
+    });
+
+  const complete = coverage.members && coverage.outsideCollaborators && (!repos || coverage.repositories);
   const results = leavers.map((employee) => {
     const login = mapping[employee.id];
     const base = { employeeId: employee.id };

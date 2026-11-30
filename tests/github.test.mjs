@@ -70,3 +70,24 @@ test("rejects continuation links to other hosts and bad mappings", async () => {
   assert.throws(() => validateMapping({ A: "same", B: "SAME" }), /two employees/);
   assert.throws(() => validateMapping({ A: "bad login!" }), /Invalid/);
 });
+
+test("repository-level access and invitations are reported when --repos is used", async () => {
+  const repoPages = {
+    ...pages,
+    "/orgs/acme/repos": [[{ name: "payroll" }, { name: "site" }]],
+    "/repos/acme/payroll/collaborators": [[{ login: "sam-old", role_name: "admin" }]],
+    "/repos/acme/payroll/invitations": [[]],
+    "/repos/acme/site/collaborators": [[]],
+    "/repos/acme/site/invitations": [[{ invitee: { login: "jordan-lee" } }]],
+  };
+  const { send } = fake(repoPages);
+  const report = await auditGithubLeavers(scope, { org: "acme", token: "t", mapping, repos: true }, send);
+  const by = Object.fromEntries(report.results.map((r) => [r.employeeId, r]));
+  assert.deepEqual(by.E2.paths, ["Direct admin on repository payroll"]);
+  assert.ok(by.E1.paths.includes("Pending invitation to repository site"));
+  assert.equal(report.coverage.repositories, true);
+  const broken = fake(repoPages, { "/repos/acme/site/collaborators": 403 });
+  const partial = await auditGithubLeavers(scope, { org: "acme", token: "t", mapping, repos: true }, broken.send);
+  assert.equal(Object.fromEntries(partial.results.map((r) => [r.employeeId, r])).E2.decision, "ACCESS_RETAINED", "evidence found before the failure still counts");
+  assert.equal(partial.coverage.repositories, false);
+});

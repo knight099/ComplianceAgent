@@ -28,7 +28,8 @@ Status of `main` on 30 November 2026, mapped onto the target architecture. For w
 | Cloud / SaaS | GitHub leaver access (org members, outside collaborators, invitations, teams), uploaded to Operations | Fixture-tested | `connectors/github`, `relay/github-access.mjs --upload` |
 | Cloud / SaaS | AWS IAM leaver access (IAM users, active access keys, console passwords, groups, policies), uploaded to Operations | Fixture-tested | `connectors/aws`, `relay/aws-access.mjs --upload` |
 | Cloud / SaaS | Trivy, Prowler scan results | Import only | `scripts/evidence.mjs` |
-| Cloud / SaaS | AWS IAM Identity Center (SSO) users, IAM roles, S3 bucket policies | Not started | |
+| Cloud / SaaS | AWS IAM Identity Center (SSO) assignments and groups, assumable IAM roles, S3 bucket policies, SSO removal | Built, tested with simulated AWS CLI output | `relay/aws-access.mjs --sso --s3` |
+| Cloud / SaaS | GitHub per-repository direct access and pending repository invitations, invitation cancellation on removal | Built, tested with simulated GitHub API | `relay/github-access.mjs --repos` |
 | Cloud / SaaS | Microsoft 365: files shared with "Anyone with the link", personal data inside them (read on the relay), two-person link removal and re-scan verification | Built, tested with a simulated Graph API | `connectors/m365`, `relay/m365-sharing.mjs --upload`, Operations → Files shared with anyone |
 | Endpoints | Microsoft Intune (encryption, check-in) | Fixture-tested | `connectors/intune` |
 | Endpoints | Windows collector (local admins, BitLocker) | Live | `collectors/windows.ps1` |

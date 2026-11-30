@@ -174,12 +174,12 @@ The **AI activity log** shows how many values were masked in each request.
 Create a GitHub token that can read organization membership: a fine-grained token or GitHub App with **Members: read**, or a classic token with `read:org`. Prepare a reviewed JSON file that maps employee IDs to GitHub logins, for example `{"EMP104":"jordan-lee"}`. A login mapped to two employees is rejected.
 
 ```sh
-GITHUB_ORG=your-org GITHUB_TOKEN=... node relay/github-access.mjs /secure/hr-scope.json /secure/github-logins.json > /secure/github-leavers.json
+GITHUB_ORG=your-org GITHUB_TOKEN=... node relay/github-access.mjs /secure/hr-scope.json /secure/github-logins.json --repos > /secure/github-leavers.json
 ```
 
 For an HR CSV, add its scope file as the third argument. For each employee HR marks as terminated, the report shows one of these decisions:
 
-- **ACCESS_RETAINED**, listing each path: organization member, outside collaborator, pending invitation or team.
+- **ACCESS_RETAINED**, listing each path: organization member, outside collaborator, pending invitation or team. With `--repos`, it also lists direct access and pending invitations on each repository (up to 3,000 repositories; the token also needs repository read access).
 - **NO_ACCESS**.
 - **UNKNOWN**: no reviewed mapping, or GitHub could not be read completely.
 
@@ -187,21 +187,32 @@ The exit code is `2` when access is retained and `3` when anything is unknown, s
 
 Add `--upload` as the last argument to send the report to ComplyOS with the relay's `CONTROL_URL` and `RELAY_TOKEN`. It then appears in **Operations → Leaver access in other systems**, and the incident investigator takes it into account.
 
-## Check AWS IAM access for people who have left
+## Check AWS access for people who have left
 
-On the relay host, install the AWS CLI and sign in with a read-only identity (profile, SSO or role) that allows `iam:GetAccountAuthorizationDetails`, `iam:ListAccessKeys` and `iam:GetLoginProfile`. Prepare a reviewed JSON file that maps employee IDs to IAM user names, for example `{"EMP104":"jordan.lee"}`.
+On the relay host, install the AWS CLI and sign in with a read-only identity (profile, SSO or role). Prepare a reviewed JSON file that maps employee IDs to their AWS identities. A plain string is an IAM user. Use an object to add the IAM Identity Center (SSO) user name:
+
+```json
+{"EMP104": {"iamUser": "jordan.lee", "ssoUser": "jordan.lee@corp.example"}, "EMP220": "sam.p"}
+```
 
 ```sh
-AWS_ACCOUNT_ID=123456789012 node relay/aws-access.mjs /secure/hr-scope.json /secure/iam-users.json --upload
+AWS_ACCOUNT_ID=123456789012 node relay/aws-access.mjs /secure/hr-scope.json /secure/aws-identities.json --sso --s3 --upload
 ```
+
+| Checked | Needs | Counts as access |
+| --- | --- | --- |
+| IAM users | `iam:GetAccountAuthorizationDetails`, `iam:ListAccessKeys`, `iam:GetLoginProfile` | Active access key or console password |
+| IAM roles the user can assume (trust policies) | same | Listed with the user's permissions |
+| `--sso` IAM Identity Center | `sso:ListInstances`, `sso:ListAccountAssignmentsForPrincipal`, `identitystore:GetUserId`, `identitystore:ListGroupMembershipsForMember`, `identitystore:DescribeGroup` | Any account assignment, direct or through a group |
+| `--s3` bucket policies naming the user | `s3:ListAllMyBuckets`, `s3:GetBucketPolicy` | Listed with the user's permissions (first 1,000 buckets) |
 
 For each employee HR marks as terminated:
 
-- **ACCESS_RETAINED** means the IAM user has an active access key or a console password. The report lists those, plus the user's groups and policies. Only the last four characters of a key ID are stored.
-- **NO_ACCESS** means there is no IAM user, or the user has no active credentials. A user left behind without credentials is noted for clean-up.
-- **UNKNOWN** means there is no mapping, or IAM or the user's credentials could not be read.
+- **ACCESS_RETAINED** means active IAM credentials or a single sign-on (SSO) assignment. The report lists them, with the groups, policies, assumable roles and bucket policies behind them. Only the last four characters of key IDs are stored.
+- **NO_ACCESS** means no identity remains, or identities remain without credentials or assignments (noted for clean-up).
+- **UNKNOWN** means there is no mapping, something could not be read, or an SSO user was mapped but `--sso` was not used.
 
-IAM Identity Center (SSO) users and roles are not covered yet. The report marks this under `coverage.identityCenter`.
+The AWS removal action deactivates the IAM user's active keys, removes the console password, deletes the user's direct Identity Center account assignments and removes them from Identity Center groups. It never deletes users. The executor additionally needs `iam:UpdateAccessKey`, `iam:DeleteLoginProfile`, `sso:DeleteAccountAssignment`, `identitystore:DeleteGroupMembership` and `sts:GetCallerIdentity`.
 
 ## Check Entra ID accounts for people who have left
 

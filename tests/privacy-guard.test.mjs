@@ -82,7 +82,7 @@ test("investigator: planted SQL, AWS and GitHub data never reaches the model", a
           reason: "role owned by " + c.email + " from " + c.ip, observations: [] } } },
     otherSystems: [
       { system: "github", decision: "ACCESS_RETAINED", account: c.githubLogin, paths: ["Team " + c.name, "token " + c.githubToken], observedAt: "2026-11-30T00:00:00Z", reason: null },
-      { system: "aws", decision: "ACCESS_RETAINED", account: c.iamUser, paths: ["Account " + c.awsAccount, "Key " + c.awsKey, "Policy " + c.dbPassword], observedAt: "2026-11-30T00:00:00Z", reason: c.jwt },
+      { system: "aws", decision: "ACCESS_RETAINED", account: c.iamUser, paths: ["Account " + c.awsAccount, "Key " + c.awsKey, "Policy " + c.dbPassword, "SSO access to account " + c.awsAccount + " as " + c.name, "Can assume role " + c.name, "Named in S3 bucket policy " + c.iamUser], observedAt: "2026-11-30T00:00:00Z", reason: c.jwt },
     ],
   };
   const tools = ["get_incident", "get_access_evidence", "get_identity_evidence", "get_policy", "get_other_system_access", "list_actions"];

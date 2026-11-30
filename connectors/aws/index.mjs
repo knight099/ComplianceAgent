@@ -7,50 +7,115 @@
 // SSO, assumed roles and MFA are handled by the AWS CLI configuration.
 import { format, summarize } from "../../lib/leaver-access-contract.mjs";
 
-export function validateMapping(mapping) {
+// Mapping values: "iam.user" or {"iamUser": "iam.user", "ssoUser": "identity-center-user"}.
+export function normalizeMapping(mapping) {
   if (!mapping || typeof mapping !== "object" || Array.isArray(mapping))
-    throw Error("Supply a JSON object mapping employee IDs to IAM user names");
+    throw Error("Supply a JSON object mapping employee IDs to AWS identities");
+  const out = {};
   const seen = new Set();
-  for (const [employee, user] of Object.entries(mapping)) {
-    if (typeof user !== "string" || !/^[\w+=,.@-]{1,64}$/.test(user)) throw Error("Invalid IAM user name for " + employee);
-    if (seen.has(user)) throw Error("IAM user " + user + " is mapped to two employees");
-    seen.add(user);
+  for (const [employee, value] of Object.entries(mapping)) {
+    const entry = typeof value === "string" ? { iamUser: value } : value;
+    if (!entry || typeof entry !== "object") throw Error("Invalid AWS mapping for " + employee);
+    const { iamUser, ssoUser } = entry;
+    if (iamUser !== undefined && (typeof iamUser !== "string" || !/^[\w+=,.@-]{1,64}$/.test(iamUser)))
+      throw Error("Invalid IAM user name for " + employee);
+    if (ssoUser !== undefined && (typeof ssoUser !== "string" || !/^[\w+=,.@-]{1,128}$/.test(ssoUser)))
+      throw Error("Invalid Identity Center user name for " + employee);
+    if (!iamUser && !ssoUser) throw Error("Mapping for " + employee + " names no AWS identity");
+    for (const key of [iamUser && "iam/" + iamUser, ssoUser && "sso/" + ssoUser].filter(Boolean)) {
+      if (seen.has(key)) throw Error(key.slice(4) + " is mapped to two employees");
+      seen.add(key);
+    }
+    out[employee] = { iamUser, ssoUser };
   }
-  return mapping;
+  return out;
+}
+export const validateMapping = normalizeMapping;
+
+// "iam/<user>", "sso/<user>" or both joined with "+"; parsed again by the executor.
+export function accountKey({ iamUser, ssoUser }) {
+  return [iamUser && "iam/" + iamUser, ssoUser && "sso/" + ssoUser].filter(Boolean).join("+");
+}
+export function parseAccountKey(key) {
+  const out = {};
+  for (const part of String(key).split("+")) {
+    if (part.startsWith("iam/")) out.iamUser = part.slice(4);
+    else if (part.startsWith("sso/")) out.ssoUser = part.slice(4);
+    else if (/^[\w+=,.@-]{1,64}$/.test(part)) out.iamUser = part; // reports before Identity Center support
+    else throw Error("Invalid AWS account reference");
+  }
+  return out;
 }
 
-// details: parsed get-account-authorization-details output or null if it failed.
-// credentials: Map userName -> {keys: [{AccessKeyId, Status, CreateDate}] | null, console: true|false|null}
-export function auditAwsLeavers(scope, { account, mapping, details, credentials, errors = [] }) {
-  validateMapping(mapping);
+const principalsOf = (doc) => {
+  try {
+    const d = typeof doc === "string" ? JSON.parse(decodeURIComponent(doc)) : doc;
+    return (Array.isArray(d?.Statement) ? d.Statement : [d?.Statement])
+      .filter((st) => st && st.Effect === "Allow")
+      .flatMap((st) => [st.Principal?.AWS ?? []].flat());
+  } catch {
+    return [];
+  }
+};
+
+// details: get-account-authorization-details output (users and roles) or null if it failed.
+// credentials: Map userName -> {keys: [...] | null, console: true|false|null}
+// buckets: Map bucketName -> policy document | null (unreadable), or null when S3 was not checked.
+// sso: Map ssoUser -> {exists, groups: [name], assignments: [{account, permissionSet, via}]} | null (unreadable),
+//      or null when Identity Center was not checked.
+export function auditAwsLeavers(scope, { account, mapping, details, credentials, buckets = null, sso = null, errors = [], coverageExtra = {} }) {
+  const map = normalizeMapping(mapping);
   if (!/^\d{12}$/.test(account ?? "")) throw Error("Invalid AWS account ID");
   const leavers = scope.employees.filter((e) => e.status === "terminated");
   const users = details ? new Map((details.UserDetailList ?? []).map((u) => [u.UserName, u])) : null;
+  const roles = details?.RoleDetailList ?? [];
   const results = leavers.map((employee) => {
     const base = { employeeId: employee.id };
-    const name = mapping[employee.id];
-    if (!name) return { ...base, decision: "UNKNOWN", reason: "No reviewed IAM user mapping" };
-    if (!users) return { ...base, account: name, decision: "UNKNOWN", reason: "IAM users could not be read" };
-    const user = users.get(name);
-    if (!user) return { ...base, account: name, decision: "NO_ACCESS" };
-    const cred = credentials.get(name) ?? { keys: null, console: null };
-    const paths = [];
-    for (const key of cred.keys ?? [])
-      if (key.Status === "Active") paths.push("Active access key …" + String(key.AccessKeyId).slice(-4));
-    if (cred.console === true) paths.push("Console password");
-    const permissions = [
-      ...(user.GroupList ?? []).map((g) => "Group " + g),
-      ...(user.AttachedManagedPolicies ?? []).map((p) => "Policy " + p.PolicyName),
-      ...(user.UserPolicyList ?? []).map((p) => "Inline policy " + p.PolicyName),
-    ];
-    if (paths.length) return { ...base, account: name, decision: "ACCESS_RETAINED", paths: [...paths, ...permissions] };
-    if (cred.keys === null || cred.console === null)
-      return { ...base, account: name, decision: "UNKNOWN", reason: "Could not read this user's credentials" };
+    const ids = map[employee.id];
+    if (!ids) return { ...base, decision: "UNKNOWN", reason: "No reviewed AWS identity mapping" };
+    const key = accountKey(ids);
+    const retained = [];
+    const permissions = [];
+    const unknown = [];
+    let anything = false;
+    if (ids.iamUser) {
+      if (!users) unknown.push("IAM users could not be read");
+      else {
+        const user = users.get(ids.iamUser);
+        if (user) {
+          anything = true;
+          const arn = user.Arn ?? `arn:aws:iam::${account}:user/${ids.iamUser}`;
+          const cred = credentials.get(ids.iamUser) ?? { keys: null, console: null };
+          for (const k of cred.keys ?? []) if (k.Status === "Active") retained.push("Active access key …" + String(k.AccessKeyId).slice(-4));
+          if (cred.console === true) retained.push("Console password");
+          if (cred.keys === null || cred.console === null) unknown.push("Could not read the IAM user's credentials");
+          permissions.push(
+            ...(user.GroupList ?? []).map((g) => "Group " + g),
+            ...(user.AttachedManagedPolicies ?? []).map((p) => "Policy " + p.PolicyName),
+            ...(user.UserPolicyList ?? []).map((p) => "Inline policy " + p.PolicyName),
+            ...roles.filter((r) => principalsOf(r.AssumeRolePolicyDocument).includes(arn)).map((r) => "Can assume role " + r.RoleName),
+          );
+          if (buckets) for (const [bucket, policy] of buckets) if (policy && principalsOf(policy).includes(arn)) permissions.push("Named in S3 bucket policy " + bucket);
+        }
+      }
+    }
+    if (ids.ssoUser) {
+      if (!sso) unknown.push("Identity Center was not checked");
+      else {
+        const u = sso.get(ids.ssoUser);
+        if (u === null || u === undefined) unknown.push("Identity Center user could not be read");
+        else if (u.exists) {
+          anything = true;
+          for (const a of u.assignments) retained.push("SSO access to account " + a.account + " as " + a.permissionSet + (a.via ? " via group " + a.via : ""));
+          permissions.push(...u.groups.map((g) => "Identity Center group " + g));
+        }
+      }
+    }
+    if (retained.length) return { ...base, account: key, decision: "ACCESS_RETAINED", paths: [...retained, ...permissions] };
+    if (unknown.length) return { ...base, account: key, decision: "UNKNOWN", reason: unknown.join("; ") };
     return {
-      ...base,
-      account: name,
-      decision: "NO_ACCESS",
-      notes: ["IAM user still exists without active credentials" + (permissions.length ? " (" + permissions.length + " permissions attached)" : "")],
+      ...base, account: key, decision: "NO_ACCESS",
+      ...(anything ? { notes: ["AWS identity still exists without active credentials or account assignments" + (permissions.length ? " (" + permissions.length + " permissions attached)" : "")] } : {}),
     };
   });
   return {
@@ -62,7 +127,9 @@ export function auditAwsLeavers(scope, { account, mapping, details, credentials,
     coverage: {
       iamUsers: Boolean(details),
       credentials: [...credentials.values()].every((c) => c.keys !== null && c.console !== null),
-      identityCenter: false,
+      identityCenter: sso !== null,
+      s3BucketPolicies: buckets !== null,
+      ...coverageExtra,
     },
     errors,
     summary: summarize(results),

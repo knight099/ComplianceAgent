@@ -9,6 +9,8 @@ function http(routes) {
   const send = async (url, init) => {
     const key = init.method + " " + url.pathname;
     calls.push(key);
+    if (key === "GET /orgs/acme/repos") return Response.json(routes.repos ?? []);
+    if (key.startsWith("GET /repos/acme/") && key.endsWith("/invitations")) return Response.json(routes.invitations ?? []);
     const status = routes[key] ?? 404;
     return new Response(status === 204 ? null : "{}", { status });
   };
@@ -19,6 +21,8 @@ test("GitHub: removes membership and collaborator access, tolerates already-remo
   const work = { action: "github.remove_member", source: "github:acme", account: "jordan-lee" };
   const a = http({ "GET /orgs/acme/memberships/jordan-lee": 200, "DELETE /orgs/acme/members/jordan-lee": 204, "DELETE /orgs/acme/outside_collaborators/jordan-lee": 404 });
   assert.match(await executeRemoval(work, { token: "t" }, { send: a.send }), /removed organization membership/);
+  const withInvite = http({ repos: [{ name: "payroll" }], invitations: [{ id: 7, invitee: { login: "Jordan-Lee" } }], "DELETE /repos/acme/payroll/invitations/7": 204 });
+  assert.equal(await executeRemoval(work, { token: "t" }, { send: withInvite.send }), "cancelled invitation to payroll");
   const b = http({});
   assert.equal(await executeRemoval(work, { token: "t" }, { send: b.send }), "no access found at execution time");
   assert.ok(!b.calls.some((c) => c.startsWith("DELETE /orgs/acme/members")), "no delete when not a member");
