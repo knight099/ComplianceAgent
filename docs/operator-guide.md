@@ -283,6 +283,36 @@ The review reads text, CSV, JSON, Markdown, HTML, Word, Excel, PowerPoint and Op
 
 **Fix a public link.** Click **Request link removal**. A second approver approves. An executor with a Graph token that has `Files.ReadWrite.All` (`M365_ACCESS_TOKEN`, source `m365:<tenant>`) reads the file's current permissions and deletes only its **Anyone** links. People and groups with direct access keep it. The fix is marked *Fixed and verified* only when the next **complete** review no longer finds a public link on the file. A partial review cannot verify a fix. Set `RECHECK_COMMAND="node relay/m365-sharing.mjs --upload"` and `RECHECK_M365_ACCESS_TOKEN` on the executor to re-scan automatically after each fix.
 
+## Issue a signed audit report for auditors
+
+In **Reports**, click **Generate signed PDF**. The report covers:
+
+- a summary;
+- open access for each person, across PostgreSQL, GitHub, AWS and Entra ID;
+- the removal log: who requested each removal, who approved it, when it was executed, the result and the evidence that verified it;
+- Microsoft 365 files shared with anyone;
+- laptop scan counts;
+- coverage gaps, so unknown results are shown rather than hidden;
+- AI use, including how many values were masked;
+- an evidence index giving the SHA-256 ID of every stored collection.
+
+Each PDF is signed with Ed25519 and recorded in an append-only report register. The register lists who issued each report and when.
+
+**Verifying a report.**
+
+- In the app: choose **Verify a report PDF**. The result says whether the file is an unchanged report issued by this installation.
+- Offline, for example by an external auditor: download the report's signature (**Report register → Signature**, or `GET /api/v1/reports/audit?id=<id>&format=signature`) and the public key (**Download public key**, `GET /api/v1/reports/signing-key?format=pem`). Then run:
+
+  ```sh
+  node scripts/verify-report.mjs report.pdf signature.json complyos-report-key.pem
+  ```
+
+  Changing even one byte of the PDF makes verification fail.
+
+**Signing key.** By default, a key is created once in the app's data volume (`/app/.data/report-signing-key.pem`) and included in backups. For production, create an Ed25519 key (`openssl genpkey -algorithm ed25519 -out report-key.pem`), keep it in your secrets manager, mount it into the app and set `REPORT_SIGNING_KEY_FILE`. Give auditors the public key or its key ID out of band.
+
+API: `POST /api/v1/reports/audit` returns the PDF, with `X-Report-Id`, `X-Report-Sha256` and `X-Report-Signature` headers. `GET /api/v1/reports/audit` returns the register. `POST /api/v1/reports/verify` checks an uploaded PDF.
+
 ## Health checks and upgrades
 
 `GET /api/health` needs no sign-in. It returns `{"status":"ok","database":"ok"}` with status 200 when the app can reach PostgreSQL, and 503 otherwise. Point your load balancer or uptime monitor at it. The Docker image uses it as its container health check.

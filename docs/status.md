@@ -75,7 +75,7 @@ Status of `main` on 30 November 2026, mapped onto the target architecture. For w
 | --- | --- | --- |
 | Detect and explain | PostgreSQL findings with grant paths, HR and Entra evidence, policy and exception shown in Operations. | Findings for other systems in the same view. |
 | Approve and fix | Evidence-bound proposal, second-person approval, queued execution, receipts, retry. | Actions for Entra, AWS, GitHub, Microsoft 365. Approval expiry. Durable workflow engine. |
-| Verify and report | Independent recheck, overdue alerts, assessment comparison, JSON report and reconciliation export. | Signed PDF report for auditors. Mapping to SOC 2, ISO 27001, DPDP. |
+| Verify and report | Independent recheck, overdue alerts, assessment comparison, JSON export, and a signed PDF audit report (Ed25519) with an evidence index, report register and in-app and offline verification. | Mapping to SOC 2, ISO 27001, DPDP. |
 
 ## Platform
 

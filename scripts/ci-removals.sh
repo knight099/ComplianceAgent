@@ -50,4 +50,19 @@ as alice "$alice" "$base/api/v1/sharing-reviews" | jq -e '.[0].summary.withPerso
 fix=$(as alice "$alice" -H 'Content-Type: application/json' -d '{"op":"propose_sharing","source":"m365:contoso","driveId":"d1","itemId":"f1"}' "$base/api/v1/access-removals" | jq -r .id)
 as bob "$bob" -H 'Content-Type: application/json' -d "{\"op\":\"approve\",\"id\":\"$fix\"}" "$base/api/v1/access-removals" | jq -e '.state == "approved"'
 echo "Microsoft 365 fix approved; executor for m365 is a separate identity and is exercised in the integration test"
+# Signed audit report: issue, verify in the app, detect tampering, verify offline.
+work=$(mktemp -d)
+curl -fsS -u "alice:$alice" -X POST -D "$work/headers" -o "$work/report.pdf" "$base/api/v1/reports/audit"
+head -c 8 "$work/report.pdf" | grep -q '%PDF-1.4'
+report_id=$(grep -i '^x-report-id:' "$work/headers" | tr -d '\r' | awk '{print $2}')
+as alice "$alice" -H 'Content-Type: application/pdf' --data-binary "@$work/report.pdf" "$base/api/v1/reports/verify" | jq -e --arg id "$report_id" '.valid and .id == $id and .issuedBy == "alice"'
+cp "$work/report.pdf" "$work/tampered.pdf"; printf 'x' >> "$work/tampered.pdf"
+as alice "$alice" -H 'Content-Type: application/pdf' --data-binary "@$work/tampered.pdf" "$base/api/v1/reports/verify" | jq -e '.valid == false'
+as alice "$alice" "$base/api/v1/reports/audit?id=$report_id&format=signature" > "$work/signature.json"
+curl -fsS "$base/api/v1/reports/signing-key?format=pem" > "$work/key.pem"
+node scripts/verify-report.mjs "$work/report.pdf" "$work/signature.json" "$work/key.pem"
+! node scripts/verify-report.mjs "$work/tampered.pdf" "$work/signature.json" "$work/key.pem"
+as alice "$alice" "$base/api/v1/reports/audit" | jq -e --arg id "$report_id" 'any(.[]; .id == $id and .summary.removalsVerified == 1)'
+cp "$work/report.pdf" "${REPORT_COPY:-/dev/null}" 2>/dev/null || true
+rm -rf "$work"
 echo "Removal workflow verified end to end"

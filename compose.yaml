@@ -29,6 +29,7 @@ services:
       AI_ENDPOINTS: ${AI_ENDPOINTS:-}
       AI_DISABLED: ${AI_DISABLED:-0}
       AI_REDACT_TERMS_FILE: ${AI_REDACT_TERMS_FILE:-}
+      REPORT_SIGNING_KEY_FILE: ${REPORT_SIGNING_KEY_FILE:-}
       RELAY_TOKEN: ${RELAY_TOKEN:-}
       DEVICE_KEYS_FILE: /app/.data/devices.json
     volumes: ["evidence:/app/.data"]
