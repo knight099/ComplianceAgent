@@ -14,6 +14,7 @@ import { buildAccessReport } from "../../lib/access-report.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
+import { createServer } from "node:http";
 import { promisify } from "node:util";
 import { randomBytes, randomUUID } from "node:crypto";
 import pg from "pg";
@@ -262,6 +263,26 @@ test("dedicated logins run operations and monitoring without access to migration
   const delayed = await loadProposal();
   assert.ok(delayed.verification_due_at);
   assert.ok(Date.parse(delayed.verification_due_at)<=Date.parse(delayed.checked_at));
+  const notifications=[];
+  const receiver=createServer(async (request,response)=>{
+    let body="";
+    for await (const chunk of request) body+=chunk;
+    const event=JSON.parse(body);
+    if (event.condition==="verification_overdue") notifications.push(event);
+    response.writeHead(204).end();
+  });
+  await new Promise(resolve=>receiver.listen(0,"127.0.0.1",resolve));
+  t.after(()=>new Promise(resolve=>receiver.close(resolve)));
+  const monitor=()=>run(process.execPath,["scripts/collection-monitor.mjs","--once"],{env:{
+    ...process.env,DATABASE_URL:urls[1],COMPLYOS_MONITOR_ORGANIZATION:org,
+    ALERT_WEBHOOK_URL:"http://127.0.0.1:"+receiver.address().port,ALERT_WEBHOOK_SECRET:"test".repeat(12)
+  }});
+  await Promise.all([monitor(),monitor()]);
+  assert.deepEqual(notifications.map(n=>[n.transition,n.proposalId,n.recipient]),[["opened",id,"remediation-reviewer"]]);
+  const assigned=async headers=>(await (await alerts(new Request(endpoint,{headers}))).json()).assigned;
+  assert.deepEqual((await assigned(approverHeaders)).map(a=>a.proposal_id),[id]);
+  assert.deepEqual(await assigned(req.headers),[]);
+  assert.deepEqual(await assigned(outsideHeaders),[]);
   await admin.query("UPDATE grant_executions SET finished_at=$2 WHERE proposal_id=$1",[id,pending.finished_at]);
   candidate.observedAt=new Date(start+300).toISOString();
   dbFact.observedAt=candidate.observedAt;
@@ -283,8 +304,15 @@ test("dedicated logins run operations and monitoring without access to migration
   await save(incomplete);
   await admin.query("UPDATE grant_executions SET verification_requested_at=NULL WHERE proposal_id=$1",[id]);
   assert.equal(await (await poll()).json(),null); // inconclusive observations have a longer retry interval
+  await monitor();
+  assert.deepEqual(notifications.map(n=>n.transition),["opened"]);
   const postChange=await buildAccessReport(scope,{...policy,id:candidate.policy.id},(sql,params)=>admin.query(sql,params));
   const postId=await save(postChange);
+  await monitor();
+  assert.deepEqual(await assigned(approverHeaders),[]);
+  assert.deepEqual(notifications.map(n=>n.transition),["opened","resolved"]);
+  assert.equal(notifications[1].verificationReview,postId);
+  assert.match(notifications[1].detail,/remaining access/);
   const queue=(await (await proposalQueue(req)).json()).proposals;
   assert.equal(queue.find(p=>p.id===id).account,candidate.rows[0].databaseRole);
   assert.equal(queue.find(p=>p.id===id).verification_result,"access_remains");

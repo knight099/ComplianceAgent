@@ -124,6 +124,7 @@ Check the first signed bundle or upload receipt for the enrolled device. A macOS
 - [Queue an approved removal and verify the result](docs/operator-guide.md#execute-an-approved-postgresql-grant-removal)
 - [Automatically collect an independent post-change review](docs/operator-guide.md#schedule-independent-verification-after-execution)
 - [Find overdue verifications and inspect collection retries](docs/operator-guide.md#find-overdue-verification-requests)
+- [Route overdue alerts to the operator who queued removal](docs/operator-guide.md#notify-the-operator-when-verification-is-overdue)
 - [Compare Saviynt governance records with database access](docs/operator-guide.md#compare-saviynt-approvals-with-observed-access)
 - [Connect your own AI model](docs/operator-guide.md#connect-your-own-model)
 - [Configure enterprise operator API authentication](docs/operator-guide.md#use-an-enterprise-identity-provider-for-operator-apis)

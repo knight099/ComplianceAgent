@@ -41,6 +41,7 @@ Read top down alongside the [2.0 system design](complyos-2-system-design.md). Ea
 - [x] Dispatch approved direct PostgreSQL SELECT removals to a source-bound executor, reconcile lost acknowledgments, and link independent verification.
 - [x] Schedule an independent post-change review and retry interrupted or inconclusive collections.
 - [x] Surface overdue verification and tenant-scoped collector claim history in Operations.
+- [x] Notify the operator who queued removal and deduplicate verification alerts until a conclusive review arrives.
 - [ ] Correlate access violations into durable incidents with stable fingerprints, ownership, evidence, coverage-aware risk, prioritization and lifecycle history.
 
 ## 13–15. AI, remediation and end-to-end workflows

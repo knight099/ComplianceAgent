@@ -43,9 +43,16 @@ export default function CollectionAlerts({ runs }) {
       {data.checked_at && Date.now() - Date.parse(data.checked_at) > 180000 && (
         <p role="alert">Monitor checks are overdue.</p>
       )}
-      {data.open.map((a) => (
+      {data.assigned?.length > 0 && <section>
+        <h3>Verifications assigned to you</h3>
+        {data.assigned.map(alert => <p key={alert.id}>
+          <a href={"#proposal-"+alert.proposal_id}>{alert.source} · Verification overdue</a>
+          {" · Since "}{new Date(alert.opened_at).toLocaleString()}
+        </p>)}
+      </section>}
+      {data.open.filter(a => !data.assigned?.some(own => own.id === a.id)).map((a) => (
         <p key={a.id}>
-          <strong>{a.source}</strong> · {a.detail} · Opened{" "}
+          <strong>{a.source}</strong> · {a.detail}{a.recipient && " · Assigned to " + a.recipient} · Opened{" "}
           {new Date(a.opened_at).toLocaleString()}
         </p>
       ))}
@@ -58,8 +65,9 @@ export default function CollectionAlerts({ runs }) {
           {data.recent.map((a) => (
             <p key={a.id}>
               {a.source} · {a.detail} · Resolved{" "}
-              {new Date(a.resolved_at).toLocaleString()} · Assessment{" "}
-              {a.recovery_assessment}
+              {new Date(a.resolved_at).toLocaleString()} · {a.proposal_id
+                ? <a href={"#proposal-"+a.proposal_id}>View grant proposal</a>
+                : "Assessment " + a.recovery_assessment}
             </p>
           ))}
         </details>

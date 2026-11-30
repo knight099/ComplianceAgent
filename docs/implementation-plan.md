@@ -116,3 +116,5 @@ The PostgreSQL pilot now supports explicitly queued direct SELECT revocations, s
 Successful execution receipts now schedule an independent read-only review, including receipts awaiting verification at upgrade. A source-bound collector polls, retries interrupted work and uploads the supporting evidence. Next, expose overdue verification requests and their retry history in Operations.
 
 Operations now flags unresolved verification requests 15 minutes after execution and shows the latest collector claims and retry reasons. Next, notify the responsible operator when verification becomes overdue and deduplicate notifications until the condition clears.
+
+The monitor now routes overdue verification alerts to the operator who queued execution, with signed opening and resolution events for configured webhook receivers. Next, support explicit handoff of verification responsibility when that operator is unavailable.

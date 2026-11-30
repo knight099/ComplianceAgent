@@ -99,6 +99,29 @@ export default function AccessReviews() {
   const proposals = useReviewData("/api/v1/grant-proposals?refresh=" + refresh + "-" + activityRefresh, true);
   const [overdueOnly, setOverdueOnly] = useState(false);
   const proposalRows = proposals.data?.proposals ?? [];
+  const hasProposals = proposalRows.length > 0;
+  useEffect(() => {
+    if (!hasProposals) return;
+    let frame;
+    function followProposalLink() {
+      const id = window.location.hash.slice(1);
+      if (!id.startsWith("proposal-")) return;
+      setOverdueOnly(false);
+      frame = window.requestAnimationFrame(() => {
+        const target = document.getElementById(id);
+        if (target instanceof HTMLDetailsElement) {
+          target.open = true;
+          target.scrollIntoView();
+        }
+      });
+    }
+    followProposalLink();
+    window.addEventListener("hashchange", followProposalLink);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("hashchange", followProposalLink);
+    };
+  }, [hasProposals]);
   const lateProposals = proposalRows.filter(overdue);
   const monitoring = proposalRows.some(p => p.verification_due_at || ["queued","leased"].includes(p.execution_state));
   useEffect(() => {
@@ -155,7 +178,7 @@ export default function AccessReviews() {
       {proposalRows.length > 0 && <label><input type="checkbox" checked={overdueOnly}
         onChange={event => setOverdueOnly(event.target.checked)} /> Show overdue verifications ({lateProposals.length})</label>}
       {overdueOnly && proposals.data && lateProposals.length === 0 && <p>No overdue verifications.</p>}
-      {(overdueOnly ? lateProposals : proposalRows).map(p => <details key={p.id}>
+      {(overdueOnly ? lateProposals : proposalRows).map(p => <details key={p.id} id={"proposal-" + p.id}>
         <summary>{overdue(p) && "Verification overdue · "}{p.status} · Remove SELECT from {p.account} on {p.resource.join(".")}</summary>
         <p>Source {p.source} · Employee {p.employee} · Policy {p.policy_id} v{p.version}</p>
         <p>Proposed by {p.proposer} · {p.created_at}</p>

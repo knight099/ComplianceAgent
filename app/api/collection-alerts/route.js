@@ -13,7 +13,7 @@ export async function GET(req) {
     webhooks: await deliveryStatus(client, org),
   }));
   return Response.json(
-    data,
+    {...data, assigned: data.open.filter(alert => alert.recipient === operator.name)},
     {
       headers: { "Cache-Control": "no-store" },
     },
