@@ -354,6 +354,35 @@ Each PDF is signed with Ed25519 and recorded in an append-only report register. 
 
 API: `POST /api/v1/reports/audit` returns the PDF, with `X-Report-Id`, `X-Report-Sha256` and `X-Report-Signature` headers. `GET /api/v1/reports/audit` returns the register. `POST /api/v1/reports/verify` checks an uploaded PDF.
 
+## Evidence vault: prove nothing was changed
+
+The database itself adds every record that matters to a per-organization **hash chain** the moment it is stored. That covers collected evidence, database access reviews, leaver checks, sharing reviews, laptop scans, audit plans, AI activity, incident notes, settings changes, issued reports, and every state of every removal: requested, approved, executed, verified.
+
+Each entry records the SHA-256 of the record's content and the hash of the previous entry. That makes these changes detectable:
+
+| Change | Detected as |
+| --- | --- |
+| A stored record is edited | record was changed |
+| A stored record is deleted | record was deleted |
+| A ledger entry is edited, removed or reordered | entry was altered / does not link / missing or reordered |
+| The whole chain is rewritten after a checkpoint | checkpoint does not match the chain |
+
+A rewrite of the whole chain is only detectable after a signed checkpoint. So the vault is **sealed** with an Ed25519-signed checkpoint, using the same key as audit reports, every time an audit report is generated or someone clicks **Seal now**. Seal regularly, for example nightly with `curl -X POST -u ... https://<host>/api/v1/evidence-vault`.
+
+The app can read the chain but cannot change or delete entries. The database tests check this, and also check that changes made directly as a database superuser are caught.
+
+**In the app:** **Reports → Evidence vault** shows whether the vault is intact, the number of entries, the last seal and any problems.
+
+**For auditors:** **Export for auditors** (`GET /api/v1/evidence-vault?export=1`) downloads the chain, the current records and the signed checkpoints. The auditor verifies it offline, with only Node.js and the public key you gave them separately:
+
+```sh
+node scripts/verify-vault.mjs complyos-vault-<org>-<date>.json complyos-report-key.pem
+```
+
+Each audit report PDF also states the vault's size and head hash at the time it was issued.
+
+Records that existed before the upgrade are added once, in a fixed order, the first time migration 032 runs.
+
 ## Health checks and upgrades
 
 `GET /api/health` needs no sign-in. It returns `{"status":"ok","database":"ok"}` with status 200 when the app can reach PostgreSQL, and 503 otherwise. Point your load balancer or uptime monitor at it. The Docker image uses it as its container health check.

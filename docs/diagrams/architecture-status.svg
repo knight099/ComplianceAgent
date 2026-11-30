@@ -37,7 +37,7 @@
 <text x="710.0" y="511.0" fill="#d0d0d0" font-size="12" text-anchor="middle" dominant-baseline="middle">Incident agent · tools, aliases, citations</text>
 <rect x="90" y="550" width="820" height="70" rx="10" fill="#3d2c12" stroke="#f39b41" stroke-width="2"/>
 <text x="500.0" y="579.0" fill="#fafafa" font-size="16" font-weight="700" text-anchor="middle" dominant-baseline="middle">Risk Detection &amp; Evidence Store</text>
-<text x="500.0" y="599.0" fill="#d0d0d0" font-size="12" text-anchor="middle" dominant-baseline="middle">Incidents, alerts, receipts, row-level security · signed evidence vault planned</text>
+<text x="500.0" y="599.0" fill="#d0d0d0" font-size="12" text-anchor="middle" dominant-baseline="middle">Incidents, alerts, row-level security, signed evidence vault</text>
 <line x1="500" y1="640" x2="500" y2="664" stroke="#bcbcbc" stroke-width="2" marker-end="url(#a)"/>
 <rect x="30" y="672" width="300" height="78" rx="10" fill="#123d2a" stroke="#32ba76" stroke-width="2"/>
 <text x="180.0" y="705.0" fill="#fafafa" font-size="17" font-weight="700" text-anchor="middle" dominant-baseline="middle">Detect &amp; Explain</text>

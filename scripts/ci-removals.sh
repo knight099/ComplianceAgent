@@ -87,6 +87,12 @@ curl -fsS "$base/api/v1/reports/signing-key?format=pem" > "$work/key.pem"
 node scripts/verify-report.mjs "$work/report.pdf" "$work/signature.json" "$work/key.pem"
 ! node scripts/verify-report.mjs "$work/tampered.pdf" "$work/signature.json" "$work/key.pem"
 as alice "$alice" "$base/api/v1/reports/audit" | jq -e --arg id "$report_id" 'any(.[]; .id == $id and .summary.removalsVerified == 1)'
+# Evidence vault: intact, sealed by the report, verifiable offline with the published key.
+as alice "$alice" "$base/api/v1/evidence-vault" | jq -e '.valid and .entries > 10 and .lastCheckpoint.signed_by == "alice"'
+as alice "$alice" "$base/api/v1/evidence-vault?export=1" > "$work/vault.json"
+node scripts/verify-vault.mjs "$work/vault.json" "$work/key.pem" | grep -q INTACT
+jq '.records |= with_entries(if (.value | test("E104")) then .value |= sub("E104"; "E999") else . end)' "$work/vault.json" > "$work/vault-tampered.json"
+! node scripts/verify-vault.mjs "$work/vault-tampered.json" "$work/key.pem" >/dev/null
 cp "$work/report.pdf" "${REPORT_COPY:-/dev/null}" 2>/dev/null || true
 rm -rf "$work"
 echo "Removal workflow verified end to end"
