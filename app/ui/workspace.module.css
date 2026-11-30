@@ -57,3 +57,8 @@
 .demoLabel { color: var(--muted); font-size: 13px; margin-right: 8px; }
 .navigation a[aria-current="page"] { box-shadow: inset 3px 0 var(--passing); }
 @media (max-width: 360px) { .demoLabel { font-size: 11px; } }
+
+.more { border-top: 1px solid var(--line); margin-top: 10px; padding: 8px 0; }
+.more summary { display: flex; gap: 7px; align-items: center; padding: 8px; font-size: 14px; }
+.more summary:hover { background: var(--raised); border-radius: 6px; }
+@media (max-width: 700px) { .more summary { justify-content: center; min-height: 40px; } }

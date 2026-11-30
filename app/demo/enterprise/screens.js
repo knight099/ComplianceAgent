@@ -18,3 +18,12 @@ export const demoScreens = {
 export function demoLink(screen) {
   return "/demo/enterprise" + (screen === "overview" ? "" : "/" + screen);
 }
+
+export const demoSteps = [
+  ["policies", "Read policies"],
+  ["copilot", "Review audit plan"],
+  ["integrations", "Run audit"],
+  ["incidents", "Review findings"],
+  ["remediation", "Fix and verify access"],
+  ["reports", "Export report"],
+];

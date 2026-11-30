@@ -62,13 +62,13 @@ Use Node.js 24 and run `npm ci` once. Start `npm run demo:mock` and open `http:/
 
 | Time | Presenter cue |
 | --- | --- |
-| 0:00–0:40 | Show **Overview** and **Policies**. Open the sample SOPs or upload synthetic TXT or Markdown extracts. Select **Analyze documents**. |
-| 0:40–1:20 | In **AI Copilot**, open the document analysis report. Show the quoted clauses, proposed controls, required evidence and any lines for manual review. Download the analysis if needed. |
-| 1:20–2:10 | Open **Integrations**, select the eight requested mock sources, and run the scoped audit. Show the findings and coverage gaps. |
-| 2:10–3:10 | Use **Enterprise graph** to trace EMP104’s four access paths. Show the Microsoft 365 file finding and the Intune device results. |
-| 3:10–4:25 | In **Remediation**, propose the scoped change, approve it and execute. Show the PostgreSQL outage in **Collection alerts**. Retry PostgreSQL and collect verification evidence. |
-| 4:25–5:00 | In **Reports**, download the before-and-after report. It includes initial findings, current findings and action history. The public file and laptop issues remain open. |
+| 0:00–0:40 | Click **Start guided demo**, then **Analyze documents**. The sample company policies are already loaded. |
+| 0:40–1:20 | Review the proposed checks and their citations. Click **Review evidence sources**. |
+| 1:20–2:10 | Click **Run mock audit**. All requested sources are selected by default. Expand **View evidence sources** to change scope. |
+| 2:10–3:10 | Review retained access, public file sharing and laptop findings. Open **Trace access paths** for detail, then click **Review access removal** from Findings. |
+| 3:10–4:25 | Follow the primary action through proposal, approval, removal, PostgreSQL retry and verification. |
+| 4:25–5:00 | Open the audit report and click **Download audit report**. Show verified offboarding and the sharing and laptop findings that remain open. |
 
-All sources and operator actions are simulated. The planner uses rules to map text to supported controls. File findings report detected categories without exposing raw values. The fixture contains 1,000 employees, 500 files and 800 laptops. The sidebar pages read the same persisted session. Use **Settings → Restart simulation** before a fresh presentation.
+All sources and operator actions are simulated. The planner uses rules to map text to supported controls. File findings report detected categories without exposing raw values. The fixture contains 1,000 employees, 500 files and 800 laptops. The sidebar pages read the same persisted session. Use **More screens → Settings → Restart simulation** before a fresh presentation.
 
 The demo endpoint is enabled by `COMPLYOS_MOCK_DEMO=1`. For an existing Docker Compose installation, set that variable in `.env` and run `docker compose up --build -d app` to recreate the app. Overview opens the demo workspace, and direct links to Operations, Reports and the organization audit open their mock screens. SQLite defaults to a private directory under the operating system’s temporary directory. Set `COMPLYOS_MOCK_DB_DIR` to choose a separate workspace. Uploaded extracts are stored locally in SQLite and included in reports for the current demo session. Use synthetic files for rehearsal.

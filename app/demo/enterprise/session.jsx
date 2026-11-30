@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { sources } from "../../../lib/demo-enterprise.mjs";
 import { actions } from "../../../lib/demo-workspace.mjs";
 import { Metric, Panel } from "../../ui/workspace";
-import { demoLink, demoScreens } from "./screens";
+import { demoLink, demoScreens, demoSteps } from "./screens";
 import styles from "../audit.module.css";
 import layout from "../../ui/workspace.module.css";
 
@@ -105,6 +105,178 @@ function DocumentReport({ analysis }) {
   );
 }
 
+const remediationSteps = {
+  ready: [
+    "Propose access removal",
+    "Review the access paths and propose removing the former employee’s grants.",
+  ],
+  proposed: [
+    "Approve removal",
+    "The simulated security officer reviews and approves the proposal.",
+  ],
+  approved: [
+    "Apply approved removal",
+    "The simulated executor will attempt each approved change.",
+  ],
+  partial: [
+    "Retry PostgreSQL",
+    "PostgreSQL was unavailable. The payroll grant is still active and needs a retry.",
+  ],
+  executed: [
+    "Verify access is gone",
+    "The removal ran. Collect fresh evidence before closing the finding.",
+  ],
+};
+
+function Walkthrough({ screen, data, scope, busy, submit }) {
+  const { analysis, latest, targets, status, verifiedAt } = data;
+  const next = !analysis
+    ? "policies"
+    : !latest
+      ? analysis.controls.length
+        ? "integrations"
+        : "copilot"
+      : targets.length && !verifiedAt
+        ? "remediation"
+        : "reports";
+  const steps = Object.fromEntries(demoSteps);
+  const step = demoSteps.findIndex(([id]) => id === screen);
+  let action;
+  let description;
+  let destination;
+  let run;
+  let disabled = busy;
+  switch (screen) {
+    case "overview":
+      action = !analysis
+        ? "Start guided demo"
+        : next === "reports"
+          ? "Open audit report"
+          : "Resume guided demo";
+      description =
+        "Follow a former employee’s access from company policy to verified removal. Everything runs against a simulated organization.";
+      destination = next;
+      break;
+    case "policies":
+    case "regulations":
+      action = analysis ? "Review audit plan" : "Analyze documents";
+      description =
+        "Start with the loaded policies. You can also replace them with your own TXT or Markdown extracts.";
+      if (analysis) destination = "copilot";
+      else run = () => submit("analyze", {}, "copilot");
+      break;
+    case "copilot":
+      action = !analysis
+        ? "Open policies"
+        : analysis.controls.length
+          ? "Review evidence sources"
+          : "Choose different documents";
+      description = analysis?.controls.length
+        ? "See which policy lines support each check and what evidence the check needs."
+        : "Use the sample policies or documents that describe the controls covered in this demo.";
+      destination = analysis?.controls.length ? "integrations" : "policies";
+      break;
+    case "integrations":
+      action = latest
+        ? "Review findings"
+        : analysis?.controls.length
+          ? "Run mock audit"
+          : "Open audit plan";
+      description = latest
+        ? "The audit has collected evidence for the selected sources."
+        : analysis?.controls.length
+          ? "All requested mock sources are selected by default. Expand the list to change the scope."
+          : "Analyze the policies to see which sources the audit needs.";
+      if (latest) destination = "incidents";
+      else if (!analysis?.controls.length) destination = "copilot";
+      else {
+        run = () => submit("audit", { scope }, "incidents");
+        disabled ||= !scope.length;
+      }
+      break;
+    case "incidents":
+    case "operations":
+      action = !latest
+        ? "Go to audit setup"
+        : targets.length && !verifiedAt
+          ? "Review access removal"
+          : "Open audit report";
+      description = latest
+        ? "Review retained access, public file sharing and device encryption for the checks in scope."
+        : "Select evidence sources and run the audit to see findings.";
+      destination = !latest
+        ? "integrations"
+        : targets.length && !verifiedAt
+          ? "remediation"
+          : "reports";
+      break;
+    case "remediation":
+      if (targets.length && actions[status]) {
+        [action, description] = remediationSteps[status];
+        run = () => submit("remediate");
+      } else {
+        action = latest ? "Open audit report" : "Go to audit setup";
+        description = verifiedAt
+          ? "Fresh evidence confirmed removal of the approved access paths."
+          : "The audit determines which access paths are eligible for remediation.";
+        destination = latest ? "reports" : "integrations";
+      }
+      break;
+    case "reports":
+      if (latest) {
+        action = "Download audit report";
+        description =
+          "Review initial findings, recorded actions and the latest results before you export.";
+        run = () =>
+          download("northstar-simulated-audit.json", {
+            mode: "simulation",
+            scope: data.scope,
+            analysis,
+            auditAt: data.auditAt,
+            baseline: data.baseline,
+            latest,
+            history: data.history,
+            verifiedAt,
+          });
+      } else {
+        action = "Continue guided demo";
+        description = "Run the audit to generate a report.";
+        destination = next;
+      }
+      break;
+    default:
+      action = "Return to " + steps[next].toLowerCase();
+      destination = next;
+  }
+
+  return (
+    <section className={styles.walkthrough} aria-label="Guided demo">
+      <ol className={styles.steps}>
+        {demoSteps.map(([id, label], index) => (
+          <li key={id} aria-current={screen === id ? "step" : undefined}>
+            {index + 1}. {label}
+          </li>
+        ))}
+      </ol>
+      {step >= 0 && (
+        <p className={styles.stepLabel}>
+          Step {step + 1} of {demoSteps.length}
+        </p>
+      )}
+      {description && <p>{description}</p>}
+      {destination ? (
+        <a className={styles.primary} href={demoLink(destination)}>
+          {action} →
+        </a>
+      ) : (
+        <button className={styles.primary} disabled={disabled} onClick={run}>
+          {busy ? "Working…" : action}
+        </button>
+      )}
+    </section>
+  );
+}
+
 export default function Session({ screen }) {
   const [data, setData] = useState(null);
   const [scope, setScope] = useState([]);
@@ -117,7 +289,7 @@ export default function Session({ screen }) {
         if (!response.ok) throw Error();
         const value = await response.json();
         setData(value);
-        setScope(value.scope);
+        setScope(value.latest ? value.scope : value.requested);
       })
       .catch(() => {
         if (!controller.signal.aborted)
@@ -137,7 +309,7 @@ export default function Session({ screen }) {
       const value = await response.json();
       if (!response.ok) throw Error(value.error);
       setData(value);
-      setScope(value.scope);
+      setScope(value.latest ? value.scope : value.requested);
       if (destination) window.location.assign(demoLink(destination));
     } catch (err) {
       setError(err.message || "Could not update the mock workspace.");
@@ -180,6 +352,15 @@ export default function Session({ screen }) {
       <p>Northstar Finance · simulated workspace</p>
       <h1>{demoScreens[screen] ?? "Demo workspace"}</h1>
       {error && <p role="alert">{error}</p>}
+      {data && (
+        <Walkthrough
+          screen={screen}
+          data={data}
+          scope={scope}
+          busy={busy}
+          submit={submit}
+        />
+      )}
       {content || (!error && <p role="status">Loading demo workspace…</p>)}
     </main>
   );
@@ -205,17 +386,6 @@ function renderScreen(screen, data, scope, setScope, busy, submit, upload) {
       0,
     ) ?? "—";
   const payrollUnavailable = status === "partial";
-  const evidenceReport = {
-    mode: "simulation",
-    scope: data.scope,
-    analysis,
-    auditAt: data.auditAt,
-    baseline: data.baseline,
-    latest,
-    history,
-    verifiedAt,
-  };
-
   switch (screen) {
     case "overview":
       return (
@@ -230,20 +400,6 @@ function renderScreen(screen, data, scope, setScope, busy, submit, upload) {
               tone={findings > 0 ? "warning" : "neutral"}
             />
           </div>
-          <Panel title="Audit walkthrough">
-            <p>
-              {latest
-                ? findings + " open findings · " + gaps + " unknown results"
-                : "Begin with the company policies and privacy controls."}
-            </p>
-            <a
-              href={demoLink(
-                latest ? "incidents" : analysis ? "copilot" : "policies",
-              )}
-            >
-              Continue walkthrough →
-            </a>
-          </Panel>
         </>
       );
     case "regulations":
@@ -262,90 +418,65 @@ function renderScreen(screen, data, scope, setScope, busy, submit, upload) {
               <p>{doc.text}</p>
             </details>
           ))}
-          <p>
-            <label>
-              Replace documents{" "}
-              <input
-                type="file"
-                accept=".txt,.md"
-                multiple
-                disabled={busy}
-                onChange={(event) => upload(Array.from(event.target.files))}
-              />
-            </label>
-          </p>
-          {analysis ? (
-            <a href={demoLink("copilot")}>Open document analysis →</a>
-          ) : (
-            <button
-              disabled={busy}
-              onClick={() => submit("analyze", {}, "copilot")}
-            >
-              Analyze documents
-            </button>
-          )}
+          <details>
+            <summary>Use different documents</summary>
+            <p>
+              <label>
+                Replace documents{" "}
+                <input
+                  type="file"
+                  accept=".txt,.md"
+                  multiple
+                  disabled={busy}
+                  onChange={(event) => upload(Array.from(event.target.files))}
+                />
+              </label>
+            </p>
+          </details>
         </Panel>
       );
     case "copilot":
-      return (
-        <>
-          <DocumentReport analysis={analysis} />
-          {analysis?.controls.length > 0 && (
-            <p>
-              <a href={demoLink("integrations")}>
-                Review requested connections →
-              </a>
-            </p>
-          )}
-        </>
-      );
+      return <DocumentReport analysis={analysis} />;
     case "integrations":
       return (
         <Panel title="Evidence connections">
           {!analysis && <p>Analyze documents to request evidence sources.</p>}
-          {analysis && !latest && !!requested.length && (
-            <button disabled={busy} onClick={() => setScope(requested)}>
-              Select all requested sources
-            </button>
-          )}
-          {Object.entries(sources).map(([id, name]) => (
-            <article key={id}>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={scope.includes(id)}
-                  disabled={busy || Boolean(latest) || !requested.includes(id)}
-                  onChange={(event) =>
-                    setScope(
-                      event.target.checked
-                        ? [...scope, id]
-                        : scope.filter((source) => source !== id),
-                    )
-                  }
-                />{" "}
-                {name}
-              </label>
-              <p>
-                {payrollUnavailable && id === "pg"
-                  ? "Temporarily unavailable"
-                  : scope.includes(id)
-                    ? "Authorized for mock audit"
-                    : requested.includes(id)
-                      ? "Authorization requested"
-                      : "Outside the requested scope"}
-              </p>
-            </article>
-          ))}
-          {latest ? (
-            <a href={demoLink("incidents")}>Open audit findings →</a>
-          ) : (
-            <button
-              disabled={busy || !scope.length}
-              onClick={() => submit("audit", { scope }, "incidents")}
-            >
-              Run scoped audit
-            </button>
-          )}
+          <p>
+            {scope.length} of {requested.length} requested sources selected
+          </p>
+          <details>
+            <summary>View evidence sources</summary>
+            {Object.entries(sources).map(([id, name]) => (
+              <article key={id}>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={scope.includes(id)}
+                    disabled={
+                      busy || Boolean(latest) || !requested.includes(id)
+                    }
+                    onChange={(event) =>
+                      setScope(
+                        event.target.checked
+                          ? [...scope, id]
+                          : scope.filter((source) => source !== id),
+                      )
+                    }
+                  />{" "}
+                  {name}
+                </label>
+                <p>
+                  {payrollUnavailable && id === "pg"
+                    ? "Temporarily unavailable"
+                    : scope.includes(id)
+                      ? "Authorized for mock audit"
+                      : requested.includes(id)
+                        ? "Authorization requested"
+                        : "Outside the requested scope"}
+                </p>
+              </article>
+            ))}
+          </details>
         </Panel>
       );
     case "operations":
@@ -355,8 +486,7 @@ function renderScreen(screen, data, scope, setScope, busy, submit, upload) {
           <Outcomes rows={latest} />
           {targets.length > 0 && (
             <p>
-              <a href={demoLink("graph")}>Trace access paths →</a> ·{" "}
-              <a href={demoLink("remediation")}>Open remediation →</a>
+              <a href={demoLink("graph")}>Trace access paths →</a>
             </p>
           )}
         </Panel>
@@ -428,15 +558,13 @@ function renderScreen(screen, data, scope, setScope, busy, submit, upload) {
         <Panel title="Offboarding remediation">
           {targets.length ? (
             <>
-              <p>
-                EMP104 · {names(targets)} · {status}
-              </p>
+              <p>Former employee EMP104 · {names(targets)}</p>
               <p>
                 {
                   data.grants.filter((grant) => targets.includes(grant.source))
                     .length
                 }{" "}
-                remaining modeled access paths
+                access paths still open
               </p>
               <ol>
                 {history.map((entry, index) => (
@@ -445,14 +573,6 @@ function renderScreen(screen, data, scope, setScope, busy, submit, upload) {
                   </li>
                 ))}
               </ol>
-              {actions[status] && (
-                <button disabled={busy} onClick={() => submit("remediate")}>
-                  {actions[status][2]}
-                </button>
-              )}
-              {verifiedAt && (
-                <a href={demoLink("reports")}>Open verified report →</a>
-              )}
             </>
           ) : (
             <p>
@@ -489,7 +609,6 @@ function renderScreen(screen, data, scope, setScope, busy, submit, upload) {
     case "reports":
       return (
         <>
-          <DocumentReport analysis={analysis} />
           <Panel title="Audit report">
             <Outcomes rows={latest} />
             {latest && (
@@ -515,16 +634,13 @@ function renderScreen(screen, data, scope, setScope, busy, submit, upload) {
                     device evidence.
                   </p>
                 )}
-                <button
-                  onClick={() =>
-                    download("northstar-simulated-audit.json", evidenceReport)
-                  }
-                >
-                  Download before-and-after report
-                </button>
               </>
             )}
           </Panel>
+          <details>
+            <summary>Document analysis and citations</summary>
+            <DocumentReport analysis={analysis} />
+          </details>
         </>
       );
     case "settings":
