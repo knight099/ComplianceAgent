@@ -25,8 +25,9 @@ Status of `main` on 30 November 2026, mapped onto the target architecture. For w
 | Databases | MySQL, SQL Server, Oracle, Snowflake, BigQuery | Not started | |
 | Cloud / SaaS | AWS IAM (sandbox group membership) | Import only | `scripts/evidence.mjs aws` |
 | Cloud / SaaS | GitHub (branch protection) | Import only | `scripts/evidence.mjs github` |
+| Cloud / SaaS | GitHub leaver access (org members, outside collaborators, invitations, teams) | Fixture-tested | `connectors/github`, `relay/github-access.mjs` |
 | Cloud / SaaS | Trivy, Prowler scan results | Import only | `scripts/evidence.mjs` |
-| Cloud / SaaS | AWS IAM and S3 access paths, GitHub org/team access | Not started | |
+| Cloud / SaaS | AWS IAM and S3 access paths | Not started | |
 | Cloud / SaaS | Microsoft 365 (SharePoint and OneDrive sharing) | Demo only | |
 | Endpoints | Microsoft Intune (encryption, check-in) | Fixture-tested | `connectors/intune` |
 | Endpoints | Windows collector (local admins, BitLocker) | Live | `collectors/windows.ps1` |

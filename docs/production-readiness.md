@@ -27,7 +27,7 @@ docker compose run --rm --user root --entrypoint chown app -R node:node /app/.da
 
 ## Launch checklist
 
-✅ = built and tested. Items 1.2, 1.3, 1.6, 1.7 and 1.8 were verified in Docker: HTTPS through Caddy, `429` after the limit, request IDs in JSON logs, and a backup-then-restore round trip that brought back the backed-up data. Item 2.1 is available on the **Policies** page and `POST /api/v1/audit-plans`. Its accuracy target still needs measuring on real customer SOPs.
+✅ = built and tested. 🟡 = partly built. Items 1.2, 1.3, 1.6, 1.7 and 1.8 were verified in Docker: HTTPS through Caddy, `429` after the limit, request IDs in JSON logs, and a backup-then-restore round trip that brought back the backed-up data. Item 2.1 is available on the **Policies** page and `POST /api/v1/audit-plans`. Its accuracy target still needs measuring on real customer SOPs.
 
 Items 1.1, 1.4, 1.5 and 1.9 need repository admin rights or customer systems, so they cannot be completed from the code alone.
 
@@ -53,7 +53,7 @@ The guided demo promises these. Build them first so the product matches the demo
 | --- | --- | --- |
 | 2.1 ✅ | **AI policy-to-checklist agent.** Uses the customer’s model to read SOPs and regulations, proposes checks with line citations, and keeps the existing human approval. The keyword planner stays as the fallback. | On 10 real SOPs, at least 90% of checks cite the correct clause, and a reviewer approves before anything runs |
 | 2.2 | **AWS IAM connector** (users, roles, groups, S3 bucket policies) feeding access reviews | A leaver’s AWS role appears as a finding next to the PostgreSQL grant |
-| 2.3 | **GitHub connector** (org, team and repository access) | Same as above for GitHub |
+| 2.3 🟡 | **GitHub connector** (org, team and repository access). The read-only leaver report is built and fixture-tested (`relay/github-access.mjs`). Still to do: upload it to Operations, show it on the fix page, qualify on a real organization. | Same as above for GitHub |
 | 2.4 | **Microsoft 365 connector** (SharePoint and OneDrive sharing links, sensitivity labels) | A public link on a labelled file becomes a finding |
 | 2.5 | **Entra remediation action** (remove group membership, disable account) through the same two-person flow | A leaver’s Entra access is removed and independently verified |
 | 2.6 | **Cross-system access graph** linking one person across HR, Entra, AWS, GitHub and PostgreSQL | The fix page lists all of a leaver’s access from real data |

@@ -125,6 +125,22 @@ Open **Policies** (`/audit-plan`), upload up to eight `.txt` or `.md` SOPs or re
 
 Each proposed check shows the policy lines it comes from and the systems it needs. Lines with no automated check are counted so the compliance team can track them by hand. Download the plan as JSON for review. The same function is available as `POST /api/v1/audit-plans` with `{"docs":[{"name","text"}]}` and optionally `provider`, `model` and `key`.
 
+## Check GitHub access for people who have left
+
+Create a GitHub token that can read organization membership: a fine-grained token or GitHub App with **Members: read**, or a classic token with `read:org`. Prepare a reviewed JSON file that maps employee IDs to GitHub logins, for example `{"EMP104":"jordan-lee"}`. A login mapped to two employees is rejected.
+
+```sh
+GITHUB_ORG=your-org GITHUB_TOKEN=... node relay/github-access.mjs /secure/hr-scope.json /secure/github-logins.json > /secure/github-leavers.json
+```
+
+For an HR CSV, add its scope file as the third argument. For each employee HR marks as terminated, the report shows one of these decisions:
+
+- **ACCESS_RETAINED**, listing each path: organization member, outside collaborator, pending invitation or team.
+- **NO_ACCESS**.
+- **UNKNOWN**: no reviewed mapping, or GitHub could not be read completely.
+
+The exit code is `2` when access is retained and `3` when anything is unknown, so a scheduler can alert on it. The connector only reads. It is fixture-tested and still needs qualification against your organization.
+
 ## Health checks and upgrades
 
 `GET /api/health` needs no sign-in. It returns `{"status":"ok","database":"ok"}` with status 200 when the app can reach PostgreSQL, and 503 otherwise. Point your load balancer or uptime monitor at it. The Docker image uses it as its container health check.
