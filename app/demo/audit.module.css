@@ -34,3 +34,14 @@
 .accessList ul { list-style: none; padding: 0; margin: 0; }
 .accessList li { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 16px; border-top: 1px solid var(--line); padding: 9px 0; }
 .accessList li span { color: var(--muted); }
+
+.queueCounts { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,155px),1fr)); gap: 12px; }
+.queueCounts a { border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px; background: var(--surface); }
+.queueCounts strong { display: block; font-size: 1.7rem; }
+.workspace .priorityCase { border-inline-start: 3px solid var(--warning); padding-inline-start: 16px; }
+.primary { display: inline-block; padding: 9px 16px; border-radius: 8px; background: var(--passing); color: #102019; text-decoration: none; font-weight: 700; }
+.reportActions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+@media print {
+  .reportActions { display: none; }
+  .workspace { --surface: #fff; --text: #111; --muted: #333; --line: #aaa; color: #111; color-scheme: light; background: #fff; }
+}

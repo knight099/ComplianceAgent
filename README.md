@@ -15,7 +15,7 @@ npm ci
 npm run demo:mock
 ```
 
-The demo opens on one case, **Employee offboarding audit**. Click **Run audit** to check the sample policies across eight mock sources, approve the listed access removals, then retry and verify. Download the report from the same page. Open **Policies and evidence** for citations, findings and action history. Use **Workspace tools → Settings → Restart simulation** to reset. [Five-minute presentation cues](docs/live-demo.md#fully-simulated-enterprise-presentation)
+The demo opens on a work queue with a completed sample audit. Click **Review offboarding case**, approve the listed removals, and retry and verify. Open the audit report to read, print or download the results. **Run a new audit** starts the policy-to-audit walkthrough. Use **Workspace tools → Settings → Restart simulation** to restore the sample audit. [Five-minute presentation cues](docs/live-demo.md#fully-simulated-enterprise-presentation)
 
 ### Mixed-source walkthrough
 

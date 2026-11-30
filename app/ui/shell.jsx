@@ -70,7 +70,7 @@ export default function Shell({ children, logout, liveDemo, mockDemo }) {
         key={label}
         href={href}
         aria-current={
-          active === label || (label === "Audit case" && active === "Overview")
+          active === label || (label === "Work queue" && active === "Overview")
             ? "page"
             : undefined
         }
@@ -112,7 +112,7 @@ export default function Shell({ children, logout, liveDemo, mockDemo }) {
       <div className={styles.layout}>
         <nav className={styles.navigation} aria-label="Workspace">
           {(mockDemo
-            ? [["Audit case", LayoutGrid, demoLink("overview")]]
+            ? [["Work queue", LayoutGrid, demoLink("overview")]]
             : links
           ).map(renderLink)}
           {mockDemo && (

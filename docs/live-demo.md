@@ -62,10 +62,12 @@ Use Node.js 24 and run `npm ci` once. Start `npm run demo:mock` and open `http:/
 
 | Time | Presenter cue |
 | --- | --- |
-| 0:00–1:20 | Open **Employee offboarding audit**. Click **Run audit**. Expand **Policies and evidence** to show the rules and the evidence used to check them. |
-| 1:20–3:10 | Review the grants EMP104 still holds. Click **Approve and remove access**. Explain that the simulated payroll connection was temporarily unavailable. |
-| 3:10–4:25 | Click **Retry and verify**. Fresh evidence confirms the approved grants are gone. Show the file-sharing and laptop issues under **Still needs attention**. |
-| 4:25–5:00 | Click **Download audit report**. Show that the export includes initial findings, the approval and action history, and the latest verified results. |
+| 0:00–1:00 | Open the **Work queue**. Point out the former employee with four open access paths, the file and laptop findings, and the separate evidence gap. |
+| 1:00–3:10 | Click **Review offboarding case** and review the exact grants. Click **Approve and remove access**. Show that the payroll connection failed and left one grant open. |
+| 3:10–4:20 | Click **Retry and verify**. Return to the queue and show the verified case alongside the items still open. |
+| 4:20–5:00 | Open the audit report, show the original findings and fresh verification evidence, and use **Print or save PDF** or **Download JSON**. |
+
+To demonstrate the setup flow, choose **Run a new audit** before opening the case. This starts a new demo run with the current policy documents and replaces the current results.
 
 All sources and operator actions are simulated. The planner uses rules to map text to supported controls. File findings report detected categories without exposing raw values. The fixture contains 1,000 employees, 500 files and 800 laptops. The sidebar pages read the same persisted session. Use **Workspace tools → Settings → Restart simulation** before a fresh presentation.
 

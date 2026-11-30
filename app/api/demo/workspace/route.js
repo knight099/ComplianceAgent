@@ -7,7 +7,7 @@ import { cookies } from "next/headers";
 import {
   changeDemo,
   demoView,
-  freshDemo,
+  sampleDemo,
 } from "../../../../lib/demo-workspace.mjs";
 
 export const runtime = "nodejs";
@@ -33,7 +33,10 @@ async function workspace(command) {
     let id = existing;
     const row =
       id && db.prepare("SELECT body FROM sessions WHERE id = ?").get(id);
-    const state = row ? JSON.parse(row.body) : freshDemo();
+    const saved = row ? JSON.parse(row.body) : null;
+    const seed =
+      !saved || (!command && saved.revision === 0 && !saved.analysis);
+    const state = seed ? sampleDemo() : saved;
     if (command && (!row || command.revision !== state.revision)) {
       return Response.json(
         { error: "This demo session changed. Reload and try again." },
@@ -48,7 +51,7 @@ async function workspace(command) {
       );
     if (command) next.revision = state.revision + 1;
     if (!row) id = randomUUID();
-    if (!row || command)
+    if (seed || command)
       db.prepare("INSERT OR REPLACE INTO sessions VALUES (?, ?)").run(
         id,
         JSON.stringify(next),

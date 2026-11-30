@@ -1,7 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
 import { sources } from "../../../lib/demo-enterprise.mjs";
-import { actions } from "../../../lib/demo-workspace.mjs";
 import { Panel } from "../../ui/workspace";
 import { demoLink, demoScreens, demoSteps } from "./screens";
 import styles from "../audit.module.css";
@@ -104,31 +103,8 @@ function DocumentReport({ analysis }) {
   );
 }
 
-const remediationSteps = {
-  ready: [
-    "Propose access removal",
-    "Review the access paths and propose removing the former employee’s grants.",
-  ],
-  proposed: [
-    "Approve removal",
-    "The simulated security officer reviews and approves the proposal.",
-  ],
-  approved: [
-    "Apply approved removal",
-    "The simulated executor will attempt each approved change.",
-  ],
-  partial: [
-    "Retry PostgreSQL",
-    "PostgreSQL was unavailable. The payroll grant is still active and needs a retry.",
-  ],
-  executed: [
-    "Verify access is gone",
-    "The removal ran. Collect fresh evidence before closing the finding.",
-  ],
-};
-
 function Walkthrough({ screen, data, scope, busy, submit }) {
-  const { analysis, latest, targets, status, verifiedAt } = data;
+  const { analysis, latest, targets, verifiedAt } = data;
   const next = !analysis
     ? "policies"
     : !latest
@@ -199,30 +175,6 @@ function Walkthrough({ screen, data, scope, busy, submit }) {
           ? "remediation"
           : "reports";
       break;
-    case "remediation":
-      if (targets.length && actions[status]) {
-        [action, description] = remediationSteps[status];
-        run = () => submit("remediate");
-      } else {
-        action = latest ? "Open audit report" : "Go to audit setup";
-        description = verifiedAt
-          ? "Fresh evidence confirmed removal of the approved access paths."
-          : "The audit determines which access paths are eligible for remediation.";
-        destination = latest ? "reports" : "integrations";
-      }
-      break;
-    case "reports":
-      if (latest) {
-        action = "Download audit report";
-        description =
-          "Review initial findings, recorded actions and the latest results before you export.";
-        run = () => exportAudit(data);
-      } else {
-        action = "Continue guided demo";
-        description = "Run the audit to generate a report.";
-        destination = next;
-      }
-      break;
     default:
       action = "Return to " + steps[next].toLowerCase();
       destination = next;
@@ -253,6 +205,276 @@ function Walkthrough({ screen, data, scope, busy, submit }) {
         </button>
       )}
     </section>
+  );
+}
+
+const followUp = {
+  sharing: {
+    owner: "Microsoft 365 administrator",
+    action: "Restrict the public link and recheck sharing.",
+  },
+  laptops: {
+    owner: "Endpoint administrator",
+    action: "Enable encryption and recheck the device.",
+  },
+};
+
+function checkedAt(time) {
+  return time ? new Date(time).toLocaleString() : "Pending";
+}
+
+function WorkQueue({ data, busy, submit }) {
+  const rows = data.latest ?? [];
+  const issues = rows
+    .filter((row) => !["database", "identity"].includes(row.id))
+    .flatMap((row) =>
+      row.findings.map((text) => ({
+        ...followUp[row.id],
+        check: row.id,
+        text,
+      })),
+    );
+  const gaps = rows.flatMap((row) => [
+    ...row.unknown.map((text) => ({ check: row.id, text })),
+    ...(row.missing.length
+      ? [
+          {
+            check: row.id,
+            text: row.title + " · missing " + names(row.missing),
+          },
+        ]
+      : []),
+  ]);
+  const offboarding = data.targets.length > 0;
+  const verified = Boolean(data.verifiedAt);
+  const status = {
+    ready: "Needs review",
+    proposed: "Awaiting approval",
+    approved: "Approved",
+    partial: "Needs retry",
+    executed: "Awaiting verification",
+    verified: "Verified",
+  }[data.status];
+  const open = issues.length + Number(offboarding && !verified);
+  return (
+    <>
+      <p>
+        Review the latest audit, assign follow-up to the listed teams, and
+        verify changes.
+      </p>
+      <p>
+        <button
+          disabled={busy}
+          onClick={() => submit("new-audit", {}, "policies")}
+        >
+          Run a new audit
+        </button>
+      </p>
+      {!data.latest ? (
+        <Panel title="Audit in progress">
+          <p>Finish preparing the policies and sources to see findings.</p>
+          <a
+            href={demoLink(
+              !data.analysis
+                ? "policies"
+                : data.analysis.controls.length
+                  ? "integrations"
+                  : "copilot",
+            )}
+          >
+            Continue audit setup →
+          </a>
+        </Panel>
+      ) : (
+        <>
+          <p>
+            Last audit {checkedAt(data.auditAt)} · {data.scope.length} sources
+            in scope
+          </p>
+          <div className={styles.queueCounts}>
+            <a href="#open-work">
+              <strong>{open}</strong> Open findings
+            </a>
+            <a href="#evidence-gaps">
+              <strong>{gaps.length}</strong> Missing evidence
+            </a>
+            <a href="#verified-work">
+              <strong>{Number(verified)}</strong> Verified cases
+            </a>
+          </div>
+          <section id="open-work">
+            <h2>Needs attention</h2>
+            {offboarding && !verified && (
+              <article className={styles.priorityCase}>
+                <p data-tone="warning">{status}</p>
+                <h3>Former employee still has access</h3>
+                <p>
+                  EMP104 ·{" "}
+                  {
+                    data.grants.filter((grant) =>
+                      data.targets.includes(grant.source),
+                    ).length
+                  }{" "}
+                  access paths still open · Identity Operations
+                </p>
+                <a className={styles.primary} href={demoLink("remediation")}>
+                  Review offboarding case →
+                </a>
+              </article>
+            )}
+            {issues.map((item) => (
+              <article key={item.text}>
+                <h3>{item.text}</h3>
+                <p>{item.owner} · Needs review</p>
+                <p>{item.action}</p>
+                <a href={demoLink("reports") + "#check-" + item.check}>
+                  Review finding evidence →
+                </a>
+              </article>
+            ))}
+            {!open && <p>No open findings in the latest audit.</p>}
+          </section>
+          <section id="evidence-gaps">
+            <h2>Missing evidence</h2>
+            {gaps.length ? (
+              gaps.map((item) => (
+                <article key={item.text}>
+                  <h3>{item.text}</h3>
+                  <p>
+                    {followUp[item.check]?.owner ?? "Source owner"} · collect
+                    fresh evidence before deciding.
+                  </p>
+                  <a href={demoLink("reports") + "#check-" + item.check}>
+                    Review coverage gap →
+                  </a>
+                </article>
+              ))
+            ) : (
+              <p>No evidence gaps in the audited scope.</p>
+            )}
+          </section>
+          <section id="verified-work">
+            <h2>Verified cases</h2>
+            {verified ? (
+              <p>
+                EMP104 access removal verified {checkedAt(data.verifiedAt)} ·{" "}
+                <a href={demoLink("reports")}>Open audit report →</a>
+              </p>
+            ) : (
+              <p>No removals verified yet.</p>
+            )}
+          </section>
+        </>
+      )}
+    </>
+  );
+}
+
+function AuditReport({ data }) {
+  const { latest, baseline, verifiedAt, history, auditAt, analysis } = data;
+  if (!latest)
+    return (
+      <Panel title="Audit report">
+        <p>Run an audit to generate a report.</p>
+        <a href={demoLink("overview")}>Back to work queue →</a>
+      </Panel>
+    );
+  return (
+    <>
+      <p className={styles.reportActions}>
+        <button onClick={() => window.print()}>Print or save PDF</button>
+        <button onClick={() => exportAudit(data)}>Download JSON</button>
+        <a href={demoLink("overview")}>Back to work queue →</a>
+      </p>
+      <Panel title="Audit summary">
+        <p>
+          Collected {checkedAt(auditAt)} · Sources in scope: {names(data.scope)}
+        </p>
+        <p>
+          {verifiedAt
+            ? "Employee offboarding verified on " + checkedAt(verifiedAt)
+            : data.targets.length
+              ? "Employee offboarding requires action or verification."
+              : "No offboarding removal was required by the findings in scope."}
+        </p>
+      </Panel>
+      <section>
+        <h2>Findings and follow-up</h2>
+        {latest.map((result) => {
+          const original = baseline.find((row) => row.id === result.id);
+          const control = analysis?.controls.find(
+            (item) => item.id === result.id,
+          );
+          return (
+            <article id={"check-" + result.id} key={result.id}>
+              <h3>{result.title}</h3>
+              <p>
+                {original?.findings.length ?? 0} initial findings ·{" "}
+                {result.findings.length} remaining
+              </p>
+              {original?.findings.length > 0 && (
+                <>
+                  <h4>Initial findings</h4>
+                  <ul>
+                    {original.findings.map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              {result.findings.length > 0 && (
+                <>
+                  <h4>Still open</h4>
+                  <ul>
+                    {result.findings.map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                  {followUp[result.id] && (
+                    <p>
+                      {followUp[result.id].owner} · {followUp[result.id].action}
+                    </p>
+                  )}
+                </>
+              )}
+              {result.missing.length > 0 && (
+                <p>Missing sources · {names(result.missing)}</p>
+              )}
+              {result.unknown.map((item) => (
+                <p key={item}>Missing evidence · {item}</p>
+              ))}
+              {control?.citations.map((citation, index) => (
+                <p key={index}>
+                  <strong>
+                    {citation.file} · line {citation.line}
+                  </strong>{" "}
+                  “{citation.quote}”
+                </p>
+              ))}
+            </article>
+          );
+        })}
+      </section>
+      <Panel title="Approval and verification evidence">
+        {history.length ? (
+          <ol>
+            {history.map((entry, index) => (
+              <li key={index}>
+                {checkedAt(entry.time)} · {entry.actor} · {entry.event}
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p>No remediation actions recorded for this run.</p>
+        )}
+        {verifiedAt && (
+          <p>
+            Fresh collector evidence confirmed removal across{" "}
+            {names(data.targets)}.
+          </p>
+        )}
+      </Panel>
+    </>
   );
 }
 
@@ -326,12 +548,18 @@ function AuditCase({ data, busy, update }) {
       : "Audit results ready";
     description =
       "The report records the evidence, decisions and items that still need attention.";
-    label = "Download audit report";
-    perform = () => exportAudit(data);
+    label = "Open audit report";
   }
 
   return (
     <>
+      <p>
+        <a href={demoLink("overview")}>← Back to work queue</a>
+      </p>
+      <p>
+        EMP104 · Identity Operations · Last checked{" "}
+        {checkedAt(verifiedAt ?? data.auditAt)}
+      </p>
       <ol className={styles.steps} aria-label="Audit progress">
         {[
           ["check", "Check access"],
@@ -346,16 +574,6 @@ function AuditCase({ data, busy, update }) {
       <section className={styles.walkthrough} aria-labelledby="case-action">
         <h2 id="case-action">{heading}</h2>
         <p>{description}</p>
-        {analysisBlocked ? (
-          <p>
-            The uploaded documents produced no supported checks.{" "}
-            <a href={demoLink("policies")}>Choose different policies</a>.
-          </p>
-        ) : (
-          <button className={styles.primary} disabled={busy} onClick={perform}>
-            {busy ? "Working…" : label}
-          </button>
-        )}
         {needsRemoval && (
           <div className={styles.accessList}>
             <h3>
@@ -377,6 +595,20 @@ function AuditCase({ data, busy, update }) {
               })}
             </ul>
           </div>
+        )}
+        {reportReady ? (
+          <a className={styles.primary} href={demoLink("reports")}>
+            {label} →
+          </a>
+        ) : analysisBlocked ? (
+          <p>
+            No supported checks were found.{" "}
+            <a href={demoLink("policies")}>Choose different policies</a>.
+          </p>
+        ) : (
+          <button className={styles.primary} disabled={busy} onClick={perform}>
+            {busy ? "Working…" : label}
+          </button>
         )}
       </section>
       {latest && (
@@ -420,19 +652,18 @@ function AuditCase({ data, busy, update }) {
             <Outcomes rows={data.baseline} />
           </details>
         )}
-        {history.length > 0 && (
-          <details>
-            <summary>Action history</summary>
-            <ol>
-              {history.map((item, index) => (
-                <li key={index}>
-                  {item.actor} · {item.event}
-                </li>
-              ))}
-            </ol>
-          </details>
-        )}
       </details>
+      {history.length > 0 && (
+        <Panel title="Action history">
+          <ol>
+            {history.map((item, index) => (
+              <li key={index}>
+                {checkedAt(item.time)} · {item.actor} · {item.event}
+              </li>
+            ))}
+          </ol>
+        </Panel>
+      )}
       {reportReady && (
         <p>
           <a href={demoLink("settings")}>Start a new rehearsal →</a>
@@ -477,6 +708,11 @@ export default function Session({ screen }) {
       });
     return () => controller.abort();
   }, []);
+  useEffect(() => {
+    if (data && window.location.hash.startsWith("#check-")) {
+      document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
+    }
+  }, [data]);
   async function update(work) {
     setBusy(true);
     setError("");
@@ -542,7 +778,11 @@ export default function Session({ screen }) {
   const content =
     data &&
     (screen === "overview" ? (
+      <WorkQueue data={data} busy={busy} submit={submit} />
+    ) : screen === "remediation" ? (
       <AuditCase data={data} busy={busy} update={update} />
+    ) : screen === "reports" ? (
+      <AuditReport data={data} />
     ) : (
       renderScreen(screen, data, scope, setScope, busy, submit, upload)
     ));
@@ -551,11 +791,15 @@ export default function Session({ screen }) {
       <p>Northstar Finance · simulated workspace</p>
       <h1>
         {screen === "overview"
-          ? "Employee offboarding audit"
-          : (demoScreens[screen] ?? "Demo workspace")}
+          ? "Work queue"
+          : screen === "remediation"
+            ? "Employee offboarding case"
+            : screen === "reports"
+              ? "Audit report"
+              : (demoScreens[screen] ?? "Demo workspace")}
       </h1>
       {error && <p role="alert">{error}</p>}
-      {data && screen !== "overview" && (
+      {data && !["overview", "remediation", "reports"].includes(screen) && (
         <Walkthrough
           screen={screen}
           data={data}
@@ -570,8 +814,16 @@ export default function Session({ screen }) {
 }
 
 function renderScreen(screen, data, scope, setScope, busy, submit, upload) {
-  const { analysis, history, latest, requested, status, targets, verifiedAt } =
-    data;
+  const {
+    analysis,
+    counts,
+    history,
+    latest,
+    requested,
+    status,
+    targets,
+    verifiedAt,
+  } = data;
   const gaps =
     latest?.reduce(
       (total, row) =>
@@ -731,35 +983,6 @@ function renderScreen(screen, data, scope, setScope, busy, submit, upload) {
           />
         </Panel>
       );
-    case "remediation":
-      return (
-        <Panel title="Offboarding remediation">
-          {targets.length ? (
-            <>
-              <p>Former employee EMP104 · {names(targets)}</p>
-              <p>
-                {
-                  data.grants.filter((grant) => targets.includes(grant.source))
-                    .length
-                }{" "}
-                access paths still open
-              </p>
-              <ol>
-                {history.map((entry, index) => (
-                  <li key={index}>
-                    {entry.actor} · {entry.event}
-                  </li>
-                ))}
-              </ol>
-            </>
-          ) : (
-            <p>
-              Run an audit with offboarding evidence to review available
-              actions.
-            </p>
-          )}
-        </Panel>
-      );
     case "evidence":
       return (
         <Panel title="Evidence and replay">
@@ -783,43 +1006,6 @@ function renderScreen(screen, data, scope, setScope, busy, submit, upload) {
             </details>
           )}
         </Panel>
-      );
-    case "reports":
-      return (
-        <>
-          <Panel title="Audit report">
-            <Outcomes rows={latest} />
-            {latest && (
-              <>
-                <p>
-                  {verifiedAt
-                    ? "Removal verified for the approved offboarding scope."
-                    : "Offboarding verification is pending or outside the audited scope."}
-                </p>
-                {latest.some(
-                  (row) => row.id === "sharing" && row.findings.length,
-                ) && (
-                  <p>
-                    Microsoft 365 administrator · restrict the public link and
-                    recheck sharing.
-                  </p>
-                )}
-                {latest.some(
-                  (row) => row.id === "laptops" && row.findings.length,
-                ) && (
-                  <p>
-                    Endpoint administrator · enable encryption and refresh
-                    device evidence.
-                  </p>
-                )}
-              </>
-            )}
-          </Panel>
-          <details>
-            <summary>Document analysis and citations</summary>
-            <DocumentReport analysis={analysis} />
-          </details>
-        </>
       );
     case "settings":
       return (
