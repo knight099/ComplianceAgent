@@ -66,7 +66,7 @@ async function once() {
     signal: AbortSignal.timeout(30000),
   });
   if (!done.ok) throw Error("Receipt rejected with HTTP " + done.status);
-  console.log(work.action, work.id, outcome, detail);
+  console.log(work.action, work.id, "attempt " + (work.attempt ?? 1), outcome, detail);
   if (outcome === "executed") await recheck();
   return true;
 }

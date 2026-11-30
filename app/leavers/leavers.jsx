@@ -12,6 +12,7 @@ const stateText = {
   rejected: ["Rejected", "unknown"],
   failed: ["Removal failed", "critical"],
   reopened: ["Re-check still found access", "critical"],
+  expired: ["Approval expired before execution", "unknown"],
 };
 const tone = { "access open": "critical", "needs evidence": "warning", clear: "passing" };
 
@@ -109,6 +110,8 @@ export default function Leavers() {
                         <>
                           <span data-tone={t}>{label}</span>
                           <br /><small>requested by {s.removal.proposer}{s.removal.approver ? ", decided by " + s.removal.approver : ""}</small>
+                          {s.removal.state === "approved" && s.removal.approval_expires_at && <><br /><small>approval valid until {new Date(s.removal.approval_expires_at).toLocaleString()}</small></>}
+                          {s.removal.attempts > 1 && <><br /><small>{s.removal.attempts} execution attempts</small></>}
                           {s.removal.receipt?.detail && <><br /><small>{s.removal.receipt.detail}</small></>}
                         </>
                       ) : s.system === "postgres" ? (

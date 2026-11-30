@@ -112,3 +112,43 @@ test("public link fix: two-person approval and verification only by a complete r
   assert.deepEqual(await upload(review([], false, later(1000))), { verified: 0, reopened: 0 }, "a partial scan proves nothing");
   assert.deepEqual(await upload(review([], true, later(2000))), { verified: 1, reopened: 0 });
 });
+
+test("approvals expire and a crashed executor's work is journaled and retried", async (t) => {
+  process.env.DATABASE_URL = process.env.COMPLYOS_TEST_DATABASE_URL;
+  process.env.AUTH_MODE = "named";
+  process.env.REMEDIATION_APPROVERS = JSON.stringify({ [org]: ["alice", "bob"] });
+  const pool = database();
+  await migrate();
+  const { listAttempts } = await import("../../lib/access-removals.mjs");
+  const alice = { name: "alice", organization_id: org }, bob = { name: "bob", organization_id: org };
+  const executor = { name: "gh-exec", organization_id: org, source: "github:acme" };
+  const later = (ms) => new Date(Date.now() + ms).toISOString();
+
+  // Expiry: an approval not started in time cannot run and can be requested again.
+  await upload(report("ACCESS_RETAINED", later(10000), "expired-user"));
+  const stale = await proposeRemoval(alice, { employee: "E1", system: "github", source: "github:acme" });
+  await decideRemoval(bob, { id: stale.id, decision: "approve" });
+  await pool.query("UPDATE access_removals SET approval_expires_at = now() - interval '1 minute' WHERE id=$1", [stale.id]);
+  assert.equal(await leaseRemoval(executor), null, "an expired approval is never executed");
+  assert.equal((await listRemovals(org)).find((r) => r.id === stale.id).state, "expired");
+
+  // Crash: the first attempt never reports back; the second attempt finishes the job.
+  const fresh = await proposeRemoval(alice, { employee: "E1", system: "github", source: "github:acme" });
+  await decideRemoval(bob, { id: fresh.id, decision: "approve" });
+  const first = await leaseRemoval(executor);
+  assert.deepEqual([first.id, first.attempt, first.idempotencyKey], [fresh.id, 1, fresh.id]);
+  await pool.query("UPDATE access_removals SET lease_until = now() - interval '1 second' WHERE id=$1", [fresh.id]);
+  await pool.query("UPDATE removal_attempts SET lease_until = now() - interval '1 second' WHERE removal_id=$1", [fresh.id]);
+  const second = await leaseRemoval(executor);
+  assert.equal(second.attempt, 2);
+  await completeRemoval(executor, { id: fresh.id, outcome: "executed", detail: "no access found at execution time" });
+  const journal = await listAttempts(org, fresh.id);
+  assert.deepEqual(journal.map((a) => [a.attempt, a.outcome]), [[1, "abandoned"], [2, "executed"]]);
+  assert.match(journal[0].detail, /retried/);
+
+  const { verifyVault } = await import("../../lib/evidence-vault.mjs");
+  const vault = await verifyVault(org);
+  assert.deepEqual(vault.problems, [], "the vault, including every attempt, is intact");
+  const ledger = await pool.query("SELECT count(*)::int AS n FROM evidence_ledger WHERE organization_id=$1 AND source_table='removal_attempts'", [org]);
+  assert.ok(ledger.rows[0].n >= 4, "attempt starts and outcomes are recorded in the vault");
+});

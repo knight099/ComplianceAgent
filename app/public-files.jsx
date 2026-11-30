@@ -7,6 +7,7 @@ const states = {
   leased: ["Being fixed", "warning"], executed: ["Links removed, waiting for the re-scan", "warning"],
   verified: ["Fixed and verified", "passing"], rejected: ["Rejected", "unknown"], failed: ["Fix failed", "critical"],
   reopened: ["Re-scan still found a public link", "critical"],
+  expired: ["Approval expired before execution", "unknown"],
 };
 const decisionText = {
   PUBLIC_WITH_PERSONAL_DATA: ["Personal data", "critical"],

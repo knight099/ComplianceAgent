@@ -281,6 +281,10 @@ Accounts are matched on the Entra `employeeId` field. An enabled account for a t
 
 PostgreSQL rows link to the existing database removal flow in Operations.
 
+**Approvals expire.** An approval is valid for 24 hours by default (`APPROVAL_TTL_MINUTES`, 5 minutes to 30 days). If the executor has not started by then, the removal becomes *Approval expired before execution* and must be requested and approved again. This stops an old approval from being used after the situation has changed.
+
+**Crashes and retries.** The executor takes a removal on a five-minute lease, and every attempt is recorded with its executor, start time and outcome. If the executor crashes or loses its connection before reporting back, the attempt is marked *abandoned* and the removal is retried. A retry is safe because every action is idempotent: it checks the target first, and removing access that is already gone does nothing. After five abandoned attempts the removal is marked failed. A retry of work already started may finish after the approval window. View the attempts with `GET /api/v1/access-removals/attempts?id=<removal id>`. Every attempt and outcome is also recorded in the evidence vault.
+
 **Set up the executor** on a host with write credentials for one system, separate from the read-only relay:
 
 ```sh
