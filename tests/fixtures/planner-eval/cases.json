@@ -1,0 +1,8 @@
+[
+  {"name":"Leaver procedure","text":"# Leaver procedure\n1. HR closes the record on the last day.\n2. Remove the person's access to the payroll database the same day.\n3. Disable their Entra ID account and remove them from GitHub.\n4. Return company equipment.","expected":{"database":[3],"identity":[4]}},
+  {"name":"Data protection standard","text":"Personal data handling\nFiles holding customer personal data must not be shared through a public link on SharePoint or OneDrive.\nAll laptops must use BitLocker or FileVault.\nStaff complete privacy training yearly.","expected":{"sharing":[2],"laptops":[3]}},
+  {"name":"Access control policy","text":"Access is granted on least privilege.\nWhen staff transfer teams, access to restricted database tables is reviewed within 5 days.\nAWS IAM roles are reviewed quarterly and revoked for leavers.\nExceptions are approved in Saviynt and expire after 90 days.","expected":{"database":[2],"identity":[3,4]}},
+  {"name":"Endpoint security","text":"Endpoint security\nEvery issued laptop is enrolled in Intune.\nDevice encryption must be enabled before a laptop is handed over.\nScreens lock after 5 minutes.","expected":{"laptops":[2,3]}},
+  {"name":"Unrelated policy","text":"Travel policy\nBook economy class for flights under six hours.\nSubmit receipts within 30 days.","expected":{}},
+  {"name":"Tricky wording","text":"Offboarding checklist\nCollect the badge.\nPayroll stops after the final salary run.\nShare the farewell card file with the team.","expected":{}}
+]

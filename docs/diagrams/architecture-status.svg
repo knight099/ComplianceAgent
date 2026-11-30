@@ -34,7 +34,7 @@
 <text x="290.0" y="511.0" fill="#d0d0d0" font-size="12" text-anchor="middle" dominant-baseline="middle">AI checklist agent, JSON + OPA, signed bundles</text>
 <rect x="510" y="460" width="400" height="74" rx="10" fill="#3d2c12" stroke="#f39b41" stroke-width="2"/>
 <text x="710.0" y="491.0" fill="#fafafa" font-size="16" font-weight="700" text-anchor="middle" dominant-baseline="middle">AI Investigator</text>
-<text x="710.0" y="511.0" fill="#d0d0d0" font-size="12" text-anchor="middle" dominant-baseline="middle">Aggregate summaries only</text>
+<text x="710.0" y="511.0" fill="#d0d0d0" font-size="12" text-anchor="middle" dominant-baseline="middle">Incident agent · tools, aliases, citations</text>
 <rect x="90" y="550" width="820" height="70" rx="10" fill="#3d2c12" stroke="#f39b41" stroke-width="2"/>
 <text x="500.0" y="579.0" fill="#fafafa" font-size="16" font-weight="700" text-anchor="middle" dominant-baseline="middle">Risk Detection &amp; Evidence Store</text>
 <text x="500.0" y="599.0" fill="#d0d0d0" font-size="12" text-anchor="middle" dominant-baseline="middle">Incidents, alerts, receipts, row-level security · signed evidence vault planned</text>

@@ -27,7 +27,7 @@ docker compose run --rm --user root --entrypoint chown app -R node:node /app/.da
 
 ## Launch checklist
 
-✅ = built and tested. 🟡 = partly built. Items 1.2, 1.3, 1.6, 1.7 and 1.8 were verified in Docker: HTTPS through Caddy, `429` after the limit, request IDs in JSON logs, and a backup-then-restore round trip that brought back the backed-up data. Item 2.1 is available on the **Policies** page and `POST /api/v1/audit-plans`. Its accuracy target still needs measuring on real customer SOPs.
+✅ = built and tested. 🟡 = partly built. Items 1.2, 1.3, 1.6, 1.7 and 1.8 were verified in Docker: HTTPS through Caddy, `429` after the limit, request IDs in JSON logs, and a backup-then-restore round trip that brought back the backed-up data. Item 2.1 is available on the **Policies** page and `POST /api/v1/audit-plans`. Measure its accuracy with `node scripts/eval-planner.mjs` (see [AI robustness](#ai-robustness)); the 90% target still needs checking on real customer SOPs.
 
 Items 1.1, 1.4, 1.5 and 1.9 need repository admin rights or customer systems, so they cannot be completed from the code alone.
 
@@ -75,6 +75,22 @@ The guided demo promises these. Build them first so the product matches the demo
 | 3.7 | Framework mapping: SOC 2, ISO 27001, PCI DSS, DPDP, RBI |
 | 3.8 | High availability, documented RPO/RTO, load and failure tests, OpenTelemetry metrics and tracing |
 | 3.9 | Native SIEM and ticketing: Splunk, Sentinel, ServiceNow, Jira |
+
+## AI robustness
+
+Every AI feature follows the same rules. Each is enforced in code and covered by tests.
+
+| Rule | How |
+| --- | --- |
+| AI never acts on its own | Agents can only read and recommend. Recommendations come from a fixed list and still go through two-person approval. |
+| Answers are checked | Replies must match a JSON schema. One repair attempt, then the rule-based result is used and labelled. Plans can only use catalog checks and real document lines. Investigator findings without a valid tool citation are removed. |
+| Personal data stays inside | People and accounts are replaced by aliases before reaching the model. Emails, phone numbers, Aadhaar, PAN and keys are masked in documents. Free-text notes are never sent. |
+| Prompt injection has no effect | Tool results are marked as untrusted data, identifiers are aliased, and no model output can trigger an action. |
+| Bounded cost and time | At most 6 model turns and 10 tool calls per investigation, 30–45 s timeouts, 90 s overall deadline. |
+| Outages degrade gracefully | Retries with backoff on 429 and 5xx (honours `Retry-After`). Circuit breaker after 5 failures. `AI_DISABLED=1` turns every model call off. Rule fallbacks keep each feature working. |
+| Everything is audited | Every AI request is logged per organization with who, what, model, outcome and time. The log is append-only for the app. |
+| Accuracy is measured | `node scripts/eval-planner.mjs` scores the planner on labelled policies; CI guards the rule baseline (100% recall, 75% precision). Run it against your model with `EVAL_ENDPOINT`, `EVAL_MODEL`, `EVAL_KEY` and your own labelled SOPs in `EVAL_CASES`. |
+| Provider choice | OpenAI-compatible endpoints (OpenAI, Azure OpenAI, vLLM, Ollama) and the Anthropic Messages API. Only models approved per organization can be used. |
 
 ## Risks
 

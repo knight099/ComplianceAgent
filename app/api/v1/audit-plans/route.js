@@ -1,7 +1,7 @@
 import { requireOperator } from "../../../../lib/auth.mjs";
 import { modelConnections } from "../../../../lib/ai.mjs";
 import { planAudit, validateDocuments } from "../../../../lib/policy-planner.mjs";
-import { log } from "../../../../lib/log.mjs";
+import { recordAiActivity } from "../../../../lib/ai-activity.mjs";
 
 export const dynamic = "force-dynamic";
 const reply = (data, status = 200) =>
@@ -43,13 +43,18 @@ export async function POST(req) {
   }
   const docs = input.docs.map(({ name, text }) => ({ name, text }));
   const plan = await planAudit(docs, model);
-  log("info", "audit plan", {
-    requestId: req.headers.get("x-request-id"),
-    organization: operator.organization_id,
+  await recordAiActivity(operator.organization_id, {
+    actor: operator.name,
+    operation: "plan",
+    provider: model ? input.provider : null,
+    model: model ? input.model : null,
     mode: plan.mode,
-    checks: plan.checks.length,
+    outcome: plan.fallback ? "fallback: " + plan.fallback : "ok · " + plan.checks.length + " checks",
+    modelCalls: plan.modelCalls ?? 0,
+    attempts: plan.attempts ?? 0,
+    latencyMs: plan.latencyMs ?? 0,
     masked: plan.masked ?? 0,
-    fallback: Boolean(plan.fallback),
+    requestId: req.headers.get("x-request-id"),
   });
   return reply(plan);
 }

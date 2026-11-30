@@ -28,6 +28,14 @@ body=$(jq -nc --arg id "$id" --arg now "$(date -u +%FT%TZ)" \
   '{id:$id,source:"ci-source",observed:$now,policy:"hr.postgres.offboarding/v1",results:[{employeeId:"ci-employee",role:"ci-role",resource:"ci-table",decision:"RETAINED",evidence:{}}]}')
 curl -fsS -H "Authorization: Bearer $RELAY_TOKEN" -H 'Content-Type: application/json' \
   -d "$body" "$base/api/assessments" | jq -e --arg id "$id" '.id == $id'
+# AI audit trail: a rules-mode plan is recorded, an unknown incident is refused.
+curl -fsS -u "operator:$OPERATOR_PASSWORD" -H 'Content-Type: application/json' \
+  -d '{"docs":[{"name":"sop.md","text":"Remove payroll database access when staff leave."}]}' \
+  "$base/api/v1/audit-plans" | jq -e '.mode == "rules" and (.checks | length) == 1'
+read_api /api/v1/ai-activity | jq -e 'any(.[]; .operation == "plan" and .mode == "rules")'
+test "$(curl -s -o /dev/null -w '%{http_code}' -u "operator:$OPERATOR_PASSWORD" -H 'Content-Type: application/json' \
+  -d "{\"review\":\"$(printf 'a%.0s' {1..64})\",\"employee\":\"x\",\"resource\":[\"a\",\"b\"]}" \
+  "$base/api/v1/access-incidents/investigate")" = 404
 docker compose exec -T collection-monitor node scripts/collection-monitor.mjs --once
 read_api /api/collection-alerts | jq -e '.checked_at != null'
 docker compose down

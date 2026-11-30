@@ -20,7 +20,7 @@ test("approved transports receive only the fixed probe or masked aggregate", asy
           assert.equal(init.headers.Authorization, "Bearer test-only-secret");
           assert.equal(init.redirect, "error");
           const body = JSON.parse(init.body);
-          assert.deepEqual(Object.keys(body), ["model", "messages"]);
+          assert.deepEqual(Object.keys(body).sort(), ["max_tokens", "messages", "model", "temperature"]);
           assert.equal(body.model, models[0]);
           assert.doesNotMatch(init.body, /test-only-secret|local-only-assessment|2026-01-02|28/);
           if (op === "test") assert.deepEqual(body.messages, [{ role: "user", content: "Reply with OK to confirm connectivity." }]);

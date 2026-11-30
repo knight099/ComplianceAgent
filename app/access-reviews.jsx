@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import IncidentInvestigation from "./incident-investigation";
 
 const endpoint = "/api/v1/access-reviews";
 const label = run => [run.source, run.policy_id, "v" + run.version, run.observed_at].join(" · ");
@@ -164,6 +165,7 @@ export default function AccessReviews() {
         <p>{incident.source} · Policy {incident.policy_id} · Database role {incident.account}</p>
         <p>{incident.findings} excess-access findings · First seen {incident.opened_at} · Last seen {incident.last_excess_at}</p>
         <IncidentActivity incident={incident} onSaved={() => setActivityRefresh(value => value + 1)} />
+        <IncidentInvestigation incident={incident} />
         <button onClick={() => { setSelected(incident.opening_review); setBaseline(""); }}>View opening review</button>
         {incident.verified_at && <p>Access removal verified {incident.verified_at} · <button onClick={() => {
           setSelected(incident.verification_review); setBaseline("");

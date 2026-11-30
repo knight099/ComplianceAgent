@@ -5,6 +5,7 @@ import CollectionHealth from "../collection-health";
 import CollectionAlerts from "../collection-alerts";
 import AssessmentHistory from "../assessment-history";
 import ModelConnection from "../model-connection";
+import AiActivity from "../ai-activity";
 import AccessReviews from "../access-reviews";
 export default function Page() {
   const [runs, setRuns] = useState(null),
@@ -31,7 +32,7 @@ export default function Page() {
       <AccessReviews />
       <div id="alerts"><CollectionAlerts runs={runs} /></div>
       <div id="health"><CollectionHealth runs={runs} /></div>
-      <div id="model"><ModelConnection runs={runs} /></div>
+      <div id="model"><ModelConnection runs={runs} /><AiActivity /></div>
       {error && <p role="alert">{error}</p>}
       {runs?.length === 0 && (
         <article>

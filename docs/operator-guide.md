@@ -125,6 +125,28 @@ Open **Policies** (`/audit-plan`), upload up to eight `.txt` or `.md` SOPs or re
 
 Each proposed check shows the policy lines it comes from and the systems it needs. Lines with no automated check are counted so the compliance team can track them by hand. Download the plan as JSON for review. The same function is available as `POST /api/v1/audit-plans` with `{"docs":[{"name","text"}]}` and optionally `provider`, `model` and `key`.
 
+## Investigate an incident with the AI agent
+
+In **Operations → Excess-access incidents**, expand an incident and use **Investigate**. Choose **Built-in rules** or an approved model. With a model, the agent reads the incident through read-only tools and returns a risk level, findings that cite the evidence they rely on, and recommended next steps. It cannot change anything: recommendations such as *propose removing the direct SELECT grant* still go through the normal two-person approval.
+
+The model sees people and database accounts only as aliases such as `Person-1` and `Account-1`, and never receives incident notes. ComplyOS removes any finding that cites no evidence, and ignores any recommendation outside the fixed list. If the model is unavailable or answers badly, the rule-based investigation is shown, with the reason.
+
+API: `POST /api/v1/access-incidents/investigate` with `{"review","employee","resource"}` and optionally `provider`, `model` and `key`.
+
+## Review and control AI use
+
+- **AI activity log.** Operations → AI activity log, or `GET /api/v1/ai-activity`. It lists every AI request in your organization: who made it, the operation, model, result and duration. Prompts, replies and keys are not stored.
+- **Turn AI off.** Set `AI_DISABLED=1` on the app and recreate it. Every feature keeps working with its built-in rules.
+- **Providers.** `AI_ENDPOINTS` accepts OpenAI-compatible chat-completions URLs and the Anthropic Messages API (`https://api.anthropic.com/v1/messages`). For example: `{"OpenAI":"https://api.openai.com/v1/chat/completions","Anthropic":"https://api.anthropic.com/v1/messages"}`.
+- **Measure accuracy before relying on AI plans:**
+
+  ```sh
+  EVAL_ENDPOINT=https://api.openai.com/v1/chat/completions EVAL_MODEL=gpt-4o-mini EVAL_KEY=... \
+  EVAL_CASES=/secure/labelled-sops.json node scripts/eval-planner.mjs
+  ```
+
+  The labelled file has the same format as `tests/fixtures/planner-eval/cases.json`.
+
 ## Check GitHub access for people who have left
 
 Create a GitHub token that can read organization membership: a fine-grained token or GitHub App with **Members: read**, or a classic token with `read:org`. Prepare a reviewed JSON file that maps employee IDs to GitHub logins, for example `{"EMP104":"jordan-lee"}`. A login mapped to two employees is rejected.

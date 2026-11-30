@@ -1,6 +1,7 @@
 import { requireOperator } from "../../../lib/auth.mjs";
 import { assessmentCounts } from "../../../lib/store.mjs";
 import { modelConnections, complete } from "../../../lib/ai.mjs";
+import { recordAiActivity } from "../../../lib/ai-activity.mjs";
 export const dynamic = "force-dynamic";
 const reply = (data, status = 200) =>
   Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
@@ -42,10 +43,18 @@ export async function POST(req) {
     summary = await assessmentCounts(input.id, operator.organization_id);
     if (!summary) return reply({ error: "Assessment unavailable" }, 404);
   }
+  const started = Date.now();
+  const audit = (mode, outcome) => recordAiActivity(operator.organization_id, {
+    actor: operator.name, operation: input.op, provider: typeof input.provider === "string" ? input.provider.slice(0, 100) : null,
+    model: typeof input.model === "string" ? input.model.slice(0, 200) : null, mode, outcome,
+    modelCalls: mode === "model" ? 1 : 0, latencyMs: Date.now() - started, requestId: req.headers.get("x-request-id"),
+  });
   try {
     const text = await complete(modelConnections(operator.organization_id), input, summary);
+    await audit("model", "ok");
     return reply({ text: summary ? text : "Connection verified", summary });
   } catch (e) {
+    await audit(e.message === "Model privacy policy blocked request" ? "blocked" : "model", e.message.slice(0, 200));
     if (e.message === "Model privacy policy blocked request") return reply({ error: e.message }, 400);
     return reply(
       {
