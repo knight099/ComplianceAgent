@@ -68,6 +68,15 @@ jobs:
         with: {persist-credentials: false}
       - run: bash scripts/ci-removals.sh
 
+  hosted:
+    name: Hosted customer lifecycle
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - run: bash scripts/ci-hosted.sh
+
   audit:
     name: Dependency audit
     runs-on: ubuntu-latest

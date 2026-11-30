@@ -141,6 +141,7 @@ Check the first signed bundle or upload receipt for the enrolled device. A macOS
 - [Run an audit end to end in the app](docs/operator-guide.md#run-an-audit-end-to-end)
 - [Invite people, connect systems and enroll laptops from Settings](docs/operator-guide.md#manage-your-organization-in-settings)
 - [Operations runbook: HTTPS, backups, restore, upgrades](docs/runbook.md)
+- [Host ComplyOS for several customers](docs/hosting.md)
 - [Build an audit plan from your policies with AI](docs/operator-guide.md#build-an-audit-plan-from-policies)
 - [Audit laptop encryption, check vendor coverage and install the IT collector](docs/laptop-audit.md)
 - [Scan laptops for personal data and secrets in files and code](docs/laptop-audit.md#scan-laptops-for-personal-data-and-secrets)

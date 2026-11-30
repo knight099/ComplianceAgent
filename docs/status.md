@@ -85,6 +85,6 @@ Status of `main` on 30 November 2026, mapped onto the target architecture. For w
 | Sign-in | Shared password for local use. OIDC tokens for operator APIs. Gateway login qualified by script. |
 | CI | Six checks on every pull request and push to `main`: tests, build, PostgreSQL isolation, Compose restart, dependency audit, secret scan. |
 | Container | Multi-stage image, runs as a non-root user, `/api/health` probe with database check, security headers. |
-| Deployment | Docker Compose on one host, HTTPS through Caddy, encrypted backup and restore scripts. No managed hosting or high availability yet. |
+| Deployment | Single install with Docker Compose, or hosted: one isolated stack per customer behind a shared HTTPS edge, created, upgraded, backed up, restored and removed with `scripts/hosted/tenant.sh` (lifecycle tested in CI). No high availability yet. |
 | Observability | JSON access and error logs with request IDs, collection health and alerts. No metrics or tracing. |
 | Abuse protection | Per-client rate limits on write routes. |

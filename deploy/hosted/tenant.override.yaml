@@ -1,0 +1,23 @@
+# Per-customer overlay on compose.yaml: no host ports, the app joins the shared edge
+# network under a customer-specific name, and all customers share one built image.
+services:
+  app:
+    image: ${COMPLYOS_IMAGE:-complyos-app:latest}
+    pull_policy: never
+    ports: !reset []
+    networks:
+      default: {}
+      edge:
+        aliases: ["app-${TENANT:?set TENANT}"]
+    environment:
+      PUBLIC_URL: ${PUBLIC_URL:-}
+  migrate:
+    image: ${COMPLYOS_IMAGE:-complyos-app:latest}
+    pull_policy: never
+  collection-monitor:
+    image: ${COMPLYOS_IMAGE:-complyos-app:latest}
+    pull_policy: never
+networks:
+  edge:
+    external: true
+    name: complyos-edge

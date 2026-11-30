@@ -1,0 +1,11 @@
+# Shared HTTPS front door for hosted ComplyOS. One site file per customer is written to
+# /etc/caddy/sites by scripts/hosted/tenant.sh. Certificates are obtained automatically.
+{
+	email {$ACME_EMAIL:ops@example.com}
+}
+
+:8081 {
+	respond /healthz "ok" 200
+}
+
+import /etc/caddy/sites/*.caddy

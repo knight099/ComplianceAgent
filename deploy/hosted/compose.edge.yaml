@@ -1,0 +1,26 @@
+# The shared edge proxy. Start once per host: scripts/hosted/tenant.sh edge
+services:
+  caddy:
+    image: caddy:2.10.2-alpine
+    restart: unless-stopped
+    environment:
+      ACME_EMAIL: ${ACME_EMAIL:-ops@example.com}
+      TLS_ISSUER: ${TLS_ISSUER:-acme}
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${HOSTED_ROOT:?set HOSTED_ROOT}/sites:/etc/caddy/sites:ro
+      - edge-data:/data
+      - edge-config:/config
+    networks: [edge]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8081/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+networks:
+  edge:
+    name: complyos-edge
+volumes:
+  edge-data:
+  edge-config:

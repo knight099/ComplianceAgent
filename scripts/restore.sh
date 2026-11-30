@@ -14,5 +14,5 @@ docker compose stop app collection-monitor
 docker compose exec -T db pg_restore -U complyos -d complyos --clean --if-exists --no-owner --exit-on-error < "$work/database.dump"
 docker compose run --rm -T --no-deps --user root --entrypoint sh app \
   -c 'find /app/.data -mindepth 1 -delete && tar -C /app/.data -xf - && chown -R node:node /app/.data' < "$work/evidence.tar"
-docker compose up -d app collection-monitor
+docker compose up -d --no-build app collection-monitor
 echo "Restored $(cat "$work/manifest.json")"
