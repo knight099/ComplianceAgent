@@ -54,3 +54,19 @@ Before the meeting, build and start the launcher above. Sign in once per profile
 **Planner modes.** The offline walkthrough maps matching lines to three supported controls using local rules. To show actual model participation, configure the approved OpenAI-compatible endpoint and model through `AI_ENDPOINTS` and `AI_MODELS` as described in the [operator guide](operator-guide.md#connect-your-own-model). Before starting the launcher, set `DEMO_AI_PROVIDER` and `DEMO_AI_MODEL` to the corresponding configured names and supply `DEMO_AI_KEY` privately if required. The investigator can then generate a **Model-prioritized plan**. Only the fixed control IDs reach the provider. The model orders the requested checks. The interface shows when it uses the local fallback.
 
 **Coverage.** Payroll results come from the latest collected rehearsal review. The file check scans two synthetic text files for email and US-style phone patterns and evaluates their sharing scope. The device check reads three synthetic laptop encryption records. The connection checkboxes authorize those rehearsal inputs locally. Live Microsoft 365 consent, tenant-wide content discovery, endpoint enrollment, PDF parsing and general legal interpretation are outside this walkthrough.
+
+
+## Fully simulated enterprise presentation
+
+Prepare once with Node.js 24 and `npm ci`. Start `npm run demo:mock` from the repository root and visit `http://127.0.0.1:3100/demo/enterprise`. Open the page before the meeting so the development server finishes compiling. No credentials, database, tenant, paid model or IT enrollment are required. Uploaded extracts and the simulated audit state stay in the current browser session. Use synthetic documents for presentations.
+
+| Time | Presenter cue |
+| --- | --- |
+| 0:00–0:40 | Show the synthetic organization and open the seeded SOPs. Choose **Generate audit plan**. Each check cites a document and line. |
+| 0:40–1:20 | Review evidence requests. Select all eight mock sources and run the audit. An omitted dependency gives the affected check an unknown result. |
+| 1:20–2:20 | Show EMP104’s four access paths, the publicly shared file with personal-data patterns, the unencrypted laptop and the laptop missing encryption evidence. Raw personal values are omitted from the findings. |
+| 2:20–3:50 | Investigate offboarding. Simulate the investigator proposal and security officer approval. Execute the removal and pause on the one remaining PostgreSQL path. |
+| 3:50–4:30 | Retry PostgreSQL. Collect verification evidence to close the scoped offboarding finding. |
+| 4:30–5:00 | Show the unresolved file-sharing and laptop findings, the missing device evidence, and the manual handoff. Download the JSON report with its initial findings, latest results and action history. |
+
+The fixture contains 1,000 employee records, 500 files and 800 laptops. Counts are computed from the fixture on each run. Verification rereads simulated source state. The separate live PostgreSQL walkthrough above demonstrates enforcement with two authenticated operators and a real database grant.

@@ -8,6 +8,17 @@ ComplyOS helps security teams check who still has permission to read sensitive P
 
 ## Present ComplyOS in five minutes
 
+**For a sales or stakeholder presentation**, run the self-contained enterprise simulation. With Node.js 24 installed, run the following commands from the repository root and open [the simulated workspace](http://127.0.0.1:3100/demo/enterprise).
+
+```sh
+npm ci
+npm run demo:mock
+```
+
+Use the preloaded policies to review an audit plan, authorize eight mock connections, investigate four residual access paths and show a partial remediation followed by verified closure. The report retains the open file-sharing and device issues. The simulation runs in the browser with synthetic data, simulated operator roles and a deterministic mock planner. Refresh or select **Restart simulation** to reset it. [Five-minute presentation cues](docs/live-demo.md#fully-simulated-enterprise-presentation)
+
+### Mixed-source walkthrough
+
 Start with a company SOP and a privacy control extract. Build a cited audit plan, select evidence sources, and show payroll access, public file sharing and laptop encryption in one report. Then demonstrate two-person remediation and independent database verification. The walkthrough uses live local PostgreSQL evidence and labeled Microsoft 365 and laptop samples. [Five-minute presenter script and optional model setup](docs/live-demo.md#five-minute-organization-audit)
 
 ### Run the live offboarding demo
