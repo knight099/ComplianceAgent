@@ -444,6 +444,38 @@ The executor's source must match the report source exactly (`github:<org>`, `aws
 | AWS IAM | AWS CLI profile allowing `iam:ListAccessKeys`, `iam:UpdateAccessKey`, `iam:DeleteLoginProfile`, `sts:GetCallerIdentity` |
 | Entra ID | Graph token with `User.EnableDisableAccount.All` and `User.RevokeSessions.All` in `ENTRA_ACCESS_TOKEN` |
 
+## Laptops from ManageEngine Endpoint Central
+
+IT can bring every managed laptop into the audit without installing the ComplyOS collector on each one. The relay reads Endpoint Central (read-only): laptop name, operating system, disk encryption (BitLocker or FileVault) and the agent's last contact. Each laptop then counts in the laptop encryption check and in the laptop coverage, exactly like a laptop that runs the collector.
+
+1. In **My teams** (IT's manager) or **Settings**, connect *ManageEngine Endpoint Central* with the server host name. This creates a relay credential bound to that server.
+2. On the relay, set the settings shown. Keep the key in your own secret store:
+   - On-premises: `ME_API_KEY=vault:secret/complyos/manageengine#key` (an API key of a technician with the read-only role).
+   - Cloud: `ME_ZOHO_REFRESH_TOKEN`, `ME_ZOHO_CLIENT_ID`, `ME_ZOHO_CLIENT_SECRET` and `ME_ZOHO_ACCOUNTS_URL` (for example `https://accounts.zoho.in` for India), with scopes `DesktopCentralCloud.Inventory.READ` and `DesktopCentralCloud.Common.READ`.
+3. Run `node relay/manageengine.mjs --upload` on a schedule.
+
+A laptop's evidence is dated by its own last contact, not by the upload, so a laptop that stopped checking in goes stale. When encryption cannot be read, the laptop is counted as *unknown*, never as encrypted. Endpoint Central's API paths differ between versions; set `ME_COMPUTERS_PATH` and `ME_ENCRYPTION_PATH` if yours differ from the 1.4 defaults.
+
+## HR from Zoho People
+
+Every leaver check (PostgreSQL, Entra ID, AWS, GitHub) can read employees straight from Zoho People instead of an exported CSV. Put `zoho-people` where the HR file goes:
+
+```sh
+node relay/entra-access.mjs zoho-people /secure/hr-scope.json --upload
+node relay/aws-access.mjs zoho-people /secure/hr-scope.json /secure/aws-identities.json --upload
+```
+
+The scope file gives the `source` (and `resources` for databases). Settings on the relay, all values as references to your own secret store:
+
+| Setting | Example |
+| --- | --- |
+| `ZOHO_PEOPLE_URL` | `https://people.zoho.in` (or `.com`, `.eu`) |
+| `ZOHO_ACCOUNTS_URL` | `https://accounts.zoho.in` |
+| `ZOHO_CLIENT_ID`, `ZOHO_CLIENT_SECRET`, `ZOHO_REFRESH_TOKEN` | OAuth client with scope `ZOHOPEOPLE.forms.READ`; secret and token as `aws-sm:…`, `vault:…`, `azure-kv:…` or `local:…` |
+| `ZOHO_PEOPLE_LEAVER_STATUSES`, `ZOHO_PEOPLE_ACTIVE_STATUSES` | Optional, comma-separated; defaults cover Active, Terminated, Resigned, Exit, Left and similar |
+
+Only the employee ID, employment status and designation are kept; names, emails and every other field are dropped on the relay as each page arrives. If Zoho returns a status that is in neither list, the run stops and names it, so a leaver is never silently dropped. `node relay/zoho-people.mjs <source> > hr.json` writes the same feed to a file.
+
 ## Find and fix public Microsoft 365 files
 
 The sharing review finds SharePoint (and optionally OneDrive) files shared through an **Anyone with the link** link. For those files only, it reads the content on the relay and checks for personal data. Only categories and counts are sent to ComplyOS: file contents and matched values stay on the relay.

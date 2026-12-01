@@ -72,6 +72,30 @@ test("teams own their systems: managers connect their own, members see their own
     body: JSON.stringify({ op: "propose", employee: "E1", system: "github", source: "github:acme" }) }));
   assert.equal(propose.status, 403, "a team member cannot act on another team's system");
 
+  // IT connects ManageEngine; its relay uploads the laptop inventory, which IT's view counts.
+  await createTeam(admin, { id: "it", name: "IT" });
+  await setTeamMember(admin, { team: "it", operator: "eng", role: "manager" });
+  await assert.rejects(connectForTeam(as("eng"), { team: "it", system: "manageengine", value: "ec.acme.in", executor: true }), /read-only/);
+  const me = await connectForTeam(as("eng"), { team: "it", system: "manageengine", value: "ec.acme.in" });
+  assert.equal(me.source, "manageengine:ec.acme.in");
+  const { POST: inventoryPost } = await import("../../app/api/v1/endpoint-inventory/route.js");
+  const inventory = (source) => ({ format: "complyos.endpoint-inventory/v1", system: "manageengine", source, observedAt: new Date().toISOString(), errors: [],
+    coverage: { complete: true }, devices: [
+      { name: "LAP-1", os: "Windows 11", lastSeen: new Date(Date.now() - 3600e3).toISOString(), encryption: "Encrypted" },
+      { name: "LAP-2", os: "macOS 15", lastSeen: new Date(Date.now() - 7200e3).toISOString(), encryption: "Unencrypted" },
+      { name: "LAP-3", os: "Windows 11", lastSeen: null, encryption: "Unknown" }] });
+  const upload = (body, token) => inventoryPost(new Request("https://c.test/api/v1/endpoint-inventory", { method: "POST",
+    headers: { authorization: "Bearer " + token, "content-type": "application/json" }, body: JSON.stringify(body) }));
+  assert.equal((await upload(inventory("manageengine:other"), me.relayToken)).status, 403, "a relay uploads only for its own system");
+  const up = await upload(inventory(me.source), me.relayToken);
+  assert.equal(up.status, 200);
+  assert.deepEqual(await up.json(), { devices: 3, complete: true });
+  const itView = (await teamCompliance(as("eng"))).find((x) => x.id === "it");
+  const meRow = itView.systems.find((x) => x.source === me.source);
+  assert.equal(meRow.kind, "endpoint manager");
+  assert.equal(meRow.open, 1);
+  assert.match(meRow.detail, /3 laptops: 1 unencrypted, 1 with encryption unknown/);
+
   // Other organizations see none of this.
   assert.deepEqual(await teamCompliance({ name: "x", organization_id: "teams-other", role: "admin" }), []);
 });

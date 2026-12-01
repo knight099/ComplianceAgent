@@ -27,8 +27,8 @@ Status: ✅ done · 🔨 in progress · ⬜ not started
 | --- | --- | --- |
 | B4 ✅ | **Credentials stay in the customer's account.** Every credential for a connection (database, AWS, Microsoft 365, Entra, ManageEngine, Zoho and others) is a *reference*, resolved only on the relay inside the customer's network:<br>- their AWS Secrets Manager;<br>- Azure Key Vault;<br>- HashiCorp Vault;<br>- an environment variable;<br>- a file;<br>- an encrypted local store on the relay host.<br>ComplyOS stores the reference, never the value. Values are kept out of logs and reports. | Relay commands accept `secret://` references; ComplyOS refuses anything that looks like a raw credential; tests prove no value reaches the server |
 | B5 ✅ | **Teams own their systems.** For example IT owns laptops and ManageEngine, HR owns the payroll database and Zoho People, Engineering owns GitHub.<br>- A team's *connection managers* can connect and manage their team's systems without being organization admins.<br>- Team members see compliance for their own systems; admins see everything. | Team-scoped connections, findings and reports enforced in the API, with isolation tests |
-| B6 ⬜ | **ManageEngine Endpoint Central (Zoho) connector:** laptop inventory, BitLocker/FileVault state and last check-in, feeding the laptop checks and the coverage count | Simulated API tests; laptops from ManageEngine appear in the audit |
-| B7 ⬜ | **Zoho People connector (HR):** employees and leavers, as an HR source beside the CSV export | Simulated API tests; Zoho leavers drive the leaver checks |
+| B6 ✅ | **ManageEngine Endpoint Central (Zoho) connector:** laptop inventory, BitLocker/FileVault state and last check-in, feeding the laptop checks and the coverage count | Simulated API tests; laptops from ManageEngine appear in the audit |
+| B7 ✅ | **Zoho People connector (HR):** employees and leavers, as an HR source beside the CSV export | Simulated API tests; Zoho leavers drive the leaver checks |
 
 ## Phase C · Coverage, protection and exposure (about 2 weeks)
 

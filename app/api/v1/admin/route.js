@@ -31,7 +31,7 @@ export async function GET(req) {
     organization: operator.organization_id, you: operator.name, mode: process.env.AUTH_MODE,
     operatorsManagedBy: process.env.AUTH_MODE === "oidc" ? "identity provider" : "complyos",
     identities, connections: status, events,
-    catalog: Object.fromEntries(Object.entries(connections).map(([k, c]) => [k, { label: c.label, ask: c.ask }])),
+    catalog: Object.fromEntries(Object.entries(connections).map(([k, c]) => [k, { label: c.label, ask: c.ask, executor: Boolean(c.executor) }])),
     laptopEnrollment: true,
     scimTokens: await listScimTokens(operator.organization_id),
     retention: await retentionStatus(operator.organization_id),

@@ -167,11 +167,11 @@ export default function Admin() {
           body: ["Read-only relay (" + r.relayName + ")", ...r.env, "", "Run:", r.command, "", "Permissions: " + r.read,
             ...(r.executorToken ? ["", "Executor (" + r.executorName + ")", "EXECUTOR_TOKEN=" + r.executorToken, "Permissions: " + r.executorNeeds] : [])].join("\n"),
         })); }}>
-          <label>System <select value={connect.system} onChange={(e) => setConnect({ ...connect, system: e.target.value })}>
+          <label>System <select value={connect.system} onChange={(e) => setConnect({ ...connect, system: e.target.value, executor: false })}>
             {Object.entries(data.catalog).map(([k, c]) => <option key={k} value={k}>{c.label}</option>)}
           </select></label>{" "}
           <label>{data.catalog[connect.system].ask} <input value={connect.value} onChange={(e) => setConnect({ ...connect, value: e.target.value.trim() })} required /></label>{" "}
-          <label><input type="checkbox" checked={connect.executor} onChange={(e) => setConnect({ ...connect, executor: e.target.checked })} /> Also create an executor for removals</label>{" "}
+          {data.catalog[connect.system].executor && <><label><input type="checkbox" checked={connect.executor} onChange={(e) => setConnect({ ...connect, executor: e.target.checked })} /> Also create an executor for removals</label>{" "}</>}
           <button disabled={busy}>Create credentials</button>
         </form>
         <table>
