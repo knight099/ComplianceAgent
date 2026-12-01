@@ -1,6 +1,6 @@
 # ComplyOS
 
-ComplyOS helps security teams check who still has permission to read sensitive PostgreSQL tables. For example, when an employee leaves, their old database role may still inherit read access through a group. ComplyOS shows the grant and the evidence behind it so an administrator can remove it and check again.
+ComplyOS checks whether a company follows its own security and data-protection policies, then proves it to an auditor. It reads the company's policy documents and turns them into an audit plan, with AI. It then collects read-only evidence from HR, databases, Entra ID, AWS, GitHub, Microsoft 365 and laptops. It shows what is wrong, for example a leaver who still has access, or a public file holding personal data. Problems are fixed with two-person approval and verified by an independent re-check. The evidence goes into a signed, tamper-evident audit report.
 
 ![ComplyOS dashboard showing fresh checks, retained access, unknown results and sources needing review](docs/images/dashboard.png)
 
@@ -26,7 +26,7 @@ The first run creates private secrets in `.env`, builds and starts everything, a
 | `./setup.sh status` | Show what is running |
 | `./setup.sh reset` | Delete all local data and start fresh (asks first) |
 
-On Windows, run it from WSL.
+On Windows, run it from WSL. For a production install, copy [`.env.example`](.env.example) to `.env` and fill it in instead.
 
 ## Present ComplyOS in five minutes
 
@@ -154,9 +154,30 @@ Check the first signed bundle or upload receipt for the enrolled device. A macOS
 
 ## Project status
 
-![ComplyOS architecture coloured by build status](docs/diagrams/architecture-status.svg)
+**Stage (1 December 2026): working product, ready for a demo and for a controlled single-customer pilot. Not yet ready for a commercial launch.** All CI checks pass on `main`.
 
-[What is built today](docs/status.md) · [Production readiness and build plan](docs/production-readiness.md)
+| Stage | Ready? | What is still needed |
+| --- | --- | --- |
+| Sales demo and tech expo | Yes | Nothing. Use `./setup.sh demo` and the [presenter script](docs/demo-script.md). |
+| Pilot with one customer (read-only plus PostgreSQL fixes) | Yes, with conditions | Single sign-on configured. Connectors checked against the customer's own systems. Branch protection on `main`. |
+| Paid hosted service | Not yet | Live qualification of each connector, an external penetration test, signing-key rotation, and fixes from the [code audit](docs/code-audit-2026-12-01.md). |
+| Banks and large enterprises | Not yet | SOC 2 Type I, penetration test, load testing, an independent evidence store in production. |
+
+| Area | Built | Tested how |
+| --- | --- | --- |
+| Policies to audit plan (AI, with rule fallback), audit workflow, findings | Yes | Unit and PostgreSQL tests |
+| Evidence: HR, PostgreSQL, Entra ID, AWS, GitHub, Microsoft 365, Saviynt, Intune | Yes | PostgreSQL is live-tested. The others are tested against simulated APIs and still need checking on a real tenant. |
+| Laptops: Windows, macOS and Linux posture, content scan for personal data and secrets | Yes | Docker end-to-end, simulated macOS tools |
+| Two-person removal in GitHub, AWS, Entra ID, PostgreSQL and Microsoft 365, with independent verification | Yes | End-to-end with simulated APIs |
+| Signed audit report, evidence vault, framework coverage (SOC 2, ISO 27001, PCI DSS, DPDP) | Yes | PostgreSQL tests, offline verifier |
+| SAML, SCIM, OIDC, roles, multi-organization isolation (row-level security) | Yes | PostgreSQL tests |
+| Go relay (5 platforms), Node relay, offline queue | Yes | Real binary in CI |
+| Splunk, Sentinel, ServiceNow, Jira; Prometheus metrics and alerts | Yes | Simulated APIs, Docker |
+| High availability, hosted multi-customer stacks, backups | Yes | Docker failover and lifecycle tests in CI |
+
+For production settings, start from [`.env.example`](.env.example). See also: [what is built](docs/status.md) · [readiness plan](docs/production-readiness.md) · [code audit and known gaps](docs/code-audit-2026-12-01.md).
+
+![ComplyOS architecture coloured by build status](docs/diagrams/architecture-status.svg)
 
 ## Guides
 
