@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { futureDated, futureResponse } from "../../../../lib/report-time.mjs";
 import { authenticate, requireOperator } from "../../../../lib/auth.mjs";
 import { isGrantExecutor } from "../../../../lib/grant-executor-identity.mjs";
 import { organizationTransaction } from "../../../../lib/store.mjs";
@@ -25,6 +26,8 @@ export async function POST(req) {
     return Response.json({ error: e.message.startsWith("Invalid") ? e.message : "Invalid JSON" }, { status: 400 });
   }
   if (relay.source !== null && report.source !== relay.source) return new Response(null, { status: 403 });
+  const future = futureDated(report);
+  if (future) return futureResponse(future);
   const payload = JSON.stringify(report);
   const id = createHash("sha256").update(payload).digest("hex");
   const verification = await organizationTransaction("assessment", relay.organization_id, async (db) => {
@@ -33,7 +36,8 @@ export async function POST(req) {
        VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING`,
       [relay.organization_id, id, report.source, report.observedAt, relay.name, payload],
     );
-    return inserted.rowCount ? verifySharingFixes(relay.organization_id, id, report, db) : { verified: 0, reopened: 0 };
+    // Only a relay bound to this source can decide fixes (the shared installation token cannot).
+    return inserted.rowCount && relay.source !== null ? verifySharingFixes(relay.organization_id, id, report, db) : { verified: 0, reopened: 0 };
   });
   return Response.json({ id, ...verification });
 }

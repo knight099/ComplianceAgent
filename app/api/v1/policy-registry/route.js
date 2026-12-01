@@ -8,6 +8,7 @@ const reply = (body, status = 200) => Response.json(body, {status, headers});
 
 function mayApprove(operator) {
   if (!["oidc", "named", "saml"].includes(process.env.AUTH_MODE)) return false;
+  if (operator.can_approve === true) return true; // approval right granted in the app (two admins) or by the identity provider
   try {
     const config = JSON.parse(process.env.POLICY_APPROVERS || "{}");
     const names = config[operator.organization_id];

@@ -94,7 +94,7 @@ export default function Admin() {
         {oidc ? (
           <p>People sign in through your identity provider. Manage their roles there.</p>
         ) : (
-          <form onSubmit={(e) => { e.preventDefault(); run({ op: "invite", ...invite }, (r) => { setInvite({ name: "", role: "reviewer", canApprove: false }); setShown({ title: "Password for " + r.name, body: "User name: " + r.name + "\nPassword: " + r.password }); }); }}>
+          <form onSubmit={(e) => { e.preventDefault(); run({ op: "invite", ...invite }, (r) => { setInvite({ name: "", role: "reviewer", canApprove: false }); setShown({ title: "Password for " + r.name, body: "User name: " + r.name + "\nPassword: " + r.password + (r.pendingRequest ? "\n\nThe admin role or approval right is waiting for a second administrator to confirm it below." : "") }); }); }}>
             <label>Name <input value={invite.name} onChange={(e) => setInvite({ ...invite, name: e.target.value })} placeholder="priya.shah@company.com" required /></label>{" "}
             <label>Role <select value={invite.role} onChange={(e) => setInvite({ ...invite, role: e.target.value })}>
               <option value="reviewer">Reviewer (read, request removals)</option>
@@ -132,6 +132,31 @@ export default function Admin() {
             ))}
           </tbody>
         </table>
+        <h3>Waiting for a second administrator</h3>
+        <p><small>Making someone an admin, or letting them approve removals, takes effect only when a different
+          administrator confirms it. One person can therefore never create and approve their own removals.
+          With a single administrator, the server administrator names the first approver with
+          <code> node scripts/identity.mjs set-approver operator NAME yes</code>, or use your identity provider (SCIM roles).</small></p>
+        {(data.privilegeRequests ?? []).filter((r) => r.state === "pending").length ? (
+          <table>
+            <thead><tr><th>Person</th><th>Change</th><th>Requested</th><th></th></tr></thead>
+            <tbody>
+              {data.privilegeRequests.filter((r) => r.state === "pending").map((r) => (
+                <tr key={r.id}>
+                  <td>{r.target}</td>
+                  <td>{r.role}{r.can_approve ? " · can approve removals" : ""}</td>
+                  <td>{when(r.requested_at)} by {r.requested_by}</td>
+                  <td>
+                    {r.requested_by !== data.you && r.target !== data.you && (
+                      <button disabled={busy} onClick={() => run({ op: "decide_privilege", id: r.id, decision: "confirm" })}>Confirm</button>
+                    )}{" "}
+                    <button disabled={busy} onClick={() => run({ op: "decide_privilege", id: r.id, decision: "cancel" })}>Cancel</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : <p><small>Nothing waiting.</small></p>}
       </Panel>
 
       <Panel title="Connect a system">
@@ -206,6 +231,22 @@ export default function Admin() {
             <label>Folders to scan (comma separated, optional) <input value={laptop.folders} onChange={(e) => setLaptop({ ...laptop, folders: e.target.value })} placeholder="~/Documents/Work" /></label>{" "}
             <button disabled={busy}>Enroll</button>
           </form>
+        )}
+        {(data.laptops ?? []).length > 0 && (
+          <table>
+            <thead><tr><th>Laptop</th><th>Enrolled</th><th></th></tr></thead>
+            <tbody>
+              {data.laptops.map((l) => (
+                <tr key={l.device} data-tone={l.revoked_at ? "unknown" : undefined}>
+                  <td>{l.device}</td>
+                  <td>{when(l.enrolled_at)} by {l.enrolled_by}</td>
+                  <td>{l.revoked_at ? "Revoked " + when(l.revoked_at) : (
+                    <button disabled={busy} onClick={() => confirm("Revoke laptop " + l.device + "? Its uploads will be refused.") && run({ op: "revoke_laptop", device: l.device })}>Revoke</button>
+                  )}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         )}
       </Panel>
 

@@ -1,4 +1,4 @@
-import { requireOperator } from "../../../../lib/auth.mjs";
+import { mayRunAudits, requireOperator, roleRequired } from "../../../../lib/auth.mjs";
 import { readJson } from "../../../../lib/read-json.mjs";
 import { approvePlan, auditStatus } from "../../../../lib/audit-workflow.mjs";
 
@@ -18,6 +18,7 @@ export async function POST(req) {
   const { value, error } = await readJson(req, 512 * 1024);
   if (error) return error;
   if (value?.op !== "approve_plan") return reply({ error: "Unknown operation" }, 400);
+  if (!mayRunAudits(operator)) return roleRequired("Approving an audit plan");
   try {
     return reply(await approvePlan(operator, value), 201);
   } catch (e) {

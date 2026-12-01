@@ -11,6 +11,9 @@ const reply = (data, status = 200) =>
 // Without a provider the keyword rules build the plan. With one, the organization's
 // approved model proposes it and the rules are the fallback.
 export async function POST(req) {
+  // Who is calling is checked before the body is read.
+  const operator = await requireOperator(req);
+  if (operator instanceof Response) return operator;
   if (req.headers.get("content-type") !== "application/json")
     return reply({ error: "JSON required" }, 415);
   const chunks = [];
@@ -28,8 +31,8 @@ export async function POST(req) {
     return reply({ error: error.message.startsWith("Supply") ? error.message : "Invalid JSON" }, 400);
   }
   const useModel = input.provider !== undefined;
-  const operator = await requireOperator(req, { ai: useModel });
-  if (operator instanceof Response) return operator;
+  if (useModel && !operator.ai_enabled)
+    return reply({ error: "Model access requires the analyst role." }, 403);
   let model;
   if (useModel) {
     const connection = modelConnections(operator.organization_id)[input.provider];

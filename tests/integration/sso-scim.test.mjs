@@ -21,7 +21,8 @@ test("SAML sign-in, SCIM provisioning and deprovisioning", async (t) => {
   const idp = testKeys();
   const other = testKeys();
   const dir = mkdtempSync(join(tmpdir(), "saml-"));
-  writeFileSync(join(dir, "saml.json"), JSON.stringify({ organization: "sso-org", entryPoint: "https://idp.test/sso", idpCert: idp.cert, idpIssuer: "https://idp.test" }));
+  const samlFile = (extra) => writeFileSync(join(dir, "saml.json"), JSON.stringify({ organization: "sso-org", entryPoint: "https://idp.test/sso", idpCert: idp.cert, idpIssuer: "https://idp.test", ...extra }));
+  samlFile({ allowIdpInitiated: true });
   Object.assign(process.env, { AUTH_MODE: "saml", SAML_CONFIG_FILE: join(dir, "saml.json"), PUBLIC_URL: base });
 
   const { POST: acsPost } = await import("../../app/api/saml/acs/route.js");
@@ -49,6 +50,11 @@ test("SAML sign-in, SCIM provisioning and deprovisioning", async (t) => {
   assert.equal((await scimCreate(scim("POST", "", { userName: "priya@corp.test" }))).status, 409);
   const found = await (await scimList(new Request(base + '/scim/v2/Users?filter=userName%20eq%20%22PRIYA%40corp.test%22', { headers: { authorization: "Bearer " + token } }))).json();
   assert.equal(found.totalResults, 1);
+
+  // Sign-in started at the identity provider (no request from ComplyOS) is refused unless enabled.
+  samlFile({});
+  assert.equal((await acsPost(form({ SAMLResponse: samlResponse({ ...idp, user: "priya@corp.test", audience: entityId, acs }), RelayState: "/audit" }))).status, 401);
+  samlFile({ allowIdpInitiated: true });
 
   // SAML: a correctly signed assertion creates a session with the SCIM-provided role.
   const ok = await acsPost(form({ SAMLResponse: samlResponse({ ...idp, user: "priya@corp.test", audience: entityId, acs }), RelayState: "/audit" }));
@@ -89,7 +95,7 @@ test("SAML sign-in, SCIM provisioning and deprovisioning", async (t) => {
   assert.deepEqual(events.rows.map((r) => r.action), ["scim_create_user", "scim_deactivate_user", "scim_update_user", "scim_deactivate_user"]);
 
   // Just-in-time creation when configured.
-  writeFileSync(join(dir, "saml.json"), JSON.stringify({ organization: "sso-org", entryPoint: "https://idp.test/sso", idpCert: idp.cert, jitRole: "reviewer" }));
+  samlFile({ allowIdpInitiated: true, jitRole: "reviewer" });
   assert.equal(await reject({ SAMLResponse: samlResponse({ ...idp, user: "newhire@corp.test", audience: entityId, acs }) }), 303);
   for (const k of ["AUTH_MODE", "SAML_CONFIG_FILE", "PUBLIC_URL"]) delete process.env[k];
 });

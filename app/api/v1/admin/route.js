@@ -6,7 +6,7 @@ import { createEnrollmentToken, listRelayKeys } from "../../../../lib/relay-keys
 import { RetentionError, placeHold, releaseHold, retentionStatus, runRetention, setPolicy } from "../../../../lib/retention.mjs";
 import {
   AdminError, adminEvents, connectSystem, connectionStatus, connections, enrollLaptop, inviteOperator, isAdmin,
-  listIdentities, revokeIdentity, updateOperator,
+  listIdentities, revokeIdentity, updateOperator, listPrivilegeRequests, decidePrivilege, revokeLaptop, listLaptops,
 } from "../../../../lib/admin.mjs";
 import { integrationStatus } from "../../../../lib/integration-sync.mjs";
 
@@ -37,6 +37,8 @@ export async function GET(req) {
     retention: await retentionStatus(operator.organization_id),
     relayKeys: await listRelayKeys(operator.organization_id),
     integrations: await integrationStatus(operator.organization_id).catch(() => []),
+    privilegeRequests: await listPrivilegeRequests(operator.organization_id),
+    laptops: await listLaptops(operator.organization_id),
     scimUrl: (process.env.PUBLIC_URL || new URL(req.url).origin).replace(/\/$/, "") + "/scim/v2",
     sso: (() => {
       try {
@@ -59,6 +61,8 @@ export async function POST(req) {
     switch (value?.op) {
       case "invite": return reply(await inviteOperator(operator, value), 201);
       case "update": return reply(await updateOperator(operator, value));
+      case "decide_privilege": return reply(await decidePrivilege(operator, value));
+      case "revoke_laptop": return reply(await revokeLaptop(operator, value));
       case "revoke": return reply(await revokeIdentity(operator, value));
       case "connect": return reply(await connectSystem(operator, value), 201);
       case "enroll": return reply(await enrollLaptop(operator, value), 201);

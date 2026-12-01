@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -154,31 +155,57 @@ func TestSignedUpdatesOnly(t *testing.T) {
 	sum := sha256.Sum256(binary)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write(binary) }))
 	defer srv.Close()
-	m := Manifest{Version: "2.0.0", URL: srv.URL + "/relay", SHA256: hex.EncodeToString(sum[:])}
-	m.Signature = base64.StdEncoding.EncodeToString(ed25519.Sign(priv, manifestMessage(m)))
+	signed := func(m Manifest) Manifest {
+		m.Signature = base64.StdEncoding.EncodeToString(ed25519.Sign(priv, manifestMessage(m)))
+		return m
+	}
+	m := signed(Manifest{Version: "2.0.0", OS: runtime.GOOS, Arch: runtime.GOARCH, URL: srv.URL + "/relay", SHA256: hex.EncodeToString(sum[:])})
 	key := base64.StdEncoding.EncodeToString(pub)
 	exe := filepath.Join(t.TempDir(), "complyos-relay")
 	os.WriteFile(exe, []byte("old"), 0o755)
+	defer func(v string) { version = v }(version)
+	version = "1.5.0"
 
 	forged := m
 	forged.URL = "https://evil.example/relay"
-	if err := applyUpdate(forged, key, srv.Client(), exe); err == nil {
+	if _, err := applyUpdate(forged, key, srv.Client(), exe); err == nil {
 		t.Fatal("a manifest changed after signing was accepted")
 	}
-	if err := applyUpdate(m, "", srv.Client(), exe); err == nil {
+	other := m
+	other.OS = "plan9"
+	if _, err := applyUpdate(other, key, srv.Client(), exe); err == nil {
+		t.Fatal("a platform changed after signing was accepted")
+	}
+	if _, err := applyUpdate(signed(other), key, srv.Client(), exe); err == nil {
+		t.Fatal("a binary for another platform was installed")
+	}
+	if _, err := applyUpdate(m, "", srv.Client(), exe); err == nil {
 		t.Fatal("a build without an update key must not self-update")
 	}
 	bad := m
 	bad.SHA256 = strings.Repeat("0", 64)
-	bad.Signature = base64.StdEncoding.EncodeToString(ed25519.Sign(priv, manifestMessage(bad)))
-	if err := applyUpdate(bad, key, srv.Client(), exe); err == nil {
+	if _, err := applyUpdate(signed(bad), key, srv.Client(), exe); err == nil {
 		t.Fatal("a binary that does not match the signed hash was installed")
 	}
-	if err := applyUpdate(m, key, srv.Client(), exe); err != nil {
-		t.Fatal(err)
+	old := signed(Manifest{Version: "1.4.9", OS: runtime.GOOS, Arch: runtime.GOARCH, URL: srv.URL + "/relay", SHA256: hex.EncodeToString(sum[:])})
+	if ok, err := applyUpdate(old, key, srv.Client(), exe); ok || err != nil {
+		t.Fatal("an older signed release must be ignored, not installed")
+	}
+	if ok, err := applyUpdate(m, key, srv.Client(), exe); !ok || err != nil {
+		t.Fatal(ok, err)
 	}
 	if got, _ := os.ReadFile(exe); string(got) != string(binary) {
 		t.Fatal("update not installed")
+	}
+	if got, _ := os.ReadFile(exe + ".old"); string(got) != "old" {
+		t.Fatal("the previous binary is kept beside the new one")
+	}
+	body, _ := json.Marshal(map[string][]Manifest{"releases": {signed(Manifest{Version: "2.0.0", OS: "windows", Arch: "amd64"}), m}})
+	if pick, ok, _ := pickRelease(body, runtime.GOOS, runtime.GOARCH); !ok || pick.OS != runtime.GOOS {
+		t.Fatal("the release for this platform is chosen")
+	}
+	if !newer("1.10.0", "1.9.9") || newer("1.2.0", "1.2.0") || !newer("0.0.1", "dev") || newer("dev", "1.0.0") {
+		t.Fatal("version comparison")
 	}
 }
 

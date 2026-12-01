@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { futureDated, futureResponse } from "../../../../lib/report-time.mjs";
 import { authenticate, requireOperator } from "../../../../lib/auth.mjs";
 import { isGrantExecutor } from "../../../../lib/grant-executor-identity.mjs";
 import { scopedQuery } from "../../../../lib/store.mjs";
@@ -23,6 +24,8 @@ export async function POST(req) {
     return Response.json({ error: e.message.startsWith("Invalid") ? e.message : "Invalid JSON" }, { status: 400 });
   }
   if (relay.source !== null && report.source !== relay.source) return new Response(null, { status: 403 });
+  const future = futureDated(report);
+  if (future) return futureResponse(future);
   const payload = JSON.stringify(report);
   const id = createHash("sha256").update(payload).digest("hex");
   await scopedQuery("assessment", relay.organization_id,

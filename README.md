@@ -160,7 +160,7 @@ Check the first signed bundle or upload receipt for the enrolled device. A macOS
 | --- | --- | --- |
 | Sales demo and tech expo | Yes | Nothing. Use `./setup.sh demo` and the [presenter script](docs/demo-script.md). |
 | Pilot with one customer (read-only plus PostgreSQL fixes) | Yes, with conditions | Single sign-on configured. Connectors checked against the customer's own systems. Branch protection on `main`. |
-| Paid hosted service | Not yet | Live qualification of each connector, an external penetration test, signing-key rotation, and fixes from the [code audit](docs/code-audit-2026-12-01.md). |
+| Paid hosted service | Not yet | Live qualification of each connector, and an external penetration test. The high-severity findings from the [code audit](docs/code-audit-2026-12-01.md) are fixed. |
 | Banks and large enterprises | Not yet | SOC 2 Type I, penetration test, load testing, an independent evidence store in production. |
 
 | Area | Built | Tested how |
@@ -186,8 +186,8 @@ For production settings, start from [`.env.example`](.env.example). See also: [w
 | Connectors | Run Entra ID, Saviynt, Intune, GitHub, AWS and Microsoft 365 against a real customer tenant (today they are tested on simulated APIs). Not built: Workday, Okta, on-premises AD, MySQL, SQL Server, Snowflake, Jamf, CrowdStrike. |
 | Access graph | History queries ("who could read payroll on 1 October?"). Today it links each person across systems as of now. |
 | AI investigator | Qualify on real incidents with the customer's approved model. |
-| Approve and fix | Make verification independent of the executor. Stop one administrator from acting as both approver accounts. Close every account a leaver has in a source, not only the first. |
-| Evidence and reports | Signing-key rotation. A production store outside the database for vault checkpoints. |
+| Approve and fix | Check GitHub, AWS, Entra ID and Microsoft 365 removals on real sandbox accounts. Remove the AWS paths beyond keys, password and Identity Center (role trust, federation). |
+| Evidence and reports | Point the vault-checkpoint copies (`VAULT_ANCHOR_DIR`) at real write-once storage in production. |
 | Platform | Load tests, tracing, SOC 2, external penetration test. |
 
 Details and file references: [code audit](docs/code-audit-2026-12-01.md).

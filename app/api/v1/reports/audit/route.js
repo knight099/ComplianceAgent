@@ -1,4 +1,4 @@
-import { requireOperator } from "../../../../../lib/auth.mjs";
+import { mayRunAudits, requireOperator, roleRequired } from "../../../../../lib/auth.mjs";
 import { createAuditReport, reportRegister } from "../../../../../lib/audit-report.mjs";
 import { log } from "../../../../../lib/log.mjs";
 
@@ -8,6 +8,7 @@ export const dynamic = "force-dynamic";
 export async function POST(req) {
   const operator = await requireOperator(req);
   if (operator instanceof Response) return operator;
+  if (!mayRunAudits(operator)) return roleRequired("Issuing an audit report");
   const report = await createAuditReport(operator.organization_id, operator.name);
   log("info", "audit report issued", { organization: operator.organization_id, report: report.id, by: operator.name });
   return new Response(report.pdf, {

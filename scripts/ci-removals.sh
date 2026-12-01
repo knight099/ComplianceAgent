@@ -61,7 +61,13 @@ test "$(status -u "alice:$alice" "$base/audit")" = 200
 
 # Self-service administration through the app's restricted database login.
 test "$(status -u "bob:$bob" "$base/api/v1/admin")" = 403
-carol=$(as alice "$alice" -H 'Content-Type: application/json' -d '{"op":"invite","name":"carol","role":"reviewer","canApprove":true}' "$base/api/v1/admin" | jq -r .password)
+invited=$(as alice "$alice" -H 'Content-Type: application/json' -d '{"op":"invite","name":"carol","role":"reviewer","canApprove":true}' "$base/api/v1/admin")
+carol=$(echo "$invited" | jq -r .password); request=$(echo "$invited" | jq -r .pendingRequest)
+# One admin alone cannot create an approver: the right waits for a second administrator.
+as carol "$carol" "$base/api/v1/access-removals" | jq -e '.can_approve == false'
+test "$(status -u "alice:$alice" -H 'Content-Type: application/json' -d "{\"op\":\"decide_privilege\",\"id\":\"$request\",\"decision\":\"confirm\"}" "$base/api/v1/admin")" = 403
+# With a single administrator, the server administrator names the approver.
+docker compose run --rm -T migrate node scripts/identity.mjs set-approver operator carol yes | grep 'may now approve' >/dev/null
 as carol "$carol" "$base/api/v1/access-removals" | jq -e '.can_approve == true'
 conn=$(as alice "$alice" -H 'Content-Type: application/json' -d '{"op":"connect","system":"github","value":"ci-two","executor":true}' "$base/api/v1/admin")
 new_reader=$(echo "$conn" | jq -r .relayToken); new_exec=$(echo "$conn" | jq -r .executorToken)

@@ -81,6 +81,17 @@ test("two-person removal, source-bound execution and independent verification", 
   assert.equal(e1.systems[0].removal.state, "reopened");
   assert.equal(e1.systems[0].canPropose, true, "a reopened removal can be requested again");
 
+  // A leaver with two retained accounts in one source gets a removal for each.
+  const two = { ...report("ACCESS_RETAINED", new Date(Date.now() + 5000).toISOString()),
+    results: ["iam-user", "sso-user"].map((account) => ({ employeeId: "E9", account, decision: "ACCESS_RETAINED", paths: ["Organization member"] })) };
+  const twoId = createHash("sha256").update(JSON.stringify(two)).digest("hex");
+  await organizationTransaction("assessment", org, (db) => db.query(`INSERT INTO leaver_access_reports(organization_id,id,system,source,observed_at,submitted_by,report)
+    VALUES ($1,$2,'github','github:acme',$3,'reader',$4)`, [org, twoId, two.observedAt, JSON.stringify(two)]));
+  const both = await proposeRemoval(alice, { employee: "E9", system: "github", source: "github:acme" });
+  assert.equal(both.ids.length, 2);
+  assert.deepEqual((await listRemovals(org, "E9")).map((r) => r.account).sort(), ["iam-user", "sso-user"]);
+  await assert.rejects(proposeRemoval(alice, { employee: "E9", system: "github", source: "github:acme" }), /already in progress/);
+
   assert.deepEqual(await listRemovals("other-org"), [], "other organizations see nothing");
   const crossOrg = await organizationTransaction("assessment", "other-org", (db) =>
     db.query("UPDATE access_removals SET state='approved' WHERE organization_id=$1", [org]));

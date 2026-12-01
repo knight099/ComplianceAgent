@@ -1,6 +1,6 @@
 import { requireOperator } from "../../../../../lib/auth.mjs";
 import { reportRegister } from "../../../../../lib/audit-report.mjs";
-import { sha256, signingKey, verifyReport } from "../../../../../lib/report-signing.mjs";
+import { publicKeys, sha256, verifyReport } from "../../../../../lib/report-signing.mjs";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +19,8 @@ export async function POST(req) {
   const hash = sha256(pdf);
   const row = (await reportRegister(operator.organization_id)).find((r) => r.sha256 === hash);
   if (!row) return Response.json({ valid: false, sha256: hash, reason: "No report with this content was issued. The file may have been changed." });
-  const valid = verifyReport(pdf, row.signature, signingKey().publicPem);
+  // Verified with the key that signed it, so reports stay valid after a key rotation.
+  const pem = publicKeys()[row.key_id];
+  const valid = !!pem && verifyReport(pdf, row.signature, pem);
   return Response.json({ valid, sha256: hash, id: row.id, issuedAt: row.created_at, issuedBy: row.generated_by, ...(valid ? {} : { reason: "Signature does not match" }) });
 }

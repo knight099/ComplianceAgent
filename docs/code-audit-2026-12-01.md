@@ -26,6 +26,38 @@ The real problems are in **trust boundaries the code does not enforce yet**:
 
 None of these block a demo. Items 1 to 4 should be fixed before a paying customer relies on the product.
 
+## Status after the fixes of 1 December 2026
+
+Fixed, with tests: **2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 20, 21, 23, 24, 26.** Number 19 was fixed earlier.
+
+Still open:
+- **8:** AWS paths beyond keys, password and Identity Center. Needs a real AWS sandbox.
+- **22:** unauthenticated backup encryption.
+- **25:** rate-limit buckets.
+
+**Correction to finding 1.** It was overstated. Executor credentials are refused on every evidence upload (`isGrantExecutor` gives 403). The shared `RELAY_TOKEN` works only in shared-password mode, where removals cannot be proposed or approved at all. Reports from a relay that is not bound to a source no longer decide removals anyway.
+
+How each fix works:
+- **2:** the admin role and approval rights need a second administrator (`privilege_requests`, migration 042). The first approver can be named server-side with `scripts/identity.mjs set-approver`.
+- **3:** Go relay updates sign version, OS/architecture, hash and URL together. Relays refuse older versions and swap the binary safely, including on Windows.
+- **4:** key ring of every signing key used, kept as public keys on disk.
+- **5:** reports dated more than 5 minutes in the future are refused.
+- **6:** the monitor serves every organization by default.
+- **7:** one removal per retained account.
+- **9, 10:** laptop revocation in Settings, and laptop names per organization.
+- **11:** analyst or admin role for plans, reports and seals; admin for vault export.
+- **12:** Content-Security-Policy.
+- **13:** `idpIssuer` required; sign-in started at the identity provider needs `allowIdpInitiated`.
+- **14:** the in-app approver right also covers policy approval.
+- **15:** bounded SCIM body.
+- **16, 17:** cross-site check on every change.
+- **18:** same-site logout.
+- **20:** atomic laptop enrollment.
+- **21:** newest "last seen".
+- **23:** OIDC config cached until the file changes.
+- **24:** errors no longer hidden.
+- **26:** sign-in checked before the body is read.
+
 ## High
 
 | # | Finding | Where | Why it matters | Fix |

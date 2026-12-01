@@ -17,6 +17,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"runtime"
 	"strings"
 	"time"
 )
@@ -281,18 +282,19 @@ func selfUpdate(client *Client) error {
 	if status != 200 {
 		return fmt.Errorf("update manifest request failed with HTTP %d", status)
 	}
-	m, err := parseManifest(body)
-	if err != nil {
-		return err
+	m, ok, err := pickRelease(body, runtime.GOOS, runtime.GOARCH)
+	if err != nil || !ok {
+		return err // no release for this platform
 	}
 	exe, err := os.Executable()
 	if err != nil {
 		return err
 	}
-	if err := applyUpdate(m, updateKey, httpClient, exe); err != nil {
+	updated, err := applyUpdate(m, updateKey, httpClient, exe)
+	if err != nil {
 		return err
 	}
-	if m.Version != version {
+	if updated {
 		log.Printf("updated to %s; restarting", m.Version)
 		os.Exit(0) // the service manager restarts the new binary
 	}

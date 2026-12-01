@@ -18,19 +18,32 @@ export async function POST(req) {
       chunks.push(value);
     }
     const b = JSON.parse(Buffer.concat(chunks));
-    // Keys are in the database; an older installation's key file still works.
-    const keys = {};
-    let rows = [];
+    const device = String(b?.device ?? "");
+    // Keys are in the database; several organizations may use the same laptop name, so each
+    // active key for that name is tried. An older installation's key file is used only for a
+    // device the database has never seen, so a revoked laptop stays refused.
+    let rows = [], known = true;
     try {
-      ({ rows } = await database().query("SELECT * FROM public.device_key($1)", [String(b?.device ?? "")]));
+      ({ rows } = await database().query("SELECT * FROM public.device_key($1)", [device]));
+      if (!rows.length) known = (await database().query("SELECT public.device_known($1) AS k", [device])).rows[0].k;
     } catch {
-      // Database not yet upgraded: use the key file below.
+      known = false; // database not yet upgraded: use the key file below
     }
-    if (rows[0]) keys[b.device] = { key: rows[0].key, organization: rows[0].organization_id };
-    else if (process.env.DEVICE_KEYS_FILE && existsSync(process.env.DEVICE_KEYS_FILE))
-      Object.assign(keys, JSON.parse(readFileSync(process.env.DEVICE_KEYS_FILE, "utf8")));
-    const { observation, organization } = verifyDeviceUpload(b, keys);
-    return Response.json({ id: await saveEvidence(observation, organization) });
+    const candidates = rows.map((r) => ({ key: r.key, organization: r.organization_id }));
+    if (!candidates.length && !known && process.env.DEVICE_KEYS_FILE && existsSync(process.env.DEVICE_KEYS_FILE)) {
+      const file = JSON.parse(readFileSync(process.env.DEVICE_KEYS_FILE, "utf8"));
+      if (Object.hasOwn(file, device)) candidates.push(file[device]);
+    }
+    for (const entry of candidates) {
+      let verified;
+      try {
+        verified = verifyDeviceUpload(b, { [device]: entry });
+      } catch {
+        continue;
+      }
+      return Response.json({ id: await saveEvidence(verified.observation, verified.organization) });
+    }
+    return new Response("Invalid enrollment or bundle", { status: 400 });
   } catch {
     return new Response("Invalid enrollment or bundle", { status: 400 });
   }

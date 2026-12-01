@@ -134,11 +134,21 @@ With OIDC, give the person `"role": "admin"` in the membership configuration ins
 - **analyst:** a reviewer who can also use AI.
 - **admin:** an analyst who can also change settings.
 
-Tick **Can approve removals** to make someone an approver. The password is shown once. Roles and approver rights can be changed at any time, and **Revoke** takes effect on the next request. You cannot revoke yourself or remove your own admin role. With OIDC, people and roles come from your identity provider.
+Tick **Can approve removals** to make someone an approver. The password is shown once. **Revoke** takes effect on the next request.
+
+**Two administrators for raised rights.** Making someone an admin, or giving them the right to approve removals, takes effect only when a *different* administrator confirms it under **Waiting for a second administrator**. Lowering a role applies at once. Without this rule, one admin could create a second account and approve their own removals.
+
+With a single administrator, the server administrator names the first approver:
+
+```sh
+docker compose run --rm migrate node scripts/identity.mjs set-approver operator priya yes
+```
+
+With SCIM, approval rights come from your identity provider's roles. You cannot revoke yourself or remove your own admin role. With OIDC, people and roles come from your identity provider.
 
 **Connect a system.** Choose PostgreSQL, GitHub, AWS, Entra ID or Microsoft 365 and enter its identifier: source name, organization, account ID or tenant. ComplyOS creates a read-only relay credential bound to that system and, if you ask, a separate executor credential for approved removals. It shows the exact settings, command and provider permissions to use on the relay host. Each credential is shown once. The table shows each connected system with its relays, executors and last collection.
 
-**Enroll a laptop.** Enter the laptop name, optionally the owner's employee ID and folders to scan, and download the enrollment file for IT. The laptop's results then appear on its owner's page in People.
+**Enroll a laptop.** Enter the laptop name, optionally the owner's employee ID and folders to scan, and download the enrollment file for IT. The laptop's results then appear on its owner's page in People. Laptop names are per organization. **Revoke** a lost, stolen or returned laptop, and its uploads are refused at once.
 
 **Settings history** records every change: who invited, connected, revoked or enrolled what, and when.
 
@@ -166,6 +176,8 @@ With SAML, people sign in to ComplyOS through your identity provider, such as Ok
      "jitRole": null
    }
    ```
+
+   `idpIssuer` (the identity provider's entity ID) is required. Sign-in must start from ComplyOS. To also allow sign-in started from the identity provider's app tile, add `"allowIdpInitiated": true`.
 
    `jitRole` set to `"reviewer"` or `"analyst"` creates a ComplyOS user the first time someone signs in. Leave it `null` to allow only users who were provisioned through SCIM or invited in Settings.
 4. Set `AUTH_MODE=saml`, `SAML_CONFIG_FILE=/app/.data/saml.json` and `PUBLIC_URL=https://<your ComplyOS address>`, then recreate the app.
@@ -407,6 +419,8 @@ Each PDF is signed with Ed25519 and recorded in an append-only report register. 
   Changing even one byte of the PDF makes verification fail.
 
 **Signing key.** By default, a key is created once in the app's data volume (`/app/.data/report-signing-key.pem`) and included in backups. For production, create an Ed25519 key (`openssl genpkey -algorithm ed25519 -out report-key.pem`), keep it in your secrets manager, mount it into the app and set `REPORT_SIGNING_KEY_FILE`. Give auditors the public key or its key ID out of band.
+
+**Rotating the signing key.** Replace the key file and restart the app. Every key the app has used is kept, as a public key only, in `signing-keys/` in the data volume (or `REPORT_SIGNING_KEYRING_DIR`). Reports and vault checkpoints signed before the rotation therefore still verify. `GET /api/v1/reports/signing-key` lists the old keys under `previousKeys`. Give auditors each key; `scripts/verify-vault.mjs` accepts several key files.
 
 API: `POST /api/v1/reports/audit` returns the PDF, with `X-Report-Id`, `X-Report-Sha256` and `X-Report-Signature` headers. `GET /api/v1/reports/audit` returns the register. `POST /api/v1/reports/verify` checks an uploaded PDF.
 

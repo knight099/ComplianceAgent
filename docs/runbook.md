@@ -80,6 +80,13 @@ Upgrading from a version before 30 November 2026: the app now runs as a non-root
 docker compose run --rm --user root --entrypoint chown app -R node:node /app/.data
 ```
 
+Upgrading past 1 December 2026 (security fixes):
+- **SAML:** the config needs `idpIssuer`. Sign-in started from the identity provider's app tile is off unless you add `"allowIdpInitiated": true`.
+- **Go relay updates:** sign manifests again with the new `scripts/sign-relay-update.mjs`. One manifest now covers every platform, and older manifests are refused.
+- **Approvals and admin rights:** existing approvers and admins keep their rights. New grants made in Settings need a second administrator.
+- **Collection monitor:** it now serves every organization (`COMPLYOS_MONITOR_ORGANIZATION=all`).
+- **Report signing key:** it can now be rotated. See [the operator guide](operator-guide.md#issue-a-signed-audit-report-for-auditors).
+
 ## Rotate credentials
 
 | Credential | How |

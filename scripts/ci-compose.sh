@@ -7,7 +7,7 @@ for variable in POSTGRES_PASSWORD APP_DB_PASSWORD WORKER_DB_PASSWORD OPERATOR_PA
   printf -v "$variable" '%s' "$(openssl rand -hex 32)"
   export "$variable"
 done
-export AUTH_MODE=shared ALERT_WEBHOOK_URL='' COMPLYOS_MONITOR_ORGANIZATION=installation
+export AUTH_MODE=shared ALERT_WEBHOOK_URL='' COMPLYOS_MONITOR_ORGANIZATION=all
 trap 'docker compose down --volumes --remove-orphans' EXIT
 
 start() {

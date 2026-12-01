@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { futureDated, futureResponse } from "../../../../lib/report-time.mjs";
 import { authenticate, requireOperator } from "../../../../lib/auth.mjs";
 import { isGrantExecutor } from "../../../../lib/grant-executor-identity.mjs";
 import { organizationTransaction } from "../../../../lib/store.mjs";
@@ -26,6 +27,8 @@ export async function POST(req) {
     return Response.json({ error: e.message.startsWith("Invalid") ? e.message : "Invalid JSON" }, { status: 400 });
   }
   if (relay.source !== null && report.source !== relay.source) return new Response(null, { status: 403 });
+  const future = futureDated(report);
+  if (future) return futureResponse(future);
   const payload = JSON.stringify(report);
   const id = createHash("sha256").update(payload).digest("hex");
   const verification = await organizationTransaction("assessment", relay.organization_id, async (db) => {
@@ -35,7 +38,8 @@ export async function POST(req) {
       [relay.organization_id, id, report.system, report.source, report.observedAt, relay.name, payload],
     );
     // A new, independent report decides any executed removals for this source.
-    return inserted.rowCount ? verifyRemovals(relay.organization_id, id, report, db) : { verified: 0, reopened: 0 };
+    // Only a relay bound to this source can decide removals (the shared installation token cannot).
+    return inserted.rowCount && relay.source !== null ? verifyRemovals(relay.organization_id, id, report, db) : { verified: 0, reopened: 0 };
   });
   return Response.json({ id, ...verification });
 }
