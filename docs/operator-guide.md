@@ -848,6 +848,10 @@ Content says *what* data is in a place; protection says *how exposed* it is. Bot
 
 In the data map, each database has **Suggestions from names**. It suggests categories for columns the rules did not classify, from table and column names and types only (for example `cust_uid_no` as a possible Aadhaar column), and sorts hits that need review into *template*, *test data*, *real record* or *unclear* from their context: location, environment, match ratio and the categories of neighbouring columns. No data value is read or sent; names still pass the privacy guard. Built-in rules answer without a model. Suggestions change nothing until a person acts on them, and each run is logged as AI activity.
 
+## Rate limits across replicas
+
+Write requests are rate limited per client address and route group (for example 120 per minute on `/api/v1/` writes, 20 per minute on AI requests). With a database, the windows are shared by every app replica in PostgreSQL, so running several replicas does not multiply the limit; the stored key is a hash of the route group and address, so client addresses are never stored. If the database cannot be reached, each replica falls back to its own window and logs a warning once a minute. `RATE_LIMIT_STORE=memory` keeps per-replica limits only; `RATE_LIMIT_DISABLED=1` turns limits off while investigating a false positive.
+
 ## Tracing with OpenTelemetry
 
 Set `OTEL_EXPORTER_OTLP_ENDPOINT` (an OTLP/HTTP collector, for example `http://otel-collector:4318`) to trace the app, the collection monitor and relays. Relays and executors start tracing with `node --import ./lib/otel-register.mjs relay/…` (or `NODE_OPTIONS=--import=/opt/complyos/lib/otel-register.mjs`) and the same variable on the relay host; `OTEL_SERVICE_NAME` names each process. W3C trace context links a relay's upload to the app request that stored it, and database calls appear as child spans.
