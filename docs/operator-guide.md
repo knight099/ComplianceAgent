@@ -459,6 +459,14 @@ Connections are always encrypted; the certificate is verified except on a loopba
 
 **Removal**: an executor login with `ALTER ANY LOGIN` and `ALTER ANY CONNECTION` (`SQLSERVER_EXECUTOR_URL`) disables the login and ends its sessions after two-person approval. Nothing is dropped. The next read-only check verifies it (`RECHECK_SQLSERVER_URL`).
 
+## Check Okta for people who have left
+
+`OKTA_ORG_URL=https://acme.okta.com OKTA_API_TOKEN=aws-sm:complyos/okta-reader#token node relay/okta-access.mjs /secure/hr.csv /secure/hr-scope.json --upload`
+
+Leavers are matched by the HR employee ID in `profile.employeeNumber` (set `OKTA_EMPLOYEE_ATTRIBUTE` for another attribute). A user who can still sign in (any status except suspended, deprovisioned or staged; a locked-out user can unlock) is retained access, with their groups and assigned apps as paths. Deprovisioned users are found, not missed. Use a read-only administrator's token (or an OAuth service app with `okta.users.read` and `okta.groups.read`).
+
+**Removal**, after two-person approval, suspends the user (reversible with unsuspend) and clears their sessions and OAuth tokens. The executor token needs `okta.users.manage`. Nothing is deleted.
+
 ## Check Entra ID accounts for people who have left
 
 With a Microsoft Graph token that has `User.Read.All`, run:

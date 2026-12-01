@@ -29,7 +29,7 @@ ALTER TABLE access_removals ADD CONSTRAINT access_removals_system_check CHECK (s
 ALTER TABLE access_removals DROP CONSTRAINT IF EXISTS access_removals_action_check;
 ALTER TABLE access_removals ADD CONSTRAINT access_removals_action_check CHECK (action IN
   ('github.remove_member','aws.disable_credentials','entra.disable_account','m365.remove_anyone_links',
-   'mysql.lock_account','sqlserver.disable_login','okta.deactivate_user','ad.disable_account'));
+   'mysql.lock_account','sqlserver.disable_login','okta.suspend_user','ad.disable_account'));
 -- The evidence must exist in the table its kind names.
 CREATE OR REPLACE FUNCTION access_removal_evidence_exists() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN

@@ -205,3 +205,17 @@ test("SQL Server logins go through the same two-person removal and verification"
   await completeRemoval(executor, { id, outcome: "executed" });
   assert.deepEqual(await upload(ms("NO_ACCESS", new Date(Date.now() + 1000).toISOString())), { verified: 1, reopened: 0 });
 });
+
+test("Okta users go through the same two-person removal and verification", async () => {
+  const executor = { name: "okta-exec", organization_id: org, source: "okta:acme.okta.com" };
+  const ok = (decision, observedAt) => ({
+    format: "complyos.leaver-access/v1", system: "okta", source: "okta:acme.okta.com", observedAt, coverage: { users: true, assignments: true }, errors: [],
+    results: [{ employeeId: "E11", account: "asha@acme.com", decision, ...(decision === "ACCESS_RETAINED" ? { paths: ["Okta user is ACTIVE and can sign in"] } : {}) }],
+  });
+  await upload(ok("ACCESS_RETAINED", new Date().toISOString()));
+  const { id } = await proposeRemoval({ name: "alice", organization_id: org }, { employee: "E11", system: "okta", source: "okta:acme.okta.com" });
+  await decideRemoval({ name: "bob", organization_id: org }, { id, decision: "approve" });
+  assert.equal((await leaseRemoval(executor)).action, "okta.suspend_user");
+  await completeRemoval(executor, { id, outcome: "executed" });
+  assert.deepEqual(await upload(ok("NO_ACCESS", new Date(Date.now() + 1000).toISOString())), { verified: 1, reopened: 0 });
+});

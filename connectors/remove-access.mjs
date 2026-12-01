@@ -177,9 +177,14 @@ async function sqlserver(work, creds) {
   return disableSqlServerLogin(work.account, creds.sqlserver);
 }
 
+async function okta(work, creds, send) {
+  const { suspendOktaUser } = await import("./okta/index.mjs");
+  return suspendOktaUser(work, { url: creds.oktaUrl, token: creds.token }, send);
+}
+
 const handlers = {
   "m365.remove_anyone_links": m365, "github.remove_member": github, "aws.disable_credentials": aws, "entra.disable_account": entra,
-  "mysql.lock_account": mysql, "sqlserver.disable_login": sqlserver };
+  "mysql.lock_account": mysql, "sqlserver.disable_login": sqlserver, "okta.suspend_user": okta };
 
 export async function executeRemoval(work, creds, { send = fetch, run } = {}) {
   const handler = handlers[work.action];

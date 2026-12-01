@@ -6,6 +6,7 @@
 //   ENTRA_ACCESS_TOKEN=<User.EnableDisableAccount.All token>   (entra sources)
 //   M365_ACCESS_TOKEN=<Files.ReadWrite.All token>             (m365 sources)
 //   MYSQL_EXECUTOR_URL=mysql://executor:...@db:3306/  (mysql sources; CREATE USER and CONNECTION_ADMIN only)
+//   OKTA_ORG_URL=https://acme.okta.com OKTA_API_TOKEN=<okta.users.manage>   (okta sources)
 //   SQLSERVER_EXECUTOR_URL=sqlserver://executor:...@db:1433/master  (sqlserver sources; ALTER ANY LOGIN, ALTER ANY CONNECTION)
 //   AWS profile with iam:UpdateAccessKey, iam:DeleteLoginProfile, iam:ListAccessKeys, iam:Update/ListServiceSpecificCredential(s),
 //   iam:Update/ListSSHPublicKey(s), iam:Update/ListSigningCertificate(s), iam:PutUserPolicy  (aws sources)
@@ -21,7 +22,7 @@ import { promisify } from "node:util";
 import { executeRemoval } from "../connectors/remove-access.mjs";
 import { resolveEnvSecrets } from "../lib/secrets.mjs";
 // Settings may hold references to the customer's secret store (aws-sm:, azure-kv:, vault:, local: …); read them here, on the relay.
-await resolveEnvSecrets(["EXECUTOR_TOKEN", "GITHUB_TOKEN", "ENTRA_ACCESS_TOKEN", "M365_ACCESS_TOKEN", "MYSQL_EXECUTOR_URL", "RECHECK_MYSQL_URL", "SQLSERVER_EXECUTOR_URL", "RECHECK_SQLSERVER_URL"]);
+await resolveEnvSecrets(["EXECUTOR_TOKEN", "GITHUB_TOKEN", "ENTRA_ACCESS_TOKEN", "M365_ACCESS_TOKEN", "MYSQL_EXECUTOR_URL", "RECHECK_MYSQL_URL", "SQLSERVER_EXECUTOR_URL", "RECHECK_SQLSERVER_URL", "OKTA_API_TOKEN", "RECHECK_OKTA_API_TOKEN"]);
 
 const exec = promisify(execFile);
 const control = new URL(process.env.CONTROL_URL);
@@ -42,6 +43,7 @@ function recheck() {
     AWS_PROFILE: process.env.RECHECK_AWS_PROFILE,
     M365_ACCESS_TOKEN: process.env.RECHECK_M365_ACCESS_TOKEN, M365_TENANT: process.env.M365_TENANT,
     MYSQL_URL: process.env.RECHECK_MYSQL_URL, MYSQL_SOURCE: process.env.MYSQL_SOURCE,
+    OKTA_ORG_URL: process.env.OKTA_ORG_URL, OKTA_API_TOKEN: process.env.RECHECK_OKTA_API_TOKEN,
     SQLSERVER_URL: process.env.RECHECK_SQLSERVER_URL, SQLSERVER_SOURCE: process.env.SQLSERVER_SOURCE,
   };
   return new Promise((resolve) => {
@@ -73,7 +75,7 @@ async function once() {
     }
   }, 60000);
   try {
-    const token = { entra: process.env.ENTRA_ACCESS_TOKEN, m365: process.env.M365_ACCESS_TOKEN }[work.system] ?? process.env.GITHUB_TOKEN;
+    const token = { entra: process.env.ENTRA_ACCESS_TOKEN, m365: process.env.M365_ACCESS_TOKEN, okta: process.env.OKTA_API_TOKEN }[work.system] ?? process.env.GITHUB_TOKEN;
     if (work.system === "mysql") {
       const { mysqlQuery } = await import("../connectors/mysql/connect.mjs");
       const db = await mysqlQuery(process.env.MYSQL_EXECUTOR_URL);
@@ -90,7 +92,7 @@ async function once() {
       } finally {
         await db.end();
       }
-    } else detail = await executeRemoval(work, { token }, { run });
+    } else detail = await executeRemoval(work, { token, oktaUrl: process.env.OKTA_ORG_URL }, { run });
   } catch (e) {
     outcome = "failed";
     detail = e.message;
