@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Panel } from "../ui/workspace";
 import { PersonHistory } from "../access-history";
 
-const systemNames = { postgres: "PostgreSQL", github: "GitHub", aws: "AWS IAM", entra: "Microsoft Entra ID" };
+const systemNames = { postgres: "PostgreSQL", github: "GitHub", aws: "AWS IAM", entra: "Microsoft Entra ID", mysql: "MySQL" };
 const stateText = {
   proposed: ["Waiting for approval", "warning"],
   approved: ["Approved, waiting for the executor", "warning"],

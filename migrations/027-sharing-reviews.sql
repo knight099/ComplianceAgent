@@ -24,10 +24,12 @@ ALTER TABLE access_removals ADD COLUMN IF NOT EXISTS evidence_kind text NOT NULL
 ALTER TABLE access_removals ADD COLUMN IF NOT EXISTS target jsonb;
 ALTER TABLE access_removals DROP CONSTRAINT IF EXISTS access_removals_organization_id_evidence_report_fkey;
 ALTER TABLE access_removals DROP CONSTRAINT IF EXISTS access_removals_system_check;
-ALTER TABLE access_removals ADD CONSTRAINT access_removals_system_check CHECK (system IN ('github','aws','entra','m365'));
+-- The full lists live here because this file re-runs on every start (later systems included).
+ALTER TABLE access_removals ADD CONSTRAINT access_removals_system_check CHECK (system IN ('github','aws','entra','m365','mysql','sqlserver','okta','ad'));
 ALTER TABLE access_removals DROP CONSTRAINT IF EXISTS access_removals_action_check;
 ALTER TABLE access_removals ADD CONSTRAINT access_removals_action_check CHECK (action IN
-  ('github.remove_member','aws.disable_credentials','entra.disable_account','m365.remove_anyone_links'));
+  ('github.remove_member','aws.disable_credentials','entra.disable_account','m365.remove_anyone_links',
+   'mysql.lock_account','sqlserver.disable_login','okta.deactivate_user','ad.disable_account'));
 -- The evidence must exist in the table its kind names.
 CREATE OR REPLACE FUNCTION access_removal_evidence_exists() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN

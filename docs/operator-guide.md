@@ -425,6 +425,28 @@ The executor additionally needs:
 - `sso:DeleteAccountAssignment`, `identitystore:DeleteGroupMembership`;
 - `sts:GetCallerIdentity`.
 
+## Check MySQL for people who have left
+
+The MySQL relay finds leavers whose MySQL accounts can still sign in, and what each can read (global, schema, table and column privileges, directly or through roles). It reads the grant tables' privilege columns only; password hashes are never read.
+
+1. Create a read-only login:
+   ```sql
+   CREATE USER 'complyos'@'relay-host' IDENTIFIED BY '…' REQUIRE SSL;
+   GRANT SELECT ON mysql.user TO 'complyos'@'relay-host';  -- and mysql.db, mysql.tables_priv, mysql.columns_priv, mysql.role_edges, mysql.global_grants
+   GRANT SELECT ON payroll.* TO 'complyos'@'relay-host';   -- only for classification
+   ```
+2. Map leavers to accounts in a reviewed file: `{"E1001": "asha@%", "E1002": ["ravi@10.0.%", "ravi@localhost"]}`.
+3. On the relay (credentials as secret references):
+   ```sh
+   MYSQL_URL=aws-sm:complyos/payroll-mysql#url MYSQL_SOURCE=mysql:payroll \
+     node relay/mysql-access.mjs /secure/hr.csv /secure/mysql-accounts.json /secure/hr-scope.json --upload
+   MYSQL_SCHEMAS=payroll node relay/classify-mysql.mjs --upload
+   ```
+
+The connection always uses TLS; the server certificate is verified except on a loopback address (`MYSQL_CA_FILE` for a private CA, `MYSQL_TLS=insecure` only for a lab server). A locked or missing account is *no access*; a login that cannot read the grant tables gives *unknown*, never clean.
+
+**Removal** goes through the same two-person approval. The executor uses a separate login with `CREATE USER` and `CONNECTION_ADMIN` (`MYSQL_EXECUTOR_URL`); it locks the account (`ALTER USER … ACCOUNT LOCK`) and ends its open sessions. Nothing is dropped. Set `RECHECK_COMMAND="node relay/mysql-access.mjs …  --upload"` with `RECHECK_MYSQL_URL` and `RECHECK_RELAY_TOKEN` so the read-only login confirms it.
+
 ## Check Entra ID accounts for people who have left
 
 With a Microsoft Graph token that has `User.Read.All`, run:

@@ -50,6 +50,27 @@ jobs:
       - run: npm ci
       - run: node --test --test-concurrency=1 tests/integration/*.test.mjs
 
+  mysql:
+    name: MySQL connector
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: disposable-ci-password
+        ports: ['3306:3306']
+        options: --health-cmd "mysqladmin ping -pdisposable-ci-password --silent" --health-interval 3s --health-timeout 3s --health-retries 30
+    env:
+      COMPLYOS_TEST_MYSQL_URL: mysql://root:disposable-ci-password@127.0.0.1:3306/
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: 24, cache: npm}
+      - run: npm ci
+      - run: node --test --test-concurrency=1 tests/mysql/*.test.mjs
+
   compose:
     name: Compose restart
     runs-on: ubuntu-latest

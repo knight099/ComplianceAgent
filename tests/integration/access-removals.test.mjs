@@ -171,3 +171,20 @@ test("approvals expire and a crashed executor's work is journaled and retried", 
   const ledger = await pool.query("SELECT count(*)::int AS n FROM evidence_ledger WHERE organization_id=$1 AND source_table='removal_attempts'", [org]);
   assert.ok(ledger.rows[0].n >= 4, "attempt starts and outcomes are recorded in the vault");
 });
+
+test("MySQL accounts go through the same two-person removal and verification", async () => {
+  const alice = { name: "alice", organization_id: org };
+  const bob = { name: "bob", organization_id: org };
+  const executor = { name: "my-exec", organization_id: org, source: "mysql:payroll" };
+  const my = (decision, observedAt) => ({
+    format: "complyos.leaver-access/v1", system: "mysql", source: "mysql:payroll", observedAt, coverage: { accounts: true, privileges: true, roles: true }, errors: [],
+    results: [{ employeeId: "E9", account: "asha@%", decision, ...(decision === "ACCESS_RETAINED" ? { paths: ["Account can sign in", "SELECT on schema payroll"] } : {}) }],
+  });
+  await upload(my("ACCESS_RETAINED", new Date().toISOString()));
+  const { id } = await proposeRemoval(alice, { employee: "E9", system: "mysql", source: "mysql:payroll", reason: "left" });
+  await decideRemoval(bob, { id, decision: "approve" });
+  const work = await leaseRemoval(executor);
+  assert.deepEqual([work.action, work.account], ["mysql.lock_account", "asha@%"]);
+  await completeRemoval(executor, { id, outcome: "executed", detail: "locked the account; ended 1 open session" });
+  assert.deepEqual(await upload(my("NO_ACCESS", new Date(Date.now() + 1000).toISOString())), { verified: 1, reopened: 0 });
+});

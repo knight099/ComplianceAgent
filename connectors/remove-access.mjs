@@ -163,8 +163,16 @@ async function m365(work, { token }, send) {
   return anyone.length ? "removed " + anyone.length + " anyone-with-the-link sharing link(s)" : "no public links found at execution time";
 }
 
+// MySQL: creds.mysql is a query function (sql, params) -> rows on the executor's own login.
+async function mysql(work, creds) {
+  if (typeof creds.mysql !== "function") throw Error("Configure MYSQL_EXECUTOR_URL");
+  const { lockMysqlAccount } = await import("./mysql/index.mjs");
+  return lockMysqlAccount(work.account, creds.mysql);
+}
+
 const handlers = {
-  "m365.remove_anyone_links": m365, "github.remove_member": github, "aws.disable_credentials": aws, "entra.disable_account": entra };
+  "m365.remove_anyone_links": m365, "github.remove_member": github, "aws.disable_credentials": aws, "entra.disable_account": entra,
+  "mysql.lock_account": mysql };
 
 export async function executeRemoval(work, creds, { send = fetch, run } = {}) {
   const handler = handlers[work.action];

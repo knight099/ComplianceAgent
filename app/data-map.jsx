@@ -19,11 +19,11 @@ export default function DataMap() {
       {!data ? <p>Loading…</p> : !data.length ? <p>No classification yet. Run relay/classify-postgres.mjs or relay/m365-classify.mjs with --upload.</p> : data.map((r) => (
         <details key={r.id} open={r.unreviewedSensitive.length > 0}>
           <summary>
-            {r.system === "postgres" ? "Database" : "Microsoft 365"} {r.source} ·{" "}
+            {r.system === "m365" ? "Microsoft 365" : r.system === "mysql" ? "MySQL" : "PostgreSQL"} {r.source} ·{" "}
             <span data-tone="critical">{r.counts.restricted} restricted</span> · <span data-tone="warning">{r.counts.personal} personal</span> ·{" "}
             <span data-tone="warning">{r.counts.financial} financial</span> · checked {new Date(r.observedAt).toLocaleString()}
             {!r.coverage.complete && <> · <span data-tone="warning">partial</span></>}
-            {r.system === "postgres" && <> · {r.confirmed} confirmed, {r.needsReview} to review</>}
+            {r.system !== "m365" && <> · {r.confirmed} confirmed, {r.needsReview} to review</>}
             {r.byEnvironment && (r.byEnvironment.test + r.byEnvironment.backup + r.byEnvironment.archive > 0) &&
               <> · not counted: {["test", "backup", "archive"].filter((x) => r.byEnvironment[x]).map((x) => r.byEnvironment[x] + " " + x).join(", ")}</>}
           </summary>
@@ -40,7 +40,7 @@ export default function DataMap() {
             </p>
           )}
           <table>
-            <thead><tr><th>{r.system === "postgres" ? "Table" : "Library"}</th><th>Class</th><th>Contains</th>{r.system === "postgres" && <th>Rows with identifiers (confirmed)</th>}{r.system === "postgres" && <th>Protection</th>}<th>{r.system === "postgres" ? "Access reviewed" : "Files checked"}</th></tr></thead>
+            <thead><tr><th>{r.system !== "m365" ? "Table" : "Library"}</th><th>Class</th><th>Contains</th>{r.system !== "m365" && <th>Rows with identifiers (confirmed)</th>}{r.system !== "m365" && <th>Protection</th>}<th>{r.system !== "m365" ? "Access reviewed" : "Files checked"}</th></tr></thead>
             <tbody>
               {r.entries.map((e) => (
                 <tr key={e.location}>
@@ -50,9 +50,9 @@ export default function DataMap() {
                     ? e.columns.map((c) => c.name + " (" + c.categories.map((x) => x.category + (x.ratio ? " " + Math.round(x.ratio * 100) + "%" : "") +
                         (x.tier ? " · " + (x.tier === "high" ? "confirmed" : "needs review") : "")).join(", ") + ")").join("; ")
                     : Object.entries(e.filesWith).map(([k, v]) => k + " in " + v + " files").join(", ")}</td>
-                  {r.system === "postgres" && <td>{e.volume ? formatRows(e.volume.confirmed) + (e.volume.candidates.estimate > e.volume.confirmed.estimate ? "; " + formatRows(e.volume.candidates) + " incl. candidates" : "") : "-"}</td>}
-                  {r.system === "postgres" && <td>{protectionText(e.protection)}</td>}
-                  <td>{e.kind === "table" ? (e.reviewed ? "Yes" : <span data-tone="critical">No</span>) : e.inspected + " of " + e.files}</td>
+                  {r.system !== "m365" && <td>{e.volume ? formatRows(e.volume.confirmed) + (e.volume.candidates.estimate > e.volume.confirmed.estimate ? "; " + formatRows(e.volume.candidates) + " incl. candidates" : "") : "-"}</td>}
+                  {r.system !== "m365" && <td>{protectionText(e.protection)}</td>}
+                  <td>{e.kind === "table" ? (e.reviewed === null ? "n/a" : e.reviewed ? "Yes" : <span data-tone="critical">No</span>) : e.inspected + " of " + e.files}</td>
                 </tr>
               ))}
             </tbody>

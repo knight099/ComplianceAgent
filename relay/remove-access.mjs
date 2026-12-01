@@ -5,6 +5,7 @@
 //   GITHUB_TOKEN=<admin:org token>        (github sources)
 //   ENTRA_ACCESS_TOKEN=<User.EnableDisableAccount.All token>   (entra sources)
 //   M365_ACCESS_TOKEN=<Files.ReadWrite.All token>             (m365 sources)
+//   MYSQL_EXECUTOR_URL=mysql://executor:...@db:3306/  (mysql sources; CREATE USER and CONNECTION_ADMIN only)
 //   AWS profile with iam:UpdateAccessKey, iam:DeleteLoginProfile, iam:ListAccessKeys, iam:Update/ListServiceSpecificCredential(s),
 //   iam:Update/ListSSHPublicKey(s), iam:Update/ListSigningCertificate(s), iam:PutUserPolicy  (aws sources)
 //   node relay/remove-access.mjs [--once]
@@ -19,7 +20,7 @@ import { promisify } from "node:util";
 import { executeRemoval } from "../connectors/remove-access.mjs";
 import { resolveEnvSecrets } from "../lib/secrets.mjs";
 // Settings may hold references to the customer's secret store (aws-sm:, azure-kv:, vault:, local: …); read them here, on the relay.
-await resolveEnvSecrets(["EXECUTOR_TOKEN", "GITHUB_TOKEN", "ENTRA_ACCESS_TOKEN", "M365_ACCESS_TOKEN"]);
+await resolveEnvSecrets(["EXECUTOR_TOKEN", "GITHUB_TOKEN", "ENTRA_ACCESS_TOKEN", "M365_ACCESS_TOKEN", "MYSQL_EXECUTOR_URL", "RECHECK_MYSQL_URL"]);
 
 const exec = promisify(execFile);
 const control = new URL(process.env.CONTROL_URL);
@@ -39,6 +40,7 @@ function recheck() {
     ENTRA_TENANT: process.env.ENTRA_TENANT, AWS_ACCOUNT_ID: process.env.AWS_ACCOUNT_ID,
     AWS_PROFILE: process.env.RECHECK_AWS_PROFILE,
     M365_ACCESS_TOKEN: process.env.RECHECK_M365_ACCESS_TOKEN, M365_TENANT: process.env.M365_TENANT,
+    MYSQL_URL: process.env.RECHECK_MYSQL_URL, MYSQL_SOURCE: process.env.MYSQL_SOURCE,
   };
   return new Promise((resolve) => {
     const child = spawn("sh", ["-c", command], { env, stdio: ["ignore", "ignore", "inherit"] });
@@ -70,7 +72,15 @@ async function once() {
   }, 60000);
   try {
     const token = { entra: process.env.ENTRA_ACCESS_TOKEN, m365: process.env.M365_ACCESS_TOKEN }[work.system] ?? process.env.GITHUB_TOKEN;
-    detail = await executeRemoval(work, { token }, { run });
+    if (work.system === "mysql") {
+      const { mysqlQuery } = await import("../connectors/mysql/connect.mjs");
+      const db = await mysqlQuery(process.env.MYSQL_EXECUTOR_URL);
+      try {
+        detail = await executeRemoval(work, { mysql: db.query }, { run });
+      } finally {
+        await db.end();
+      }
+    } else detail = await executeRemoval(work, { token }, { run });
   } catch (e) {
     outcome = "failed";
     detail = e.message;
