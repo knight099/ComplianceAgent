@@ -179,6 +179,19 @@ For production settings, start from [`.env.example`](.env.example). See also: [w
 
 ![ComplyOS architecture coloured by build status](docs/diagrams/architecture-status.svg)
 
+**What is left in the architecture** (orange and dashed boxes):
+
+| Area | Left to do |
+| --- | --- |
+| Connectors | Run Entra ID, Saviynt, Intune, GitHub, AWS and Microsoft 365 against a real customer tenant (today they are tested on simulated APIs). Not built: Workday, Okta, on-premises AD, MySQL, SQL Server, Snowflake, Jamf, CrowdStrike. |
+| Access graph | History queries ("who could read payroll on 1 October?"). Today it links each person across systems as of now. |
+| AI investigator | Qualify on real incidents with the customer's approved model. |
+| Approve and fix | Make verification independent of the executor. Stop one administrator from acting as both approver accounts. Close every account a leaver has in a source, not only the first. |
+| Evidence and reports | Signing-key rotation. A production store outside the database for vault checkpoints. |
+| Platform | Load tests, tracing, SOC 2, external penetration test. |
+
+Details and file references: [code audit](docs/code-audit-2026-12-01.md).
+
 ## Guides
 
 - [Run an audit end to end in the app](docs/operator-guide.md#run-an-audit-end-to-end)

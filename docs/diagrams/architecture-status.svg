@@ -1,56 +1,80 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 900" width="1000" height="900" font-family="Inter, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 990" width="1000" height="990" font-family="Inter, Arial, sans-serif">
 <rect width="100%" height="100%" fill="#161616"/>
 <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#bcbcbc"/></marker></defs>
-<text x="500" y="38" fill="#fafafa" font-size="22" font-weight="700" text-anchor="middle">ComplyOS architecture · build status (30 Nov 2026)</text>
-<text x="500" y="78" fill="#bcbcbc" font-size="13" font-weight="700" letter-spacing="2" text-anchor="middle">ENTERPRISE SYSTEMS</text>
-<rect x="30" y="92" width="220" height="72" rx="10" fill="#3d2c12" stroke="#f39b41" stroke-width="2"/>
-<text x="140.0" y="122.0" fill="#fafafa" font-size="16" font-weight="700" text-anchor="middle" dominant-baseline="middle">HR / IAM</text>
-<text x="140.0" y="142.0" fill="#d0d0d0" font-size="12" text-anchor="middle" dominant-baseline="middle">HR CSV · Entra (fixture)</text>
-<rect x="270" y="92" width="220" height="72" rx="10" fill="#123d2a" stroke="#32ba76" stroke-width="2"/>
-<text x="380.0" y="122.0" fill="#fafafa" font-size="16" font-weight="700" text-anchor="middle" dominant-baseline="middle">Databases</text>
-<text x="380.0" y="142.0" fill="#d0d0d0" font-size="12" text-anchor="middle" dominant-baseline="middle">PostgreSQL · live</text>
-<rect x="510" y="92" width="220" height="72" rx="10" fill="#3d2c12" stroke="#f39b41" stroke-width="2"/>
-<text x="620.0" y="122.0" fill="#fafafa" font-size="16" font-weight="700" text-anchor="middle" dominant-baseline="middle">Cloud / SaaS</text>
-<text x="620.0" y="142.0" fill="#d0d0d0" font-size="12" text-anchor="middle" dominant-baseline="middle">GitHub, AWS, Entra, M365 sharing</text>
-<rect x="750" y="92" width="220" height="72" rx="10" fill="#3d2c12" stroke="#f39b41" stroke-width="2"/>
-<text x="860.0" y="122.0" fill="#fafafa" font-size="16" font-weight="700" text-anchor="middle" dominant-baseline="middle">Endpoints</text>
-<text x="860.0" y="142.0" fill="#d0d0d0" font-size="12" text-anchor="middle" dominant-baseline="middle">Linux, Windows, content scan · Intune (fixture)</text>
-<path d="M140 164V184H860V164M380 164V184M620 164V184" fill="none" stroke="#bcbcbc" stroke-width="2"/>
-<line x1="500" y1="184" x2="500" y2="206" stroke="#bcbcbc" stroke-width="2" marker-end="url(#a)"/>
-<rect x="120" y="214" width="760" height="74" rx="10" fill="#123d2a" stroke="#32ba76" stroke-width="2"/>
-<text x="500.0" y="245.0" fill="#fafafa" font-size="18" font-weight="700" text-anchor="middle" dominant-baseline="middle">Secure Enterprise Relay</text>
-<text x="500.0" y="265.0" fill="#d0d0d0" font-size="12" text-anchor="middle" dominant-baseline="middle">Built in Node: read-only, encrypted queue, signed policies · Go relay planned</text>
-<line x1="500" y1="288" x2="500" y2="314" stroke="#bcbcbc" stroke-width="2" marker-end="url(#a)"/>
-<rect x="60" y="322" width="880" height="318" rx="14" fill="#18202b" stroke="#4a90d9" stroke-width="2"/>
-<text x="500" y="352" fill="#7ab8ff" font-size="17" font-weight="700" text-anchor="middle" letter-spacing="1">COMPLYOS INTELLIGENCE ENGINE</text>
-<rect x="90" y="370" width="400" height="74" rx="10" fill="#123d2a" stroke="#32ba76" stroke-width="2"/>
-<text x="290.0" y="401.0" fill="#fafafa" font-size="16" font-weight="700" text-anchor="middle" dominant-baseline="middle">Data Discovery</text>
-<text x="290.0" y="421.0" fill="#d0d0d0" font-size="12" text-anchor="middle" dominant-baseline="middle">Laptops, PostgreSQL tables, SharePoint libraries</text>
-<rect x="510" y="370" width="400" height="74" rx="10" fill="#3d2c12" stroke="#f39b41" stroke-width="2"/>
-<text x="710.0" y="401.0" fill="#fafafa" font-size="16" font-weight="700" text-anchor="middle" dominant-baseline="middle">Access Graph</text>
-<text x="710.0" y="421.0" fill="#d0d0d0" font-size="12" text-anchor="middle" dominant-baseline="middle">PostgreSQL grant paths only</text>
-<rect x="90" y="460" width="400" height="74" rx="10" fill="#123d2a" stroke="#32ba76" stroke-width="2"/>
-<text x="290.0" y="491.0" fill="#fafafa" font-size="16" font-weight="700" text-anchor="middle" dominant-baseline="middle">Policy Engine</text>
-<text x="290.0" y="511.0" fill="#d0d0d0" font-size="12" text-anchor="middle" dominant-baseline="middle">AI checklist agent, JSON + OPA, signed bundles</text>
-<rect x="510" y="460" width="400" height="74" rx="10" fill="#3d2c12" stroke="#f39b41" stroke-width="2"/>
-<text x="710.0" y="491.0" fill="#fafafa" font-size="16" font-weight="700" text-anchor="middle" dominant-baseline="middle">AI Investigator</text>
-<text x="710.0" y="511.0" fill="#d0d0d0" font-size="12" text-anchor="middle" dominant-baseline="middle">Incident agent · tools, aliases, citations</text>
-<rect x="90" y="550" width="820" height="70" rx="10" fill="#3d2c12" stroke="#f39b41" stroke-width="2"/>
-<text x="500.0" y="579.0" fill="#fafafa" font-size="16" font-weight="700" text-anchor="middle" dominant-baseline="middle">Risk Detection &amp; Evidence Store</text>
-<text x="500.0" y="599.0" fill="#d0d0d0" font-size="12" text-anchor="middle" dominant-baseline="middle">Incidents, alerts, row-level security, signed evidence vault</text>
-<line x1="500" y1="640" x2="500" y2="664" stroke="#bcbcbc" stroke-width="2" marker-end="url(#a)"/>
-<rect x="30" y="672" width="300" height="78" rx="10" fill="#123d2a" stroke="#32ba76" stroke-width="2"/>
-<text x="180.0" y="705.0" fill="#fafafa" font-size="17" font-weight="700" text-anchor="middle" dominant-baseline="middle">Detect &amp; Explain</text>
-<text x="180.0" y="725.0" fill="#d0d0d0" font-size="12" text-anchor="middle" dominant-baseline="middle">Built for PostgreSQL</text>
-<rect x="350" y="672" width="300" height="78" rx="10" fill="#3d2c12" stroke="#f39b41" stroke-width="2"/>
-<text x="500.0" y="705.0" fill="#fafafa" font-size="17" font-weight="700" text-anchor="middle" dominant-baseline="middle">Approve &amp; Fix</text>
-<text x="500.0" y="725.0" fill="#d0d0d0" font-size="12" text-anchor="middle" dominant-baseline="middle">Two-person · PostgreSQL, GitHub, AWS, Entra</text>
-<rect x="670" y="672" width="300" height="78" rx="10" fill="#3d2c12" stroke="#f39b41" stroke-width="2"/>
-<text x="820.0" y="705.0" fill="#fafafa" font-size="17" font-weight="700" text-anchor="middle" dominant-baseline="middle">Verify &amp; Report</text>
-<text x="820.0" y="725.0" fill="#d0d0d0" font-size="12" text-anchor="middle" dominant-baseline="middle">Independent recheck · signed PDF report</text>
-<text x="500" y="778" fill="#bcbcbc" font-size="14" text-anchor="middle">Human approval required for every corrective action</text>
-<rect x="250" y="815" width="22" height="16" rx="4" fill="#123d2a" stroke="#32ba76" stroke-width="2"/><text x="280" y="828" fill="#fafafa" font-size="14">Built and tested</text>
-<rect x="440" y="815" width="22" height="16" rx="4" fill="#3d2c12" stroke="#f39b41" stroke-width="2"/><text x="470" y="828" fill="#fafafa" font-size="14">Partly built</text>
-<rect x="630" y="815" width="22" height="16" rx="4" fill="#262626" stroke="#7a7a7a" stroke-width="2" stroke-dasharray="5 4"/><text x="660" y="828" fill="#fafafa" font-size="14">Not built yet</text>
-<text x="500" y="870" fill="#8a8a8a" font-size="12" text-anchor="middle">“Fixture” = tested against recorded API responses, not yet qualified on a live customer tenant.</text>
+<text x="500" y="38" fill="#fafafa" font-size="22" font-weight="700" text-anchor="middle">ComplyOS architecture · build status (1 Dec 2026)</text>
+<text x="500" y="76" fill="#bcbcbc" font-size="13" font-weight="700" letter-spacing="2" text-anchor="middle">ENTERPRISE SYSTEMS</text>
+<rect x="30" y="90" width="220" height="86" rx="10" fill="#3d2c12" stroke="#f39b41" stroke-width="2"/>
+<text x="140.0" y="104.5" fill="#fafafa" font-size="16" font-weight="700" text-anchor="middle" dominant-baseline="middle">HR / IAM</text>
+<text x="140.0" y="124.5" fill="#d0d0d0" font-size="11.5" text-anchor="middle" dominant-baseline="middle">HR CSV · live</text>
+<text x="140.0" y="139.5" fill="#d0d0d0" font-size="11.5" text-anchor="middle" dominant-baseline="middle">Entra ID, Saviynt · simulated</text>
+<text x="140.0" y="154.5" fill="#d0d0d0" font-size="11.5" text-anchor="middle" dominant-baseline="middle">Workday, Okta, AD · not built</text>
+<rect x="270" y="90" width="220" height="86" rx="10" fill="#3d2c12" stroke="#f39b41" stroke-width="2"/>
+<text x="380.0" y="104.5" fill="#fafafa" font-size="16" font-weight="700" text-anchor="middle" dominant-baseline="middle">Databases</text>
+<text x="380.0" y="124.5" fill="#d0d0d0" font-size="11.5" text-anchor="middle" dominant-baseline="middle">PostgreSQL · live</text>
+<text x="380.0" y="139.5" fill="#d0d0d0" font-size="11.5" text-anchor="middle" dominant-baseline="middle">MySQL, SQL Server,</text>
+<text x="380.0" y="154.5" fill="#d0d0d0" font-size="11.5" text-anchor="middle" dominant-baseline="middle">Snowflake · not built</text>
+<rect x="510" y="90" width="220" height="86" rx="10" fill="#3d2c12" stroke="#f39b41" stroke-width="2"/>
+<text x="620.0" y="104.5" fill="#fafafa" font-size="16" font-weight="700" text-anchor="middle" dominant-baseline="middle">Cloud / SaaS</text>
+<text x="620.0" y="124.5" fill="#d0d0d0" font-size="11.5" text-anchor="middle" dominant-baseline="middle">GitHub, AWS, Entra, M365</text>
+<text x="620.0" y="139.5" fill="#d0d0d0" font-size="11.5" text-anchor="middle" dominant-baseline="middle">built · simulated APIs</text>
+<text x="620.0" y="154.5" fill="#d0d0d0" font-size="11.5" text-anchor="middle" dominant-baseline="middle">not yet run on a real tenant</text>
+<rect x="750" y="90" width="220" height="86" rx="10" fill="#3d2c12" stroke="#f39b41" stroke-width="2"/>
+<text x="860.0" y="104.5" fill="#fafafa" font-size="16" font-weight="700" text-anchor="middle" dominant-baseline="middle">Endpoints</text>
+<text x="860.0" y="124.5" fill="#d0d0d0" font-size="11.5" text-anchor="middle" dominant-baseline="middle">Windows, macOS, Linux,</text>
+<text x="860.0" y="139.5" fill="#d0d0d0" font-size="11.5" text-anchor="middle" dominant-baseline="middle">content scan · live</text>
+<text x="860.0" y="154.5" fill="#d0d0d0" font-size="11.5" text-anchor="middle" dominant-baseline="middle">Intune simulated · Jamf not built</text>
+<path d="M140 176V196H860V176M380 176V196M620 176V196" fill="none" stroke="#bcbcbc" stroke-width="2"/>
+<line x1="500" y1="196" x2="500" y2="218" stroke="#bcbcbc" stroke-width="2" marker-end="url(#a)"/>
+<rect x="120" y="226" width="760" height="74" rx="10" fill="#123d2a" stroke="#32ba76" stroke-width="2"/>
+<text x="500.0" y="249.5" fill="#fafafa" font-size="18" font-weight="700" text-anchor="middle" dominant-baseline="middle">Secure Enterprise Relay</text>
+<text x="500.0" y="269.5" fill="#d0d0d0" font-size="11.5" text-anchor="middle" dominant-baseline="middle">Node and Go (5 platforms): read-only, key-pair signed requests, encrypted offline queue, signed updates</text>
+<line x1="500" y1="300" x2="500" y2="326" stroke="#bcbcbc" stroke-width="2" marker-end="url(#a)"/>
+<rect x="60" y="334" width="880" height="330" rx="14" fill="#18202b" stroke="#4a90d9" stroke-width="2"/>
+<text x="500" y="364" fill="#7ab8ff" font-size="17" font-weight="700" text-anchor="middle" letter-spacing="1">COMPLYOS INTELLIGENCE ENGINE</text>
+<rect x="90" y="380" width="400" height="80" rx="10" fill="#123d2a" stroke="#32ba76" stroke-width="2"/>
+<text x="290.0" y="399.0" fill="#fafafa" font-size="16" font-weight="700" text-anchor="middle" dominant-baseline="middle">Data Discovery</text>
+<text x="290.0" y="419.0" fill="#d0d0d0" font-size="11.5" text-anchor="middle" dominant-baseline="middle">Laptops, PostgreSQL tables (random sampling),</text>
+<text x="290.0" y="434.0" fill="#d0d0d0" font-size="11.5" text-anchor="middle" dominant-baseline="middle">SharePoint libraries · checksum-validated detectors</text>
+<rect x="510" y="380" width="400" height="80" rx="10" fill="#3d2c12" stroke="#f39b41" stroke-width="2"/>
+<text x="710.0" y="399.0" fill="#fafafa" font-size="16" font-weight="700" text-anchor="middle" dominant-baseline="middle">Access Graph</text>
+<text x="710.0" y="419.0" fill="#d0d0d0" font-size="11.5" text-anchor="middle" dominant-baseline="middle">One person linked across HR, Entra, AWS,</text>
+<text x="710.0" y="434.0" fill="#d0d0d0" font-size="11.5" text-anchor="middle" dominant-baseline="middle">GitHub, PostgreSQL · no history (time-travel) queries</text>
+<rect x="90" y="474" width="400" height="80" rx="10" fill="#123d2a" stroke="#32ba76" stroke-width="2"/>
+<text x="290.0" y="493.0" fill="#fafafa" font-size="16" font-weight="700" text-anchor="middle" dominant-baseline="middle">Policy Engine</text>
+<text x="290.0" y="513.0" fill="#d0d0d0" font-size="11.5" text-anchor="middle" dominant-baseline="middle">AI checklist agent with citations,</text>
+<text x="290.0" y="528.0" fill="#d0d0d0" font-size="11.5" text-anchor="middle" dominant-baseline="middle">JSON + OPA, signed bundles, framework mapping</text>
+<rect x="510" y="474" width="400" height="80" rx="10" fill="#3d2c12" stroke="#f39b41" stroke-width="2"/>
+<text x="710.0" y="493.0" fill="#fafafa" font-size="16" font-weight="700" text-anchor="middle" dominant-baseline="middle">AI Investigator</text>
+<text x="710.0" y="513.0" fill="#d0d0d0" font-size="11.5" text-anchor="middle" dominant-baseline="middle">Incident agent: read-only tools, aliases, citations</text>
+<text x="710.0" y="528.0" fill="#d0d0d0" font-size="11.5" text-anchor="middle" dominant-baseline="middle">tested with simulated models only</text>
+<rect x="90" y="568" width="820" height="78" rx="10" fill="#3d2c12" stroke="#f39b41" stroke-width="2"/>
+<text x="500.0" y="586.0" fill="#fafafa" font-size="16" font-weight="700" text-anchor="middle" dominant-baseline="middle">Risk Detection &amp; Evidence Store</text>
+<text x="500.0" y="606.0" fill="#d0d0d0" font-size="11.5" text-anchor="middle" dominant-baseline="middle">Findings, alerts, row-level security, hash-chained vault, retention and legal hold</text>
+<text x="500.0" y="621.0" fill="#d0d0d0" font-size="11.5" text-anchor="middle" dominant-baseline="middle">missing: signing-key rotation · evidence store outside the database is optional</text>
+<line x1="500" y1="664" x2="500" y2="688" stroke="#bcbcbc" stroke-width="2" marker-end="url(#a)"/>
+<rect x="30" y="696" width="300" height="86" rx="10" fill="#123d2a" stroke="#32ba76" stroke-width="2"/>
+<text x="180.0" y="718.0" fill="#fafafa" font-size="17" font-weight="700" text-anchor="middle" dominant-baseline="middle">Detect &amp; Explain</text>
+<text x="180.0" y="738.0" fill="#d0d0d0" font-size="11.5" text-anchor="middle" dominant-baseline="middle">PostgreSQL, leavers in GitHub/AWS/Entra,</text>
+<text x="180.0" y="753.0" fill="#d0d0d0" font-size="11.5" text-anchor="middle" dominant-baseline="middle">public files, laptops · plain-language owners</text>
+<rect x="350" y="696" width="300" height="86" rx="10" fill="#3d2c12" stroke="#f39b41" stroke-width="2"/>
+<text x="500.0" y="710.5" fill="#fafafa" font-size="17" font-weight="700" text-anchor="middle" dominant-baseline="middle">Approve &amp; Fix</text>
+<text x="500.0" y="730.5" fill="#d0d0d0" font-size="11.5" text-anchor="middle" dominant-baseline="middle">Two-person: PostgreSQL, GitHub, AWS,</text>
+<text x="500.0" y="745.5" fill="#d0d0d0" font-size="11.5" text-anchor="middle" dominant-baseline="middle">Entra, M365 links · lease and retry</text>
+<text x="500.0" y="760.5" fill="#d0d0d0" font-size="11.5" text-anchor="middle" dominant-baseline="middle">open: executor can self-verify, admin bypass</text>
+<rect x="670" y="696" width="300" height="86" rx="10" fill="#3d2c12" stroke="#f39b41" stroke-width="2"/>
+<text x="820.0" y="710.5" fill="#fafafa" font-size="17" font-weight="700" text-anchor="middle" dominant-baseline="middle">Verify &amp; Report</text>
+<text x="820.0" y="730.5" fill="#d0d0d0" font-size="11.5" text-anchor="middle" dominant-baseline="middle">Independent re-check, signed PDF,</text>
+<text x="820.0" y="745.5" fill="#d0d0d0" font-size="11.5" text-anchor="middle" dominant-baseline="middle">SOC 2 / ISO / PCI / DPDP coverage</text>
+<text x="820.0" y="760.5" fill="#d0d0d0" font-size="11.5" text-anchor="middle" dominant-baseline="middle">open: key rotation</text>
+<text x="500" y="806" fill="#bcbcbc" font-size="14" text-anchor="middle">Human approval required for every corrective action</text>
+<rect x="30" y="822" width="460" height="62" rx="10" fill="#3d2c12" stroke="#f39b41" stroke-width="2"/>
+<text x="260.0" y="839.5" fill="#fafafa" font-size="15" font-weight="700" text-anchor="middle" dominant-baseline="middle">Alerts and tickets out</text>
+<text x="260.0" y="859.5" fill="#d0d0d0" font-size="11.5" text-anchor="middle" dominant-baseline="middle">Splunk, Sentinel, ServiceNow, Jira, webhook, Prometheus · simulated APIs</text>
+<rect x="510" y="822" width="460" height="62" rx="10" fill="#262626" stroke="#7a7a7a" stroke-width="2" stroke-dasharray="5 4"/>
+<text x="740.0" y="839.5" fill="#fafafa" font-size="15" font-weight="700" text-anchor="middle" dominant-baseline="middle">Not built yet</text>
+<text x="740.0" y="859.5" fill="#d0d0d0" font-size="11.5" text-anchor="middle" dominant-baseline="middle">Load tests · tracing · SOC 2 · penetration test · live connector checks</text>
+<rect x="250" y="912" width="22" height="16" rx="4" fill="#123d2a" stroke="#32ba76" stroke-width="2"/><text x="280" y="925" fill="#fafafa" font-size="14">Built and tested</text>
+<rect x="440" y="912" width="22" height="16" rx="4" fill="#3d2c12" stroke="#f39b41" stroke-width="2"/><text x="470" y="925" fill="#fafafa" font-size="14">Built, gaps remain</text>
+<rect x="650" y="912" width="22" height="16" rx="4" fill="#262626" stroke="#7a7a7a" stroke-width="2" stroke-dasharray="5 4"/><text x="680" y="925" fill="#fafafa" font-size="14">Not built yet</text>
+<text x="500" y="962" fill="#8a8a8a" font-size="12" text-anchor="middle">“Simulated” = tested against recorded or simulated API responses, not yet run on a live customer tenant.</text>
 </svg>
