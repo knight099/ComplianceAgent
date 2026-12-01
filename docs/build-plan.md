@@ -60,8 +60,8 @@ Status: ✅ done · 🔨 in progress · ⬜ not started
 | E3 ✅ | Jamf and CrowdStrike laptop evidence |
 | E4 ✅ | OpenTelemetry tracing across app, relay and monitor |
 | E5 ✅ | Shared rate limits across replicas (PostgreSQL) |
-| E6 ⬜ | Authenticated backup encryption |
-| E7 ⬜ | Load-test scripts (k6), ready for a production-size server |
+| E6 ✅ | Authenticated backup encryption (AES-256-GCM stream, scrypt; tamper, truncation and reordering detected before restore) |
+| E7 ✅ | Load-test scripts (k6), ready for a production-size server: smoke, production and stress profiles with thresholds; smoke run in CI ([load-testing.md](load-testing.md)) |
 
 ## Not code (in parallel)
 

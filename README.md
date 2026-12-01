@@ -197,6 +197,7 @@ Details and file references: [code audit](docs/code-audit-2026-12-01.md).
 - [Invite people, connect systems and enroll laptops from Settings](docs/operator-guide.md#manage-your-organization-in-settings)
 - [Single sign-on (SAML) and user provisioning (SCIM) with Okta or Entra ID](docs/operator-guide.md#single-sign-on-saml-and-user-provisioning-scim)
 - [Operations runbook: HTTPS, backups, restore, upgrades](docs/runbook.md)
+- [Load testing with k6](docs/load-testing.md)
 - [Host ComplyOS for several customers](docs/hosting.md)
 - [High availability and monitoring](docs/high-availability.md)
 - [SIEM and ticketing integrations](docs/integrations.md)

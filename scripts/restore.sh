@@ -7,7 +7,22 @@ file=${1:?backup file required}
 key=${BACKUP_PASSPHRASE_FILE:?set BACKUP_PASSPHRASE_FILE}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass "file:$key" -in "$file" | tar -C "$work" -xf -
+here=$(cd "$(dirname "$0")" && pwd)
+crypt() {
+  if command -v node >/dev/null && node -e 'process.exit(+process.versions.node.split(".")[0] >= 20 ? 0 : 1)'; then
+    node "$here/backup-crypt.mjs" "$1" "$key"
+  else
+    docker compose run --rm -T --no-deps -v "$(cd "$(dirname "$key")" && pwd)/$(basename "$key"):/run/complyos-backup.key:ro" \
+      --entrypoint node app scripts/backup-crypt.mjs "$1" /run/complyos-backup.key
+  fi
+}
+# Everything is decrypted and checked before anything is replaced; pipefail stops on a failed check.
+if [ "$(head -c 8 "$file")" = "Salted__" ]; then
+  echo "Restoring an older backup (AES-CBC, integrity from its checksums only)." >&2
+  openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass "file:$key" -in "$file" | tar -C "$work" -xf -
+else
+  crypt decrypt < "$file" | tar -C "$work" -xf -
+fi
 (cd "$work" && sha256sum -c --quiet SHA256SUMS) || { echo "Backup failed its integrity check" >&2; exit 1; }
 
 docker compose stop app collection-monitor
