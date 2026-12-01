@@ -79,7 +79,7 @@ const principalsOf = (doc) => {
 // buckets: Map bucketName -> policy document | null (unreadable), or null when S3 was not checked.
 // sso: Map ssoUser -> {exists, groups: [name], assignments: [{account, permissionSet, via}]} | null (unreadable),
 //      or null when Identity Center was not checked.
-export function auditAwsLeavers(scope, { account, mapping, details, credentials, buckets = null, sso = null, errors = [], coverageExtra = {} }) {
+export function auditAwsLeavers(scope, { account, mapping, details, credentials, buckets = null, sso = null, errors = [], coverageExtra = {}, storage = null }) {
   const map = normalizeMapping(mapping);
   if (!/^\d{12}$/.test(account ?? "")) throw Error("Invalid AWS account ID");
   const leavers = scope.employees.filter((e) => e.status === "terminated");
@@ -165,5 +165,7 @@ export function auditAwsLeavers(scope, { account, mapping, details, credentials,
     errors,
     summary: summarize(results),
     results,
+    // S3 protection (default encryption and public access block), when --s3 was used.
+    ...(storage ? { storage } : {}),
   };
 }

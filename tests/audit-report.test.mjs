@@ -81,3 +81,12 @@ test("coverage comes first, with the denominator and canary results", () => {
   for (const s of ["LT-9", "github:acme", "MISSED", "public.customers"]) assert.ok(text.includes(s), s);
   assert.deepEqual(summary.coverage, { estimated: 5, covered: 3 });
 });
+
+test("protection is shown beside each sensitive location", () => {
+  const d = { ...data, leaverReports: [{ ...data.leaverReports[0], storage: [{ bucket: "hr-exports", encryption: "none", kms: false, publicAccessBlocked: false }] }] };
+  const classifications = [{ source: "payroll", confirmed: 1, needsReview: 0, protection: { connection: { tls: false, serverSsl: "off" } },
+    entries: [{ location: "public.salaries", level: "financial", categories: ["salary"], confidence: "confirmed", reviewed: true,
+      protection: { rowSecurity: false, maskedColumns: [], columnGrants: [], binaryColumns: [], unprotectedColumns: ["salary"] } }] }];
+  const text = renderAuditPdf(d, { organization: "o", generatedBy: "a", reportId: "r-4", keyId: "k1", classifications }).pdf.toString("latin1");
+  for (const s of ["S3 bucket protection", "hr-exports", "NOT fully blocked", "in clear:", "NOT encrypted", "Password-"]) assert.ok(text.includes(s), s);
+});

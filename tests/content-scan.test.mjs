@@ -65,3 +65,21 @@ test("hashed path mode hides file names and missing roots are refused", () => {
   writeFileSync(config, JSON.stringify({ device: "LT-1", key: "cd".repeat(32), content_scan: {} }));
   assert.throws(() => execFileSync("python3", ["collectors/content_scan.py", config, join(dir, "b2")], { stdio: "pipe" }));
 });
+
+test("password-protected Office and PDF files are counted, and marked on findings", () => {
+  const dir = mkdtempSync(join(tmpdir(), "complyos-scan-"));
+  // Encrypted OOXML: an OLE compound file with an EncryptionInfo stream name (UTF-16).
+  const cfb = Buffer.concat([Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]), Buffer.alloc(504), Buffer.from("EncryptionInfo", "utf16le"), Buffer.alloc(64)]);
+  writeFileSync(join(dir, "salaries.xlsx"), cfb);
+  // Owner-password PDF: readable text, /Encrypt in the trailer.
+  writeFileSync(join(dir, "kyc.pdf"), "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<</Encrypt 5 0 R>>\n%%EOF\n");
+  docx("Aadhaar 2345 6789 0124")(join(dir, "open.docx"));
+  const config = join(dir, "device.json");
+  writeFileSync(config, JSON.stringify({ device: "LT-5", key: "ef".repeat(32), content_scan: { roots: [dir], exclude: ["*device.json", "*bundle*"] } }));
+  execFileSync("python3", ["collectors/content_scan.py", config, join(dir, "bundle.out")]);
+  const { observation } = verifyDeviceUpload(JSON.parse(readFileSync(join(dir, "bundle.out"), "utf8")), { "LT-5": { key: "ef".repeat(32), organization: "o" } });
+  const scan = observation.facts[0];
+  assert.equal(scan.stats.password_protected, 2);
+  assert.equal(scan.stats.not_inspected["password-protected"], 1, "encrypted Office content cannot be read and is not guessed");
+  assert.equal(scan.findings.find((f) => f.file === "folder-1/open.docx").protection, "none");
+});

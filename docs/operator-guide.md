@@ -711,6 +711,15 @@ Results appear in **Operations → Data map** and in the audit report. Each data
 
 Name and pattern matching finds most structured personal data, but it is not perfect. A sample can miss a value that appears only once in a very large table, and weakly checked categories (email, phone) still need the 3-match threshold. Treat the data map as a starting point for the data owner's review. The laptop scanner and the relay use the same detectors. Shared test cases in `tests/fixtures/detector-vectors.json` keep the two in agreement.
 
+### Protection beside content
+
+Content says *what* data is in a place; protection says *how exposed* it is. Both are shown side by side:
+
+- **Databases** (data map, report): whether the relay's connection to the database is encrypted (TLS) and the server's `ssl` setting; per sensitive table, row-level security, masking rules (PostgreSQL Anonymizer `MASKED WITH` labels), column-level grants and binary (likely application-encrypted) columns. Sensitive columns with none of these are listed as **in clear**. Read from the catalog only.
+- **Laptop files**: password-protected Office and PDF files are counted on each scan and marked on each finding. Encrypted Office files cannot be read without the password, so they are counted as not inspected rather than guessed.
+- **S3** (`relay/aws-access.mjs --s3`): default encryption (SSE-S3, SSE-KMS or none) and whether all four public-access-block settings are on, per bucket. Needs `s3:GetEncryptionConfiguration` and `s3:GetBucketPublicAccessBlock`.
+- **Microsoft 365 sharing**: the access list is the sharing review itself (links shared with anyone, their type and expiry).
+
 ## Health checks and upgrades
 
 `GET /api/health` needs no sign-in. It returns `{"status":"ok","database":"ok"}` with status 200 when the app can reach PostgreSQL, and 503 otherwise. Point your load balancer or uptime monitor at it. The Docker image uses it as its container health check.

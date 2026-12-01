@@ -4,11 +4,12 @@
 //      iam:ListServiceSpecificCredentials, iam:ListSSHPublicKeys, iam:ListSigningCertificates
 // --sso (IAM Identity Center): sso:ListInstances, sso:ListAccountAssignmentsForPrincipal,
 //        identitystore:GetUserId, identitystore:ListGroupMembershipsForMember, identitystore:DescribeGroup
-// --s3: s3:ListAllMyBuckets, s3:GetBucketPolicy
+// --s3: s3:ListAllMyBuckets, s3:GetBucketPolicy, s3:GetEncryptionConfiguration, s3:GetBucketPublicAccessBlock
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { readFile } from "node:fs/promises";
 import { readHrInput } from "../connectors/hr/input.mjs";
+import { bucketProtection } from "../connectors/aws/storage.mjs";
 import { auditAwsLeavers, normalizeMapping } from "../connectors/aws/index.mjs";
 import { uploadLeaverReport } from "./leaver-upload.mjs";
 import { resolveEnvSecrets } from "../lib/secrets.mjs";
@@ -55,6 +56,7 @@ for (const { iamUser } of leavers) {
 }
 
 let buckets = null;
+let storage = null;
 const coverageExtra = {};
 if (flags.has("--s3")) {
   buckets = new Map();
@@ -65,6 +67,7 @@ if (flags.has("--s3")) {
       try { buckets.set(Name, JSON.parse((await aws("s3api", "get-bucket-policy", "--bucket", Name)).Policy)); }
       catch (e) { buckets.set(Name, missing(e) ? {} : null); if (!missing(e)) coverageExtra.s3Complete = false; }
     }
+    storage = await bucketProtection(list.slice(0, 1000).map((b) => b.Name), aws);
   } catch (e) {
     errors.push("list-buckets failed: " + firstLine(e));
     buckets = null;
@@ -116,7 +119,7 @@ if (flags.has("--sso")) {
   }
 }
 
-const report = auditAwsLeavers(scope, { account: process.env.AWS_ACCOUNT_ID, mapping, details, credentials, buckets, sso, errors, coverageExtra });
+const report = auditAwsLeavers(scope, { account: process.env.AWS_ACCOUNT_ID, mapping, details, credentials, buckets, sso, errors, coverageExtra, storage });
 if (flags.has("--upload")) console.error("Uploaded", await uploadLeaverReport(report));
 console.log(JSON.stringify(report, null, 2));
 process.exitCode = report.summary.retained ? 2 : report.summary.unknown ? 3 : 0;

@@ -39,17 +39,19 @@ export default function DeviceScans() {
                 ))}
               </p>
             )}
+            {s.stats.password_protected > 0 && <p>{s.stats.password_protected} password-protected Office or PDF files.</p>}
             {notInspected.length > 0 && (
               <p data-tone="warning">Not inspected: {notInspected.map(([k, v]) => v + " (" + k + ")").join(", ")}</p>
             )}
             <table>
-              <thead><tr><th>File</th><th>Type</th><th>Found</th><th>Modified</th></tr></thead>
+              <thead><tr><th>File</th><th>Type</th><th>Found</th><th>Protection</th><th>Modified</th></tr></thead>
               <tbody>
                 {s.findings.slice(0, 50).map((f) => (
                   <tr key={f.file + f.sha256}>
                     <td>{f.file}</td>
                     <td>{f.kind}</td>
                     <td>{Object.entries(f.categories).map(([k, v]) => k + " ×" + v + (f.confidence?.[k]?.high ? " (" + f.confidence[k].high + " confirmed)" : "")).join(", ")}</td>
+                    <td data-tone={f.protection === "password" ? "passing" : f.protection === "none" ? "warning" : undefined}>{f.protection === "password" ? "Password" : f.protection === "none" ? "None" : "-"}</td>
                     <td>{new Date(f.modified).toLocaleDateString()}</td>
                   </tr>
                 ))}

@@ -7,8 +7,11 @@ const tone = { restricted: "critical", personal: "warning", financial: "warning"
 
 export default function DataMap() {
   const [data, setData] = useState(null);
+  const [buckets, setBuckets] = useState([]);
   useEffect(() => {
     fetch("/api/v1/classifications").then((r) => (r.ok ? r.json() : [])).then(setData).catch(() => setData([]));
+    fetch("/api/v1/leaver-access").then((r) => (r.ok ? r.json() : [])).then((reports) =>
+      setBuckets(reports.filter((x) => x.system === "aws" && x.report?.storage).map((x) => ({ source: x.source, storage: x.report.storage })))).catch(() => {});
   }, []);
   return (
     <Panel title="Data map">
@@ -22,6 +25,12 @@ export default function DataMap() {
             {!r.coverage.complete && <> · <span data-tone="warning">partial</span></>}
             {r.system === "postgres" && <> · {r.confirmed} confirmed, {r.needsReview} to review</>}
           </summary>
+          {r.protection?.connection && (
+            <p data-tone={r.protection.connection.tls ? "passing" : "warning"}>
+              Connection to the database: {r.protection.connection.tls ? "encrypted (TLS)" : r.protection.connection.tls === false ? "not encrypted" : "unknown"}
+              {r.protection.connection.serverSsl ? " · server ssl=" + r.protection.connection.serverSsl : ""}
+            </p>
+          )}
           {r.unreviewedSensitive.length > 0 && (
             <p data-tone="critical">
               {r.unreviewedSensitive.length} sensitive {r.unreviewedSensitive.length === 1 ? "table has" : "tables have"} no access review policy: {r.unreviewedSensitive.join(", ")}.
@@ -29,7 +38,7 @@ export default function DataMap() {
             </p>
           )}
           <table>
-            <thead><tr><th>{r.system === "postgres" ? "Table" : "Library"}</th><th>Class</th><th>Contains</th>{r.system === "postgres" && <th>Rows with identifiers (confirmed)</th>}<th>{r.system === "postgres" ? "Access reviewed" : "Files checked"}</th></tr></thead>
+            <thead><tr><th>{r.system === "postgres" ? "Table" : "Library"}</th><th>Class</th><th>Contains</th>{r.system === "postgres" && <th>Rows with identifiers (confirmed)</th>}{r.system === "postgres" && <th>Protection</th>}<th>{r.system === "postgres" ? "Access reviewed" : "Files checked"}</th></tr></thead>
             <tbody>
               {r.entries.map((e) => (
                 <tr key={e.location}>
@@ -40,6 +49,7 @@ export default function DataMap() {
                         (x.tier ? " · " + (x.tier === "high" ? "confirmed" : "needs review") : "")).join(", ") + ")").join("; ")
                     : Object.entries(e.filesWith).map(([k, v]) => k + " in " + v + " files").join(", ")}</td>
                   {r.system === "postgres" && <td>{e.volume ? formatRows(e.volume.confirmed) + (e.volume.candidates.estimate > e.volume.confirmed.estimate ? "; " + formatRows(e.volume.candidates) + " incl. candidates" : "") : "-"}</td>}
+                  {r.system === "postgres" && <td>{protectionText(e.protection)}</td>}
                   <td>{e.kind === "table" ? (e.reviewed ? "Yes" : <span data-tone="critical">No</span>) : e.inspected + " of " + e.files}</td>
                 </tr>
               ))}
@@ -47,6 +57,41 @@ export default function DataMap() {
           </table>
         </details>
       ))}
+      {buckets.map((b) => (
+        <details key={b.source} open={b.storage.some((x) => x.encryption === "none" || x.publicAccessBlocked === false)}>
+          <summary>{b.source} · {b.storage.length} S3 buckets · {b.storage.filter((x) => x.encryption === "none").length} without default encryption · {b.storage.filter((x) => x.publicAccessBlocked === false).length} without a full public access block</summary>
+          <table>
+            <thead><tr><th>Bucket</th><th>Default encryption</th><th>Public access block</th></tr></thead>
+            <tbody>
+              {b.storage.map((x) => (
+                <tr key={x.bucket}>
+                  <td>{x.bucket}</td>
+                  <td data-tone={x.encryption === "none" ? "critical" : x.encryption === "unknown" ? "unknown" : "passing"}>{x.encryption}</td>
+                  <td data-tone={x.publicAccessBlocked === false ? "warning" : x.publicAccessBlocked ? "passing" : "unknown"}>{x.publicAccessBlocked === null ? "unknown" : x.publicAccessBlocked ? "all four settings on" : "not fully blocked"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
+      ))}
     </Panel>
+  );
+}
+
+// Protection beside content: what keeps the sensitive columns from being read in clear.
+function protectionText(p) {
+  if (!p) return "-";
+  const parts = [
+    p.rowSecurity && "row-level security",
+    p.maskedColumns.length && "masked: " + p.maskedColumns.join(", "),
+    p.columnGrants.length && "column grants: " + p.columnGrants.join(", "),
+    p.binaryColumns.length && "binary (likely encrypted): " + p.binaryColumns.join(", "),
+  ].filter(Boolean);
+  return (
+    <>
+      {parts.join("; ") || null}
+      {p.unprotectedColumns.length ? <>{parts.length ? <br /> : null}<span data-tone="critical">In clear: {p.unprotectedColumns.join(", ")}</span></> : null}
+      {!parts.length && !p.unprotectedColumns.length ? "-" : null}
+    </>
   );
 }

@@ -195,6 +195,29 @@ def kind_of(path):
     if ext in IMAGES: return "image"
     return None
 
+def protection_of(path, kind):
+    """Whether an Office or PDF file is password-protected. An encrypted .docx/.xlsx/.pptx is an OLE
+    compound file (not a zip) holding an EncryptionInfo stream; an encrypted PDF has an /Encrypt
+    entry in its trailer. Returns "password" or None."""
+    try:
+        with open(path, "rb") as f:
+            head = f.read(4096)
+            if kind == "office":
+                if head[:8] == b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1":
+                    f.seek(0)
+                    data = f.read(1024 * 1024)
+                    return "password" if "EncryptionInfo".encode("utf-16-le") in data or b"EncryptedPackage" in data or "EncryptedPackage".encode("utf-16-le") in data else None
+                return None
+            if kind == "pdf":
+                f.seek(0, 2)
+                size = f.tell()
+                f.seek(max(0, size - 65536))
+                tail = f.read()
+                return "password" if b"/Encrypt" in tail or b"/Encrypt" in head else None
+    except Exception:
+        return None
+    return None
+
 def read_text(path, kind, limit, tools):
     """Returns text, or None with a reason when the file cannot be inspected."""
     if kind in ("code", "document"):
@@ -238,7 +261,7 @@ def scan(cfg, salt=b""):
     if opts.get("ocr"): tools["tesseract"] = shutil.which("tesseract")
 
     stats = {"files_seen": 0, "inspected": 0, "with_findings": 0, "skipped_large": 0, "unreadable": 0,
-             "not_inspected": {}, "by_kind": {}}
+             "not_inspected": {}, "by_kind": {}, "password_protected": 0}
     totals, findings, confidence = {}, [], {}
     partial = False
     for root_label, root in enumerate(roots):
@@ -258,10 +281,16 @@ def scan(cfg, salt=b""):
                 if not kind: continue
                 stats["files_seen"] += 1
                 stats["by_kind"][kind] = stats["by_kind"].get(kind, 0) + 1
+                protected = protection_of(path, kind) if kind in ("office", "pdf") else None
+                if protected: stats["password_protected"] += 1
                 try:
                     st = path.stat()
                     if st.st_size > max_bytes:
                         stats["skipped_large"] += 1
+                        continue
+                    if protected and kind == "office":
+                        # Encrypted Office content cannot be read without the password: counted, not guessed.
+                        stats["not_inspected"]["password-protected"] = stats["not_inspected"].get("password-protected", 0) + 1
                         continue
                     text, reason = read_text(path, kind, read_limit, tools)
                 except Exception:
@@ -292,6 +321,7 @@ def scan(cfg, salt=b""):
                     "file": shown, "kind": kind, "size": st.st_size,
                     "modified": datetime.datetime.fromtimestamp(st.st_mtime, datetime.timezone.utc).isoformat(),
                     "sha256": digest, "categories": found, "confidence": tiers,
+                    "protection": protected or "none",
                 })
             else:
                 continue
