@@ -39,7 +39,7 @@ async function workspace(command) {
     const state = seed ? freshDemo() : saved;
     if (command && (!row || command.revision !== state.revision)) {
       return Response.json(
-        { error: "This demo session changed. Reload and try again." },
+        { error: "This audit changed in another window. Reload and try again." },
         { status: 409 },
       );
     }

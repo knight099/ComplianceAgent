@@ -103,6 +103,9 @@ export const eventText = {
     "Removed 3 of 4 accesses. The payroll database did not respond.",
   "Read-only collector confirmed the approved grants were removed.":
     "Checked every system again. All 4 accesses are gone.",
+  "Request removal of the public link": "Requested removal of the public link on “Benefits contacts.xlsx”",
+  "Approve link removal": "Approved; the public link was removed",
+  "Re-scan confirmed the file is no longer public": "Re-scanned the file: no longer shared publicly",
 };
 
 export function when(time) {
@@ -115,3 +118,32 @@ export function when(time) {
       })
     : "—";
 }
+
+// Tickets ComplyOS opens in the customer's ServiceNow or Jira for findings that are not fixed
+// through ComplyOS itself; they update and close on their own when the finding is resolved.
+export function ticketFor(item) {
+  if (item.startsWith("DOC-18")) return { system: "ServiceNow", id: "INC0041207", team: "Microsoft 365 administrator" };
+  if (item.includes("encryption disabled")) return { system: "Jira", id: "SEC-142", team: "IT endpoint team" };
+  if (item.includes("evidence missing")) return { system: "Jira", id: "SEC-143", team: "IT endpoint team" };
+  return null;
+}
+
+// What the laptop data scan found on the leaver's laptop (counts only; values never leave it).
+export const laptopScan = {
+  device: "LT-07",
+  owner: "Jordan Lee",
+  file: "Downloads/payroll_export_oct.csv",
+  confirmed: [["Aadhaar numbers", 412], ["PAN numbers", 412]],
+  toReview: [["phone-like numbers", 38]],
+};
+
+// Framework controls each check supports (suggested mapping; confirm with your auditor).
+export const frameworkMap = [
+  ["SOC 2", "CC6.2", "Removal of access when people leave", ["database", "identity"]],
+  ["SOC 2", "CC6.7", "Restricting the movement of information", ["sharing", "laptops"]],
+  ["ISO 27001:2022", "A.5.18", "Access rights", ["database", "identity"]],
+  ["ISO 27001:2022", "A.8.24", "Use of cryptography", ["laptops"]],
+  ["ISO 27001:2022", "A.5.14", "Information transfer", ["sharing"]],
+  ["PCI DSS 4.0", "8.2.5", "Access for people who leave is revoked", ["identity", "database"]],
+  ["DPDP Act 2023", "s.8(5)", "Reasonable security safeguards", ["sharing", "laptops", "database"]],
+];

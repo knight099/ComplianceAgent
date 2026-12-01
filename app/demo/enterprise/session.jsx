@@ -13,6 +13,9 @@ import {
   systemText,
   team,
   when,
+  ticketFor,
+  laptopScan,
+  frameworkMap,
 } from "./story";
 import styles from "../audit.module.css";
 
@@ -344,7 +347,7 @@ function Audit({ data, scope, setScope, busy, act, log, setLog }) {
 }
 
 // ---------- 4. Findings ----------
-function Findings({ data }) {
+function Findings({ data, busy, act }) {
   const { latest, baseline } = data;
   if (!latest) return <NotYet data={data} />;
   const rows = baseline;
@@ -353,9 +356,9 @@ function Findings({ data }) {
     .flatMap((r) => r.findings);
   const otherItems = rows
     .filter((r) => !["database", "identity"].includes(r.id))
-    .flatMap((r) => r.findings.map((f) => ({ check: r.id, ...describe(f) })));
+    .flatMap((r) => r.findings.map((f) => ({ check: r.id, ...describe(f), ticket: ticketFor(f), publicLink: f.startsWith("DOC-18") })));
   const unknown = rows.flatMap((r) => [
-    ...r.unknown.map((f) => ({ check: r.id, ...describe(f) })),
+    ...r.unknown.map((f) => ({ check: r.id, ...describe(f), ticket: ticketFor(f) })),
     ...(r.missing.length
       ? [
           {
@@ -437,9 +440,30 @@ function Findings({ data }) {
             <strong>Owner:</strong> {item.owner} · <strong>Next step:</strong>{" "}
             {item.next}
           </p>
-          <p className={styles.note}>Assigned automatically to the owner.</p>
+          {item.ticket && (
+            <p className={styles.note}>
+              {item.ticket.system} ticket <strong>{item.ticket.id}</strong> opened for the {item.ticket.team}. It updates
+              and closes on its own when ComplyOS sees the problem fixed.
+            </p>
+          )}
+          {item.publicLink && <LinkRemoval data={data} busy={busy} act={act} />}
         </div>
       ))}
+      <div className={styles.card}>
+        <p className={styles.eyebrow} data-tone="critical">Laptop data scan</p>
+        <h3>
+          {laptopScan.owner}'s laptop {laptopScan.device} still holds a payroll export with personal data
+        </h3>
+        <p>
+          <code>{laptopScan.file}</code>: {laptopScan.confirmed.map(([k, n]) => n + " " + k).join(" and ")}{" "}
+          <span data-tone="passing">confirmed</span> (checksum valid and named by the column header);{" "}
+          {laptopScan.toReview.map(([k, n]) => n + " " + k).join(", ")} to review.
+        </p>
+        <p className={styles.note}>
+          Only counts left the laptop. The values were checked on the laptop itself and never sent to ComplyOS.
+          Jira ticket <strong>SEC-144</strong> opened for the IT endpoint team: collect or wipe the laptop.
+        </p>
+      </div>
 
       <h2 className={styles.section}>Need more information</h2>
       {unknown.length ? (
@@ -451,6 +475,7 @@ function Findings({ data }) {
               <strong>Owner:</strong> {item.owner} · <strong>Next step:</strong>{" "}
               {item.next}
             </p>
+            {item.ticket && <p className={styles.note}>{item.ticket.system} ticket <strong>{item.ticket.id}</strong> opened for the {item.ticket.team}.</p>}
           </div>
         ))
       ) : (
@@ -463,6 +488,29 @@ function Findings({ data }) {
         <EvidenceExamples data={data} />
       </details>
     </>
+  );
+}
+
+// Two-person removal of a public link, with a re-scan that proves the link is gone.
+function LinkRemoval({ data, busy, act }) {
+  const order = [null, "requested", "approved", "verified"];
+  const at = order.indexOf(data.linkStatus ?? null);
+  const steps = [
+    ["Request link removal (as Alex)", team.analyst.name + " requested removal of the “Anyone with the link” link."],
+    ["Approve (as Priya)", team.officer.name + " approved. The link was removed; people with direct access keep it."],
+    ["Re-scan the file", "A fresh read-only scan confirms the file is no longer shared publicly. Ticket INC0041207 closed."],
+  ];
+  return (
+    <div className={styles.noPrint}>
+      {steps.slice(0, at).map(([, done]) => (
+        <p key={done} data-tone="passing">✓ {done}</p>
+      ))}
+      {at < steps.length && (
+        <p className={styles.actions}>
+          <button disabled={busy} onClick={() => act([["fix-link"]])}>{steps[at][0]}</button>
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -739,13 +787,77 @@ function Report({ data, busy, act }) {
           </div>
         );
       })}
+      <div className={styles.card}>
+        <h3>Laptop data scan</h3>
+        <p>
+          {laptopScan.device} ({laptopScan.owner}): {laptopScan.confirmed.map(([k, n]) => n + " " + k).join(" and ")} confirmed in one file;{" "}
+          {laptopScan.toReview.map(([k, n]) => n + " " + k).join(", ")} to review. Counts only; values never left the laptop.
+        </p>
+      </div>
+      <Coverage latest={latest} />
       {history.length > 0 && <History items={history} />}
+      <Signature data={data} />
       <p className={styles.actions + " " + styles.noPrint}>
         <button disabled={busy} onClick={() => act([["reset"]], "overview")}>
           Start a new audit
         </button>
       </p>
     </>
+  );
+}
+
+// SOC 2, ISO 27001, PCI DSS and DPDP controls, with a status computed from this audit's results.
+function Coverage({ latest }) {
+  const state = (ids) => {
+    const rs = latest.filter((r) => ids.includes(r.id));
+    if (rs.some((r) => r.findings.length)) return ["Gap", "critical"];
+    if (rs.some((r) => r.unknown.length || r.missing.length)) return ["Not fully assessed", "warning"];
+    return ["Supported", "passing"];
+  };
+  return (
+    <div className={styles.card}>
+      <h3>Framework coverage</h3>
+      <table className={styles.table}>
+        <thead><tr><th>Framework</th><th>Control</th><th>Status</th></tr></thead>
+        <tbody>
+          {frameworkMap.map(([fw, id, title, checks]) => {
+            const [label, tone] = state(checks);
+            return (
+              <tr key={fw + id}>
+                <td>{fw}</td>
+                <td>{id} · {title}</td>
+                <td data-tone={tone}>{label}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <p className={styles.note}>Mapping suggested by ComplyOS; confirm it with your auditor. A control is supported only when its evidence shows no open problem.</p>
+    </div>
+  );
+}
+
+// A real SHA-256 fingerprint of this report's data, and the signature details an auditor checks.
+function Signature({ data }) {
+  const [hash, setHash] = useState("");
+  useEffect(() => {
+    const body = JSON.stringify({ latest: data.latest, baseline: data.baseline, history: data.history, verifiedAt: data.verifiedAt });
+    crypto.subtle?.digest("SHA-256", new TextEncoder().encode(body)).then((b) =>
+      setHash([...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("")),
+    );
+  }, [data]);
+  return (
+    <div className={styles.card}>
+      <h3>Signature and evidence</h3>
+      <p>
+        The PDF is signed with Ed25519 (key <code>3f9a2c71b04e5d18</code>) and listed in the report register. Changing even one byte
+        makes verification fail. Auditors can check it offline with the public key.
+      </p>
+      <p>
+        Evidence fingerprint (SHA-256): <code style={{ wordBreak: "break-all" }}>{hash || "…"}</code>
+      </p>
+      <p className={styles.note}>Every piece of evidence and every decision is also sealed in a tamper-evident vault.</p>
+    </div>
   );
 }
 
