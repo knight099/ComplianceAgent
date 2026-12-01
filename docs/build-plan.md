@@ -58,7 +58,7 @@ Status: ✅ done · 🔨 in progress · ⬜ not started
 | E1 ✅ | Snowflake connector: leavers with roles, classification with masking policies, two-person disable (SQL API, key-pair JWT) |
 | E2 ✅ | Workday and Darwinbox HR connectors |
 | E3 ✅ | Jamf and CrowdStrike laptop evidence |
-| E4 ⬜ | OpenTelemetry tracing across app, relay and monitor |
+| E4 ✅ | OpenTelemetry tracing across app, relay and monitor |
 | E5 ⬜ | Shared rate limits across replicas (PostgreSQL) |
 | E6 ⬜ | Authenticated backup encryption |
 | E7 ⬜ | Load-test scripts (k6), ready for a production-size server |

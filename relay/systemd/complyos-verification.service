@@ -8,6 +8,6 @@ Type=oneshot
 User=complyos
 WorkingDirectory=/opt/complyos
 EnvironmentFile=/etc/complyos/verification.env
-ExecStart=/usr/bin/env node relay/access-report.mjs --verify-next ${POLICY_INPUT} ${HR_INPUT} $SCOPE_INPUT $DIRECTORY_FLAG
+ExecStart=/usr/bin/env node --import ./lib/otel-register.mjs relay/access-report.mjs --verify-next ${POLICY_INPUT} ${HR_INPUT} $SCOPE_INPUT $DIRECTORY_FLAG
 NoNewPrivileges=true
 PrivateTmp=true

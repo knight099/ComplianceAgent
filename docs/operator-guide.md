@@ -848,6 +848,12 @@ Content says *what* data is in a place; protection says *how exposed* it is. Bot
 
 In the data map, each database has **Suggestions from names**. It suggests categories for columns the rules did not classify, from table and column names and types only (for example `cust_uid_no` as a possible Aadhaar column), and sorts hits that need review into *template*, *test data*, *real record* or *unclear* from their context: location, environment, match ratio and the categories of neighbouring columns. No data value is read or sent; names still pass the privacy guard. Built-in rules answer without a model. Suggestions change nothing until a person acts on them, and each run is logged as AI activity.
 
+## Tracing with OpenTelemetry
+
+Set `OTEL_EXPORTER_OTLP_ENDPOINT` (an OTLP/HTTP collector, for example `http://otel-collector:4318`) to trace the app, the collection monitor and relays. Relays and executors start tracing with `node --import ./lib/otel-register.mjs relay/…` (or `NODE_OPTIONS=--import=/opt/complyos/lib/otel-register.mjs`) and the same variable on the relay host; `OTEL_SERVICE_NAME` names each process. W3C trace context links a relay's upload to the app request that stored it, and database calls appear as child spans.
+
+Spans carry no personal data: before export, query strings and fragments are cut from URLs, SQL text and parameters, header values, user agents, user names and client or peer addresses are removed. Only methods, route paths, status codes, timings and system names remain. With the variable empty, nothing is loaded.
+
 ## Health checks and upgrades
 
 `GET /api/health` needs no sign-in. It returns `{"status":"ok","database":"ok"}` with status 200 when the app can reach PostgreSQL, and 503 otherwise. Point your load balancer or uptime monitor at it. The Docker image uses it as its container health check.
