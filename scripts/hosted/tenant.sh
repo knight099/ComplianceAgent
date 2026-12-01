@@ -55,8 +55,9 @@ case "$cmd" in
     docker image inspect "$image" >/dev/null 2>&1 || die "image $image not found; run: $0 build"
     mkdir -p "$root/tenants/$t"
     {
-      for key in POSTGRES_PASSWORD APP_DB_PASSWORD WORKER_DB_PASSWORD RELAY_TOKEN; do echo "$key=$(openssl rand -hex 32)"; done
+      for key in POSTGRES_PASSWORD APP_DB_PASSWORD WORKER_DB_PASSWORD RELAY_TOKEN COMPLYOS_SECRET_KEY; do echo "$key=$(openssl rand -hex 32)"; done
       echo "OPERATOR_PASSWORD="
+      echo "COMPLYOS_PRIVATE_NETWORK=0"
       echo "AUTH_MODE=named"
       echo "TENANT=$t"
       echo "PUBLIC_URL=https://$t.$domain"

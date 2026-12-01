@@ -4,8 +4,7 @@ import { sealSecret, openSecret, vaultConfigured, VaultError } from "../lib/cred
 import { publicHttpsOrigin } from "../lib/safe-url.mjs";
 
 const KEY = "ab".repeat(32);
-const env = { COMPLYOS_SECRET_KEY: KEY, GITHUB_OAUTH_CLIENT_ID: "gid", GITHUB_OAUTH_CLIENT_SECRET: "gsecret",
-  MICROSOFT_OAUTH_CLIENT_ID: "mid", MICROSOFT_OAUTH_CLIENT_SECRET: "msecret", OKTA_OAUTH_CLIENT_ID: "oid", OKTA_OAUTH_CLIENT_SECRET: "osecret" };
+const env = { COMPLYOS_SECRET_KEY: KEY };
 process.env.DATABASE_URL ??= "postgres://localhost/unused";
 const mc = await import("../lib/managed-connections.mjs");
 
@@ -31,77 +30,75 @@ test("only public https addresses are allowed", () => {
   assert.equal(publicHttpsOrigin("https://acme.okta.com/"), "https://acme.okta.com");
   for (const bad of ["http://acme.okta.com", "https://localhost", "https://127.0.0.1", "https://10.0.0.5", "https://192.168.1.1", "https://169.254.169.254",
     "https://db.internal", "https://printer.local", "https://u:p@acme.okta.com", "https://intranet", "https://[::1]", "not a url"])
-    assert.throws(() => publicHttpsOrigin(bad), Error, bad);
-});
-
-test("sign-in state is signed, expires and belongs to one administrator", () => {
-  const admin = { organization_id: "installation", name: "admin" };
-  const state = mc.makeState(admin, "github", { org: "acme" }, env, 1_000);
-  assert.deepEqual(mc.readState(state, admin, env, 2_000).s, { org: "acme" });
-  assert.throws(() => mc.readState(state, admin, env, 1_000 + 11 * 60000), /expired/);
-  assert.throws(() => mc.readState(state, { ...admin, name: "other" }, env, 2_000), /same administrator/);
-  assert.throws(() => mc.readState(state, { ...admin, organization_id: "acme" }, env, 2_000), /same administrator/);
-  const [body, sig] = state.split(".");
-  const forged = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(body, "base64url")), o: "acme" })).toString("base64url");
-  assert.throws(() => mc.readState(forged + "." + sig, admin, env, 2_000), /not valid/);
-  assert.throws(() => mc.readState("garbage", admin, env), /not valid/);
+    assert.throws(() => publicHttpsOrigin(bad, "URL", {}), Error, bad);
 });
 
 test("input is validated before anything is stored", () => {
-  assert.deepEqual(mc.validateInput("github", { org: "acme", token: " ghp_abcdefgh " }, "token"), { settings: { org: "acme" }, secrets: { token: "ghp_abcdefgh" } });
-  assert.throws(() => mc.validateInput("github", { org: "-bad", token: "x" }, "token"), /Organization name/);
-  assert.throws(() => mc.validateInput("github", { org: "acme" }, "token"), /Personal access token/);
-  assert.throws(() => mc.validateInput("okta", { url: "http://acme.okta.com", token: "t" }, "token"), /https/);
-  assert.throws(() => mc.validateInput("okta", { url: "https://10.1.1.1", token: "t" }, "token"), /public/);
-  assert.throws(() => mc.validateInput("workday", { reportUrl: "https://wd.example.com/r" }, "token"), /password or a bearer token/);
-  assert.throws(() => mc.validateInput("workday", { reportUrl: "https://wd.example.com/r", password: "pw" }, "token"), /Integration user/);
-  assert.deepEqual(mc.validateInput("entra", { tenant: "contoso.onmicrosoft.com" }, "oauth").settings, { tenant: "contoso.onmicrosoft.com" });
-  assert.throws(() => mc.validateInput("nope", {}, "token"), /Unknown system/);
+  assert.deepEqual(mc.validateInput("github", { org: "acme", token: " ghp_abcdefgh " }, env), { settings: { org: "acme" }, secrets: { token: "ghp_abcdefgh" } });
+  assert.throws(() => mc.validateInput("github", { org: "-bad", token: "x" }, env), /Organization name/);
+  assert.throws(() => mc.validateInput("github", { org: "acme" }, env), /Token is required/);
+  assert.throws(() => mc.validateInput("okta", { url: "http://acme.okta.com", token: "t" }, env), /https/);
+  assert.throws(() => mc.validateInput("okta", { url: "https://10.1.1.1", token: "t" }, env), /private address/);
+  assert.throws(() => mc.validateInput("workday", { reportUrl: "https://wd.example.com/r", user: "ISU" }, env), /password is required/);
+  assert.throws(() => mc.validateInput("zoho-people", { region: "xx", clientId: "a", clientSecret: "b", code: "c" }, env), /Zoho region/);
+  assert.throws(() => mc.validateInput("nope", {}, env), /Unknown system/);
+  // Databases: host, port, name, user; private hosts only when the server is inside the customer's network.
+  const db = { name: "payroll", host: "db.example.com", port: "5432", database: "payroll", user: "complyos", password: "pw-123456" };
+  assert.deepEqual(mc.validateInput("postgres", db, env).settings, { name: "payroll", host: "db.example.com", port: "5432", database: "payroll", user: "complyos" });
+  assert.throws(() => mc.validateInput("postgres", { ...db, host: "10.0.0.8" }, env), /private address/);
+  assert.equal(mc.validateInput("postgres", { ...db, host: "10.0.0.8" }, { ...env, COMPLYOS_PRIVATE_NETWORK: "1" }).settings.host, "10.0.0.8");
+  assert.throws(() => mc.validateInput("mysql", { ...db, port: "99999" }, env), /Port/);
+  assert.throws(() => mc.validateInput("postgres", { ...db, tls: "none" }, env), /must use encryption/);
+  assert.throws(() => mc.validateInput("mysql", { ...db, user: "x' OR 1" }, env), /Read-only user/);
 });
 
-test("sign-in addresses point at the provider and carry the state", () => {
-  const redirect = "https://complyos.example.com/api/v1/connections/oauth/callback";
-  const gh = new URL(mc.authorizeUrl("github", { org: "acme" }, "S", redirect, env));
-  assert.equal(gh.origin + gh.pathname, "https://github.com/login/oauth/authorize");
-  assert.equal(gh.searchParams.get("state"), "S");
-  assert.equal(gh.searchParams.get("client_id"), "gid");
-  assert.equal(gh.searchParams.get("redirect_uri"), redirect);
-  const ms = new URL(mc.authorizeUrl("entra", { tenant: "contoso.onmicrosoft.com" }, "S", redirect, env));
-  assert.equal(ms.pathname, "/contoso.onmicrosoft.com/oauth2/v2.0/authorize");
-  assert.match(ms.searchParams.get("scope"), /User\.Read\.All/);
-  const ok = new URL(mc.authorizeUrl("okta", { url: "https://acme.okta.com" }, "S", redirect, env));
-  assert.equal(ok.origin + ok.pathname, "https://acme.okta.com/oauth2/v1/authorize");
-  assert.throws(() => mc.authorizeUrl("github", {}, "S", redirect, { COMPLYOS_SECRET_KEY: KEY }), /not set up/);
-  assert.equal(mc.oauthAvailable("github", env), true);
-  assert.equal(mc.oauthAvailable("github", { ...env, GITHUB_OAUTH_CLIENT_SECRET: "" }), false);
-  assert.equal(mc.oauthAvailable("workday", env), false);
+test("every system explains where to create the credential and what is read", () => {
+  const c = mc.catalog(env);
+  for (const [id, s] of Object.entries(c.systems)) {
+    assert.ok(s.reads, id + " says what it reads");
+    assert.ok(s.steps?.length || s.login, id + " has setup steps");
+    assert.ok(s.secrets.length, id + " asks for a credential");
+  }
+  assert.equal(c.systems.github.mapping, "GitHub login");
+  assert.equal(c.systems.postgres.kind, "database");
+  assert.equal(c.privateNetwork, false);
+  assert.ok(!JSON.stringify(c).includes(KEY));
+  assert.deepEqual(mc.catalog({ COMPLYOS_EGRESS_IPS: "203.0.113.10, 203.0.113.11" }).egress, ["203.0.113.10", "203.0.113.11"]);
 });
 
-const reply = (body, status = 200) => async (url, init) => ({ ok: status < 400, status, json: async () => body, calls: [url, init] });
+const reply = (body, status = 200) => async () => ({ ok: status < 400, status, json: async () => body });
 
-test("a sign-in code becomes a stored grant: the refresh token where there is one", async () => {
-  const seen = [];
-  const send = async (url, init) => { seen.push([String(url), String(init.body)]); return { ok: true, status: 200, json: async () => ({ access_token: "AT", refresh_token: "RT" }) }; };
-  assert.deepEqual(await mc.exchangeCode("entra", { tenant: "t.example" }, "CODE", "https://x/cb", env, send), { refreshToken: "RT" });
-  assert.match(seen[0][0], /login\.microsoftonline\.com\/t\.example\/oauth2\/v2\.0\/token/);
-  assert.match(seen[0][1], /code=CODE/);
-  const gh = async () => ({ ok: true, status: 200, json: async () => ({ access_token: "gho_token" }) });
-  assert.deepEqual(await mc.exchangeCode("github", { org: "a" }, "C", "https://x/cb", env, gh), { accessToken: "gho_token" });
-  await assert.rejects(mc.exchangeCode("github", { org: "a" }, "C", "https://x/cb", env, reply({ error: "bad_verification_code" }, 200)), /bad_verification_code/);
+test("Zoho's short-lived code is exchanged once; only the long-lived grant is kept", async () => {
+  let call;
+  const send = async (url, init) => { call = [String(url), String(init.body)]; return { ok: true, status: 200, json: async () => ({ refresh_token: "RT", access_token: "AT" }) }; };
+  const out = await mc.prepareSecret("zoho-people", { region: "in" }, { clientId: "cid", clientSecret: "cs", code: "1000.abc" }, send);
+  assert.deepEqual(out, { clientId: "cid", clientSecret: "cs", refreshToken: "RT" });
+  assert.equal(call[0], "https://accounts.zoho.in/oauth/v2/token");
+  assert.match(call[1], /grant_type=authorization_code&code=1000\.abc/);
+  await assert.rejects(mc.prepareSecret("zoho-people", { region: "in" }, { clientId: "c", clientSecret: "s", code: "old" }, reply({ error: "invalid_code" }, 200)), /10 minutes/);
+  assert.deepEqual(await mc.prepareSecret("github", {}, { token: "t" }), { token: "t" });
 });
 
-test("the access token comes from the stored credential, refreshing and rotating when needed", async () => {
-  assert.deepEqual(await mc.accessToken("github", "token", { org: "a" }, { token: "ghp_pat" }, env), { token: "ghp_pat" });
-  assert.deepEqual(await mc.accessToken("github", "oauth", { org: "a" }, { accessToken: "gho_tok" }, env), { token: "gho_tok" });
-  const rotating = reply({ access_token: "fresh", refresh_token: "RT2" });
-  assert.deepEqual(await mc.accessToken("entra", "oauth", { tenant: "t.example" }, { refreshToken: "RT1" }, env, rotating), { token: "fresh", secret: { refreshToken: "RT2" } });
-  const same = reply({ access_token: "fresh", refresh_token: "RT1" });
-  assert.deepEqual(await mc.accessToken("okta", "oauth", { url: "https://acme.okta.com" }, { refreshToken: "RT1" }, env, same), { token: "fresh", secret: undefined });
+test("Microsoft app credentials: client credentials, with a plain reason when they are wrong", async () => {
   let form;
   const cc = async (url, init) => { form = String(init.body); return { ok: true, status: 200, json: async () => ({ access_token: "app" }) }; };
-  assert.deepEqual(await mc.accessToken("m365", "token", { tenant: "t.example", clientId: "cid-12345" }, { clientSecret: "shh-secret" }, env, cc), { token: "app" });
+  assert.equal(await mc.accessToken("m365", { tenant: "t.example", clientId: "cid-12345" }, { clientSecret: "shh-secret" }, cc), "app");
   assert.match(form, /grant_type=client_credentials/);
   assert.match(form, /scope=https%3A%2F%2Fgraph\.microsoft\.com%2F\.default/);
+  await assert.rejects(mc.accessToken("entra", { tenant: "t", clientId: "c" }, { clientSecret: "x" }, reply({ error: "invalid_client", error_description: "AADSTS7000215: Invalid client secret" }, 401)), /client secret is wrong or expired/);
+  assert.equal(await mc.accessToken("github", {}, { token: "ghp_pat" }), "ghp_pat");
+});
+
+test("host names are resolved and refused when they point inside a network", async () => {
+  const { assertReachableHost, privateAddress } = await import("../lib/safe-url.mjs");
+  const dns = (ip) => async () => [{ address: ip, family: ip.includes(":") ? 6 : 4 }];
+  assert.equal(await assertReachableHost("db.example.com", "Host", {}, dns("203.0.114.5")), "db.example.com");
+  await assert.rejects(assertReachableHost("localtest.me", "Host", {}, dns("127.0.0.1")), /private address/);
+  await assert.rejects(assertReachableHost("internal-api.corp.example", "Host", {}, dns("10.2.3.4")), /use a relay/);
+  await assert.rejects(assertReachableHost("v6.example", "Host", {}, dns("fd00::1")), /private address/);
+  assert.equal(await assertReachableHost("internal-api.corp.example", "Host", { COMPLYOS_PRIVATE_NETWORK: "1" }, dns("10.2.3.4")), "internal-api.corp.example");
+  for (const ip of ["198.18.0.1", "100.64.0.1", "224.0.0.1", "::ffff:127.0.0.1", "fe80::1"]) assert.ok(privateAddress(ip), ip);
+  assert.equal(privateAddress("8.8.8.8"), false);
 });
 
 test("error messages never carry the stored credential", () => {
@@ -109,12 +106,3 @@ test("error messages never carry the stored credential", () => {
   assert.equal(mc.hide("x".repeat(900), []).length, 400);
 });
 
-test("the catalog tells the page what to ask for without exposing any secret", () => {
-  const c = mc.catalog(env);
-  assert.equal(c.github.oauth, true);
-  assert.equal(c.workday.oauth, false);
-  assert.equal(c.github.mapping, "GitHub login");
-  assert.equal(c.entra.kind, "leaver");
-  assert.equal(c["zoho-people"].kind, "hr");
-  for (const text of [env.GITHUB_OAUTH_CLIENT_SECRET, env.MICROSOFT_OAUTH_CLIENT_SECRET, env.COMPLYOS_SECRET_KEY]) assert.ok(!JSON.stringify(c).includes(text));
-});

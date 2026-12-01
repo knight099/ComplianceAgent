@@ -8,13 +8,15 @@ export default function Page() {
   return (
     <main>
       <h1>Integrations</h1>
-      <p>Connect systems, enroll relays and laptops, and check that each one is still reporting.</p>
+      <p>Connect your systems and laptops. Everything is read-only, and each connection shows whether it is still reporting.</p>
       {error && <p role="alert">{error}</p>}
       <CollectionHealth runs={runs} />
       <DirectConnections />
-      <h2>Relays and laptops</h2>
-      <p>Private databases, and systems that must keep their credentials inside your network, use a relay you run yourself.</p>
-      <Connections />
+      <details>
+        <summary>Advanced: relay credentials and single laptops</summary>
+        <p>Manage the relays you downloaded, enroll one laptop by hand, or connect a system through a relay so its credentials stay inside your network.</p>
+        <Connections />
+      </details>
     </main>
   );
 }

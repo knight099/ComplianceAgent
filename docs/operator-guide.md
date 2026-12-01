@@ -204,22 +204,35 @@ With SCIM, approval rights come from your identity provider's roles. You cannot 
 
 **Connect a system.** Choose PostgreSQL, GitHub, AWS, Entra ID or Microsoft 365 and enter its identifier: source name, organization, account ID or tenant. ComplyOS creates a read-only relay credential bound to that system and, if you ask, a separate executor credential for approved removals. It shows the exact settings, command and provider permissions to use on the relay host. Each credential is shown once. The table shows each connected system with its relays, executors and last collection.
 
-**Connect systems directly (Integrations page).** For SaaS systems you do not need a relay. ComplyOS stores the credential encrypted and runs the same read-only check itself every six hours, and on **Run now**. The page walks through two steps:
+**Connect systems (Integrations page).** The page opens with a checklist: HR, identity and code, Microsoft 365, databases, laptops. Pick a system: the page shows what ComplyOS reads, the steps to create a read-only credential in that system's own console, and the fields to fill in. **Connect and run the first check** saves it and runs the check at once, so you see straight away whether it works (and why not, in plain words: for example "the client secret is wrong or expired"). After that it runs every six hours, and on **Check now**.
 
-1. **Connect your HR system** (Zoho People, Workday or Darwinbox). ComplyOS reads who has left from it. Paste the HR credentials; these systems do not offer a sign-in screen for this.
-2. **Connect a SaaS system.** GitHub, Microsoft Entra ID, Okta and Microsoft 365 sharing. Use **Sign in to connect**, or paste a token (GitHub personal access token with `read:org`, an Okta API token, or for Microsoft an app registration's client ID and secret).
+| System | What you paste |
+| --- | --- |
+| Zoho People | Client ID, client secret and a generated code from the Zoho API console (Self Client, scope `ZOHOPEOPLE.forms.READ`); ComplyOS exchanges the code once for a long-lived grant |
+| Workday | The JSON link of a custom report, and an Integration System User and password |
+| Darwinbox | API address, API key, dataset key, user and password |
+| GitHub | Organization name and a fine-grained token with Organization → Members: Read-only |
+| Entra ID, Microsoft 365 | Tenant ID, application (client) ID and client secret of an app registration with application permissions (`User.Read.All`; `Sites.Read.All` and `Files.Read.All`), admin-consented. One app can serve both |
+| Okta | Okta address and an API token created by a Read-only Administrator |
+| PostgreSQL, MySQL, SQL Server | Host, port, database name, read-only user and password (the page shows the SQL to create the login) |
 
-For GitHub, add the employee-to-login mapping on the connection row; people without a mapping show as unknown. Entra and Okta match people by employee ID.
+For GitHub, MySQL and SQL Server, add the employee-to-account match on the connection row; people without a match show as unknown. Entra and Okta match people by employee ID.
+
+**Databases inside your network.** When you choose a database, pick how ComplyOS reaches it:
+
+- **Directly**: the database accepts connections from ComplyOS. On the hosted service only public addresses are allowed (allow the addresses shown on the page through the database firewall), and encryption is required. A self-hosted server inside your network (`COMPLYOS_PRIVATE_NETWORK=1`, set by `./setup.sh`) can reach internal addresses.
+- **Through a relay**: fill in host, port, database and user, and download the relay. It is a small Docker package pre-set for that database and your account. On any Linux server with Docker that can reach the database, put the password (or a reference to your own vault such as `aws-sm:prod/complyos#password`) in `relay.env` and run `docker compose up -d`. The password never leaves your network, and the relay only connects out over HTTPS.
+
+**Deploy the laptop agent.** Create an installer (Windows, Mac or both, valid for up to a year, optionally limited to a number of laptops). You download one script per platform with a deployment key for your account inside. IT pushes it with the device management it already uses: Microsoft Intune (platform script, run as SYSTEM, 64-bit), ManageEngine Endpoint Central (custom script, run as System), Jamf Pro, Kandji or Mosyle (script run as root). On first run each laptop enrolls itself and gets its own key; it then reports disk encryption and local administrators every hour. The Mac agent needs no Python. **Stop new enrollments** blocks the installer without affecting laptops already enrolled. To uninstall, run the script with `-Uninstall` (Windows) or `uninstall` (Mac).
 
 Set up once on the server:
 
-- `COMPLYOS_SECRET_KEY` (64 hex characters, `openssl rand -hex 32`) encrypts the stored credentials with AES-256-GCM. `./setup.sh` creates it. **Back it up with the database; without it stored connections cannot be opened.** The key never goes in the database.
-- For the **Sign in** buttons, register an OAuth app with each provider and set its redirect URL to `PUBLIC_URL/api/v1/connections/oauth/callback`, then set `GITHUB_OAUTH_CLIENT_ID/SECRET`, `MICROSOFT_OAUTH_CLIENT_ID/SECRET` and `OKTA_OAUTH_CLIENT_ID/SECRET`. Without them the page offers tokens only.
+- `COMPLYOS_SECRET_KEY` (64 hex characters, `openssl rand -hex 32`) encrypts the stored credentials with AES-256-GCM. `./setup.sh` and the hosted tenant script create it, one per customer. **Back it up with the database; without it stored connections cannot be opened.** The key never goes in the database.
+- `COMPLYOS_EGRESS_IPS`: this server's outbound addresses, shown to customers to allow through firewalls.
 
-What this changes: a relay never sends your credentials to ComplyOS; a direct connection does, and keeps them encrypted. Use a relay for private databases, or for any system whose credentials must stay inside your network. A connection whose check reports a read failure (expired token, missing permission) shows **Failing** with the reason and retries within the hour. The check runs inside the application process; several replicas share the work through a database lock. Only administrators can create, run or remove connections, and each change is recorded in the settings history.
+What this changes: a relay never sends your credentials to ComplyOS; a direct connection does, and keeps them encrypted. Use a relay for private databases, or for any system whose credentials must stay inside your network. Every address a direct connection reaches is resolved and checked first, so a name that points at a private address is refused unless the server runs inside your network. A connection whose check reports a read failure (expired token, missing permission) shows **Needs attention** with the reason and retries within the hour. The check runs inside the application process; several replicas share the work through a database lock. Only administrators can create, run or remove connections, and each change is recorded in the settings history.
 
-
-**Enroll a laptop.** Enter the laptop name, optionally the owner's employee ID and folders to scan, and download the enrollment file for IT. The laptop's results then appear on its owner's page in People. Laptop names are per organization. **Revoke** a lost, stolen or returned laptop, and its uploads are refused at once.
+**Enroll a single laptop (advanced).** Enter the laptop name, optionally the owner's employee ID and folders to scan, and download the enrollment file for IT. The laptop's results then appear on its owner's page in People. Laptop names are per organization. **Revoke** a lost, stolen or returned laptop, and its uploads are refused at once.
 
 **Settings history** records every change: who invited, connected, revoked or enrolled what, and when.
 

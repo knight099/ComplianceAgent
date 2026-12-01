@@ -51,6 +51,8 @@ fi
 if ! grep -q '^COMPLYOS_SECRET_KEY=.' .env; then
   (umask 077; echo "COMPLYOS_SECRET_KEY=$(openssl rand -hex 32)" >> .env)
 fi
+# A self-hosted server runs inside the customer's network, so it may reach internal databases.
+grep -q '^COMPLYOS_PRIVATE_NETWORK=' .env || echo "COMPLYOS_PRIVATE_NETWORK=1" >> .env
 # The demo flag is per run, not stored.
 if [ "$mode" = demo ]; then export COMPLYOS_MOCK_DEMO=1; else export COMPLYOS_MOCK_DEMO=0; fi
 

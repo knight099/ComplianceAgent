@@ -4,7 +4,7 @@
 CREATE TABLE IF NOT EXISTS managed_connections (
   organization_id text NOT NULL REFERENCES organizations(id),
   id uuid NOT NULL DEFAULT gen_random_uuid(),
-  provider text NOT NULL CHECK (provider IN ('github','entra','okta','m365','zoho-people','workday','darwinbox')),
+  provider text NOT NULL CHECK (provider IN ('github','entra','okta','m365','zoho-people','workday','darwinbox','postgres','mysql','sqlserver')),
   source text NOT NULL CHECK (source ~ '^[A-Za-z0-9_.:@-]{1,160}$'),
   label text NOT NULL CHECK (length(label) BETWEEN 1 AND 160),
   auth text NOT NULL CHECK (auth IN ('oauth','token')),
