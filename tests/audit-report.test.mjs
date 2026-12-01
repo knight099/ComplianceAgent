@@ -90,3 +90,10 @@ test("protection is shown beside each sensitive location", () => {
   const text = renderAuditPdf(d, { organization: "o", generatedBy: "a", reportId: "r-4", keyId: "k1", classifications }).pdf.toString("latin1");
   for (const s of ["S3 bucket protection", "hr-exports", "NOT fully blocked", "in clear:", "NOT encrypted", "Password-"]) assert.ok(text.includes(s), s);
 });
+
+test("breach register and impact estimate in the report", () => {
+  const impact = { systems: [{ system: "payroll-db", kind: "database", observedAt: "2026-11-30T00:00:00Z", rows: { estimate: 10000, low: 10000, high: 10000, exact: true }, otherCopies: [{}] }], notCollected: [] };
+  const breaches = [{ title: "Payroll export emailed", discovered_at: "2026-11-27T00:00:00Z", deadline: "2026-11-30T00:00:00Z", board: "overdue", systems: ["payroll-db"] }];
+  const text = renderAuditPdf(data, { organization: "o", generatedBy: "a", reportId: "r-5", keyId: "k1", impact, breaches }).pdf.toString("latin1");
+  for (const s of ["Breach impact estimate", "Personal data breaches", "overdue", "Payroll export emailed"]) assert.ok(text.includes(s), s);
+});

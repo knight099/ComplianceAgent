@@ -13,6 +13,7 @@ import PublicFiles from "../public-files";
 import DataMap from "../data-map";
 import { AccessOnDate } from "../access-history";
 import OAuthApps from "../oauth-apps";
+import Breaches from "../breaches";
 export default function Page() {
   const [runs, setRuns] = useState(null),
     [error, setError] = useState("");
@@ -41,6 +42,7 @@ export default function Page() {
       <div id="access-history"><AccessOnDate /></div>
       <PublicFiles />
       <div id="apps"><OAuthApps /></div>
+      <div id="breaches"><Breaches /></div>
       <DeviceScans />
       <div id="alerts"><CollectionAlerts runs={runs} /></div>
       <div id="health"><CollectionHealth runs={runs} /></div>

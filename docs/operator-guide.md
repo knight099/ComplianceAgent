@@ -278,6 +278,23 @@ To prove the scanner finds what it should, plant a test value in a known place a
 
 Analysts and admins record canaries (`POST /api/v1/coverage`); team members only for their team's systems.
 
+## DPDP Rules 2025: safeguards and breaches
+
+The DPDP framework (Reports → Framework coverage) now maps the Rules notified in November 2025 alongside the Act. Confirm the legal mapping with counsel before relying on it.
+
+| Rule | What ComplyOS checks |
+| --- | --- |
+| 6(1)(a) encryption, masking | Sensitive production columns in clear, S3 buckets without default encryption, unencrypted laptops |
+| 6(1)(b) access control | Leaver and database access checks; two-person approval for removals |
+| 6(1)(c) logs and monitoring | Coverage (every known system reporting), activity log, evidence vault |
+| 6(1)(d) backups, continued processing | Not checked by ComplyOS; attach your own backup and restore evidence |
+| 6(1)(e) one-year retention | Gap if any retention period is shorter than 365 days |
+| 7 breach intimation | Breach register: the Board's detailed report within 72 hours of discovery |
+
+### Breach register
+
+Operations → Personal data breaches. Record the breach with its discovery time and the affected systems. ComplyOS shows the 72-hour deadline for the Board's report, marks it overdue once passed, and records when the Board and the affected people were told (ComplyOS does not send notices). Each breach shows an **impact estimate** from evidence already collected: rows with confirmed identifiers in production tables (with the 95% interval, rows not people), distinct identifiers on laptops, and public files with personal data. Systems with no evidence are named as unknown. The same estimate for every system, and the register, are in the signed audit report. Analysts and admins use the register (`GET/POST /api/v1/breaches`).
+
 ## Run an audit end to end
 
 **Audit** in the sidebar (`/audit`) follows the same six steps as the guided demo, using your real data:

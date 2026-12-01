@@ -40,6 +40,7 @@ export default function FrameworksPanel() {
         ))}
       </p>
       <p><strong>{f.name}</strong> {f.version} · {f.summary.supported} supported · {f.summary.gaps} with gaps · {f.summary.notAssessed} not assessed{f.builtIn ? "" : " · uploaded by " + f.uploaded_by}</p>
+      {f.note && <p><small>{f.note}</small></p>}
       <table>
         <thead><tr><th>Control</th><th>Status</th><th>Evidence</th></tr></thead>
         <tbody>
