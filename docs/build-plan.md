@@ -47,7 +47,7 @@ Status: ✅ done · 🔨 in progress · ⬜ not started
 | D1 ✅ | MySQL connector: grants, classification, two-person removal, re-check |
 | D2 ✅ | SQL Server connector (same scope) |
 | D3 ✅ | Okta connector: leavers, groups and apps, suspension (reversible) with session clearing |
-| D4 ⬜ | On-premises Active Directory connector (LDAP): leavers, groups, disabling accounts |
+| D4 ✅ | On-premises Active Directory connector (LDAP): leavers, groups, disabling accounts |
 | D5 ⬜ | AI investigator across all systems, using the access history (B1) |
 | D6 ⬜ | AI on metadata only: suggest classifications from column and table names; sort medium-confidence hits into template, test data or real record, using redacted context only |
 

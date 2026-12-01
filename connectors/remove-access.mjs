@@ -182,9 +182,16 @@ async function okta(work, creds, send) {
   return suspendOktaUser(work, { url: creds.oktaUrl, token: creds.token }, send);
 }
 
+// Active Directory: creds.directory is an LDAP directory bound as the executor's account.
+async function ad(work, creds) {
+  if (!creds.directory) throw Error("Configure AD_URL, AD_EXECUTOR_BIND_DN and AD_EXECUTOR_PASSWORD");
+  const { disableAdAccount } = await import("./ad/index.mjs");
+  return disableAdAccount(work.account, { baseDn: creds.baseDn }, creds.directory);
+}
+
 const handlers = {
   "m365.remove_anyone_links": m365, "github.remove_member": github, "aws.disable_credentials": aws, "entra.disable_account": entra,
-  "mysql.lock_account": mysql, "sqlserver.disable_login": sqlserver, "okta.suspend_user": okta };
+  "mysql.lock_account": mysql, "sqlserver.disable_login": sqlserver, "okta.suspend_user": okta, "ad.disable_account": ad };
 
 export async function executeRemoval(work, creds, { send = fetch, run } = {}) {
   const handler = handlers[work.action];

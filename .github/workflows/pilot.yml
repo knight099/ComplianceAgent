@@ -80,7 +80,7 @@ jobs:
         image: mcr.microsoft.com/mssql/server:2022-latest
         env:
           ACCEPT_EULA: "Y"
-          MSSQL_SA_PASSWORD: Disposable-Ci-Pw-1
+          MSSQL_SA_PASSWORD: Disposable-Ci-Pw-1  # gitleaks:allow (disposable CI container password)
         ports: ['1433:1433']
         options: >-
           --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P Disposable-Ci-Pw-1 -Q 'SELECT 1' || exit 1"

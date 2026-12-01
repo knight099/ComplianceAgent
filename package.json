@@ -25,6 +25,7 @@
     "@types/react": "^19.3.0",
     "csv-parse": "^7.0.3",
     "jose": "^6.2.18",
+    "ldapts": "^9.3.6",
     "lucide-react": "^1.80.0",
     "mssql": "^11.0.3",
     "mysql2": "^3.26.0",

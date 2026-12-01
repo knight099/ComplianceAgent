@@ -467,6 +467,18 @@ Leavers are matched by the HR employee ID in `profile.employeeNumber` (set `OKTA
 
 **Removal**, after two-person approval, suspends the user (reversible with unsuspend) and clears their sessions and OAuth tokens. The executor token needs `okta.users.manage`. Nothing is deleted.
 
+## Check on-premises Active Directory for people who have left
+
+```sh
+AD_URL=ldaps://dc1.corp.example.com AD_SOURCE=ad:corp.example.com AD_BASE_DN="DC=corp,DC=example,DC=com" \
+AD_BIND_DN="CN=complyos,OU=Service,DC=corp,DC=example,DC=com" AD_BIND_PASSWORD=vault:secret/complyos/ad#password \
+  node relay/ad-access.mjs /secure/hr.csv /secure/hr-scope.json --upload
+```
+
+Accounts are matched by the HR employee ID in `employeeID` (`AD_EMPLOYEE_ATTRIBUTE` to change it). An enabled, unexpired account is retained access; its paths list every group it belongs to, including nested groups, with privileged groups (Domain Admins, Enterprise Admins, Administrators, operators) first. A normal domain user can read this; the connection is LDAPS (or StartTLS on `ldap://`) with the certificate verified (`AD_CA_FILE` for an internal CA).
+
+**Removal** after two-person approval sets the *account disabled* bit in `userAccountControl`. Nothing is deleted or moved and group memberships stay, so the account can be re-enabled. Kerberos tickets already issued stay valid until they expire (10 hours by default). Delegate the executor account only *Write userAccountControl* on the user OUs.
+
 ## Check Entra ID accounts for people who have left
 
 With a Microsoft Graph token that has `User.Read.All`, run:

@@ -7,6 +7,7 @@
 //   M365_ACCESS_TOKEN=<Files.ReadWrite.All token>             (m365 sources)
 //   MYSQL_EXECUTOR_URL=mysql://executor:...@db:3306/  (mysql sources; CREATE USER and CONNECTION_ADMIN only)
 //   OKTA_ORG_URL=https://acme.okta.com OKTA_API_TOKEN=<okta.users.manage>   (okta sources)
+//   AD_URL=ldaps://dc1 AD_BASE_DN=DC=corp,DC=example,DC=com AD_EXECUTOR_BIND_DN=... AD_EXECUTOR_PASSWORD=...  (ad sources; write userAccountControl only)
 //   SQLSERVER_EXECUTOR_URL=sqlserver://executor:...@db:1433/master  (sqlserver sources; ALTER ANY LOGIN, ALTER ANY CONNECTION)
 //   AWS profile with iam:UpdateAccessKey, iam:DeleteLoginProfile, iam:ListAccessKeys, iam:Update/ListServiceSpecificCredential(s),
 //   iam:Update/ListSSHPublicKey(s), iam:Update/ListSigningCertificate(s), iam:PutUserPolicy  (aws sources)
@@ -22,7 +23,7 @@ import { promisify } from "node:util";
 import { executeRemoval } from "../connectors/remove-access.mjs";
 import { resolveEnvSecrets } from "../lib/secrets.mjs";
 // Settings may hold references to the customer's secret store (aws-sm:, azure-kv:, vault:, local: …); read them here, on the relay.
-await resolveEnvSecrets(["EXECUTOR_TOKEN", "GITHUB_TOKEN", "ENTRA_ACCESS_TOKEN", "M365_ACCESS_TOKEN", "MYSQL_EXECUTOR_URL", "RECHECK_MYSQL_URL", "SQLSERVER_EXECUTOR_URL", "RECHECK_SQLSERVER_URL", "OKTA_API_TOKEN", "RECHECK_OKTA_API_TOKEN"]);
+await resolveEnvSecrets(["EXECUTOR_TOKEN", "GITHUB_TOKEN", "ENTRA_ACCESS_TOKEN", "M365_ACCESS_TOKEN", "MYSQL_EXECUTOR_URL", "RECHECK_MYSQL_URL", "SQLSERVER_EXECUTOR_URL", "RECHECK_SQLSERVER_URL", "OKTA_API_TOKEN", "RECHECK_OKTA_API_TOKEN", "AD_EXECUTOR_PASSWORD", "RECHECK_AD_BIND_PASSWORD"]);
 
 const exec = promisify(execFile);
 const control = new URL(process.env.CONTROL_URL);
@@ -43,6 +44,8 @@ function recheck() {
     AWS_PROFILE: process.env.RECHECK_AWS_PROFILE,
     M365_ACCESS_TOKEN: process.env.RECHECK_M365_ACCESS_TOKEN, M365_TENANT: process.env.M365_TENANT,
     MYSQL_URL: process.env.RECHECK_MYSQL_URL, MYSQL_SOURCE: process.env.MYSQL_SOURCE,
+    AD_URL: process.env.AD_URL, AD_BASE_DN: process.env.AD_BASE_DN, AD_SOURCE: process.env.AD_SOURCE,
+    AD_BIND_DN: process.env.RECHECK_AD_BIND_DN, AD_BIND_PASSWORD: process.env.RECHECK_AD_BIND_PASSWORD,
     OKTA_ORG_URL: process.env.OKTA_ORG_URL, OKTA_API_TOKEN: process.env.RECHECK_OKTA_API_TOKEN,
     SQLSERVER_URL: process.env.RECHECK_SQLSERVER_URL, SQLSERVER_SOURCE: process.env.SQLSERVER_SOURCE,
   };
@@ -91,6 +94,14 @@ async function once() {
         detail = await executeRemoval(work, { sqlserver: db.query }, { run });
       } finally {
         await db.end();
+      }
+    } else if (work.system === "ad") {
+      const { adDirectory } = await import("../connectors/ad/connect.mjs");
+      const directory = await adDirectory(process.env.AD_URL, process.env.AD_EXECUTOR_BIND_DN, process.env.AD_EXECUTOR_PASSWORD);
+      try {
+        detail = await executeRemoval(work, { directory, baseDn: process.env.AD_BASE_DN }, { run });
+      } finally {
+        await directory.end();
       }
     } else detail = await executeRemoval(work, { token, oktaUrl: process.env.OKTA_ORG_URL }, { run });
   } catch (e) {

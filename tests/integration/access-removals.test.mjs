@@ -219,3 +219,17 @@ test("Okta users go through the same two-person removal and verification", async
   await completeRemoval(executor, { id, outcome: "executed" });
   assert.deepEqual(await upload(ok("NO_ACCESS", new Date(Date.now() + 1000).toISOString())), { verified: 1, reopened: 0 });
 });
+
+test("Active Directory accounts go through the same two-person removal and verification", async () => {
+  const executor = { name: "ad-exec", organization_id: org, source: "ad:corp.example.com" };
+  const r = (decision, observedAt) => ({
+    format: "complyos.leaver-access/v1", system: "ad", source: "ad:corp.example.com", observedAt, coverage: { accounts: true, groups: true }, errors: [],
+    results: [{ employeeId: "E12", account: "asha", decision, ...(decision === "ACCESS_RETAINED" ? { paths: ["Account is enabled and can sign in to the domain"] } : {}) }],
+  });
+  await upload(r("ACCESS_RETAINED", new Date().toISOString()));
+  const { id } = await proposeRemoval({ name: "alice", organization_id: org }, { employee: "E12", system: "ad", source: "ad:corp.example.com" });
+  await decideRemoval({ name: "bob", organization_id: org }, { id, decision: "approve" });
+  assert.equal((await leaseRemoval(executor)).action, "ad.disable_account");
+  await completeRemoval(executor, { id, outcome: "executed" });
+  assert.deepEqual(await upload(r("NO_ACCESS", new Date(Date.now() + 1000).toISOString())), { verified: 1, reopened: 0 });
+});
