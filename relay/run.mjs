@@ -3,6 +3,9 @@ import { readHrInput } from "../connectors/hr/input.mjs";
 import { collectDirectoryMatches } from "../connectors/entra/index.mjs";
 import { postgresConnector } from "../connectors/postgres/index.mjs";
 import { openOutbox } from "./outbox.mjs";
+import { resolveEnvSecrets } from "../lib/secrets.mjs";
+// Settings may hold references to the customer's secret store (aws-sm:, azure-kv:, vault:, local: …); read them here, on the relay.
+await resolveEnvSecrets(["SOURCE_DATABASE_URL", "RELAY_TOKEN", "ENTRA_ACCESS_TOKEN"]);
 const endpoint = new URL(process.env.CONTROL_URL);
 if (
   endpoint.protocol !== "https:" &&

@@ -5,6 +5,9 @@ import { readFile } from "node:fs/promises";
 import { readHrInput } from "../connectors/hr/input.mjs";
 import { collectDirectoryMatches } from "../connectors/entra/index.mjs";
 import { buildAccessReport } from "../lib/access-report.mjs";
+import { resolveEnvSecrets } from "../lib/secrets.mjs";
+// Settings may hold references to the customer's secret store (aws-sm:, azure-kv:, vault:, local: …); read them here, on the relay.
+await resolveEnvSecrets(["SOURCE_DATABASE_URL", "RELAY_TOKEN", "ENTRA_ACCESS_TOKEN", "SAVIYNT_TOKEN"]);
 
 const args = process.argv.slice(2);
 const verifyNext = args[0] === "--verify-next";

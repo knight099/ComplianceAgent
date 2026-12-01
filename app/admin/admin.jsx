@@ -161,6 +161,7 @@ export default function Admin() {
 
       <Panel title="Connect a system">
         <p>Creates a read-only relay credential bound to this system, and optionally a separate executor credential for approved removals. You then run the relay inside your network with the settings shown.</p>
+        <p><small><strong>Your system credentials never come to ComplyOS.</strong> Keep them in your own secret store (AWS Secrets Manager, Azure Key Vault, HashiCorp Vault, Google Secret Manager) or the relay's encrypted store, and give the relay a <em>reference</em> such as <code>aws-sm:complyos/github-reader#token</code>. The relay reads it inside your network when it runs. ComplyOS never stores, receives or logs the value.</small></p>
         <form onSubmit={(e) => { e.preventDefault(); run({ op: "connect", ...connect }, (r) => setShown({
           title: "Relay settings for " + r.source,
           body: ["Read-only relay (" + r.relayName + ")", ...r.env, "", "Run:", r.command, "", "Permissions: " + r.read,

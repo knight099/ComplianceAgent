@@ -3,6 +3,9 @@
 // Reads the catalog and (with sampling) a few values per column in a read-only transaction.
 import pg from "pg";
 import { classifyPostgres } from "../connectors/postgres/classify.mjs";
+import { resolveEnvSecrets } from "../lib/secrets.mjs";
+// Settings may hold references to the customer's secret store (aws-sm:, azure-kv:, vault:, local: …); read them here, on the relay.
+await resolveEnvSecrets(["SOURCE_DATABASE_URL", "RELAY_TOKEN"]);
 
 const args = process.argv.slice(2);
 const flag = (name, fallback) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : fallback; };

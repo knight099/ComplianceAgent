@@ -116,6 +116,46 @@ Set `RELAY_SPOOL_DIR` to persistent storage accessible only to the relay service
 
 The relay queries PostgreSQL catalogs and does not read table contents or modify privileges. This implementation is for one organization per deployment. Separate databases, ingestion credentials and operator credentials are required for independent organizations. OIDC, per-relay PKI and approved remediation are future work.
 
+## Keep system credentials in your own account
+
+ComplyOS never receives, stores or logs the credentials for your systems:
+- database logins;
+- GitHub, Entra, Microsoft 365 and Intune tokens;
+- AWS access;
+- ManageEngine, Zoho and Saviynt keys.
+
+Only the relay uses them, inside your network. Instead of putting a credential in a relay setting, put a **reference** to where you keep it:
+
+| Reference | Read from | Relay host needs |
+| --- | --- | --- |
+| `aws-sm:complyos/payroll-reader#url` | AWS Secrets Manager. `#url` picks a field of a JSON secret. | An AWS identity allowed `secretsmanager:GetSecretValue` on that secret |
+| `azure-kv:contoso-kv/entra-reader` | Azure Key Vault | `az login` (managed identity) with *get* permission on secrets |
+| `vault:secret/data/complyos/github#token` | HashiCorp Vault (KV v2) | `VAULT_ADDR` (https) and `VAULT_TOKEN` or `VAULT_TOKEN_FILE` |
+| `gcp-sm:my-project/github-reader` | Google Secret Manager | `gcloud` signed in with access to the secret |
+| `local:payroll-db` | The relay host's encrypted store | Nothing else |
+| `file:/run/secrets/github` / `env:OTHER_VAR` | A file or another variable | File readable only by the relay's service account |
+
+For example:
+
+```sh
+SOURCE_DATABASE_URL=aws-sm:complyos/payroll-reader#url GITHUB_TOKEN=vault:secret/data/complyos/github#token \
+  node relay/run.mjs …
+```
+
+The relay reads each reference when the command starts, inside your network, and keeps the value in memory only for that run. Error messages name the reference, never the value. The Go relay takes the same references in a job's `tokenRef` field.
+
+**The relay host's encrypted store**, for teams without a secret manager:
+
+```sh
+node relay/secrets.mjs set payroll-db            # paste the value; it is not echoed or saved in shell history
+node relay/secrets.mjs list                      # names only
+node relay/secrets.mjs check local:payroll-db    # reads it and reports only that it worked
+```
+
+Values are encrypted with AES-256-GCM. The key is in `/etc/complyos/secret.key` (mode 0600) and the data in `/var/lib/complyos/secrets.enc`; use `COMPLYOS_SECRET_KEY_FILE` and `COMPLYOS_SECRET_STORE` to change the locations. A changed store, or one copied to another host without its key, is refused.
+
+Relay settings that already hold a plain value keep working. Move them to references when you can.
+
 ## Manage your organization in Settings
 
 **Settings** (`/admin`) lets an administrator run the organization without the command line. It needs individual sign-in (`AUTH_MODE=named` or `oidc`) and the **admin** role.

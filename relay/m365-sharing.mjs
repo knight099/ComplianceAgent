@@ -1,5 +1,8 @@
 // Usage: M365_TENANT=contoso.onmicrosoft.com M365_ACCESS_TOKEN=... node relay/m365-sharing.mjs [--onedrive] [--no-content] [--upload]
 import { scanSharing } from "../connectors/m365/index.mjs";
+import { resolveEnvSecrets } from "../lib/secrets.mjs";
+// Settings may hold references to the customer's secret store (aws-sm:, azure-kv:, vault:, local: …); read them here, on the relay.
+await resolveEnvSecrets(["M365_ACCESS_TOKEN", "RELAY_TOKEN"]);
 
 const args = new Set(process.argv.slice(2));
 const report = await scanSharing({

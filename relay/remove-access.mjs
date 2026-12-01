@@ -17,6 +17,9 @@
 import { execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
 import { executeRemoval } from "../connectors/remove-access.mjs";
+import { resolveEnvSecrets } from "../lib/secrets.mjs";
+// Settings may hold references to the customer's secret store (aws-sm:, azure-kv:, vault:, local: …); read them here, on the relay.
+await resolveEnvSecrets(["EXECUTOR_TOKEN", "GITHUB_TOKEN", "ENTRA_ACCESS_TOKEN", "M365_ACCESS_TOKEN"]);
 
 const exec = promisify(execFile);
 const control = new URL(process.env.CONTROL_URL);

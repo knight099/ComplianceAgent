@@ -1,11 +1,13 @@
 package main
 
 import (
+	"context"
 	"crypto/ed25519"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -218,5 +220,36 @@ func TestReportJSONMatchesContract(t *testing.T) {
 		if !strings.Contains(string(data), k) {
 			t.Fatalf("missing %s in %s", k, data)
 		}
+	}
+}
+
+func TestSecretReferences(t *testing.T) {
+	t.Setenv("RELAY_TEST_SECRET", "s3cret")
+	if v, err := resolveRef("env:RELAY_TEST_SECRET"); err != nil || v != "s3cret" {
+		t.Fatal(v, err)
+	}
+	f := filepath.Join(t.TempDir(), "token")
+	os.WriteFile(f, []byte("from-file\n"), 0o600)
+	if v, _ := resolveRef("file:" + f); v != "from-file" {
+		t.Fatal(v)
+	}
+	defer func(r commandRunner) { runCommand = r }(runCommand)
+	runCommand = func(ctx context.Context, name string, args ...string) ([]byte, error) {
+		if name == "aws" && strings.Join(args, " ") == "secretsmanager get-secret-value --secret-id prod/github --query SecretString --output text" {
+			return []byte(`{"token":"ghp_example"}` + "\n"), nil
+		}
+		return nil, errors.New("denied")
+	}
+	if v, err := resolveRef("aws-sm:prod/github#token"); err != nil || v != "ghp_example" {
+		t.Fatal(v, err)
+	}
+	if _, err := resolveRef("aws-sm:prod/other"); err == nil || strings.Contains(err.Error(), "ghp_") {
+		t.Fatal("refused reads fail without leaking values", err)
+	}
+	if _, err := resolveRef("plain-token-value"); err == nil {
+		t.Fatal("a plain value is not a reference")
+	}
+	if v, err := jobToken(Job{TokenRef: "env:RELAY_TEST_SECRET"}); err != nil || v != "s3cret" {
+		t.Fatal(v, err)
 	}
 }

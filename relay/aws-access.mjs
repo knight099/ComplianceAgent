@@ -11,6 +11,9 @@ import { readFile } from "node:fs/promises";
 import { readHrInput } from "../connectors/hr/input.mjs";
 import { auditAwsLeavers, normalizeMapping } from "../connectors/aws/index.mjs";
 import { uploadLeaverReport } from "./leaver-upload.mjs";
+import { resolveEnvSecrets } from "../lib/secrets.mjs";
+// Settings may hold references to the customer's secret store (aws-sm:, azure-kv:, vault:, local: …); read them here, on the relay.
+await resolveEnvSecrets(["RELAY_TOKEN"]);
 
 const run = promisify(execFile);
 const flags = new Set(process.argv.slice(2).filter((a) => a.startsWith("--")));

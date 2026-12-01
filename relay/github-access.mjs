@@ -4,6 +4,9 @@ import { readFile } from "node:fs/promises";
 import { readHrInput } from "../connectors/hr/input.mjs";
 import { auditGithubLeavers } from "../connectors/github/index.mjs";
 import { uploadLeaverReport } from "./leaver-upload.mjs";
+import { resolveEnvSecrets } from "../lib/secrets.mjs";
+// Settings may hold references to the customer's secret store (aws-sm:, azure-kv:, vault:, local: …); read them here, on the relay.
+await resolveEnvSecrets(["GITHUB_TOKEN", "RELAY_TOKEN"]);
 
 const args = process.argv.slice(2);
 const upload = args.includes("--upload");

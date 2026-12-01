@@ -27,6 +27,7 @@ type Job struct {
 	Org          string   `json:"org,omitempty"`
 	Tenant       string   `json:"tenant,omitempty"`
 	TokenEnv     string   `json:"tokenEnv,omitempty"`
+	TokenRef     string   `json:"tokenRef,omitempty"` // secret reference, e.g. aws-sm:prod/github-reader#token
 	HR           string   `json:"hr,omitempty"`
 	IDColumn     string   `json:"idColumn,omitempty"`
 	StatusColumn string   `json:"statusColumn,omitempty"`
@@ -72,9 +73,9 @@ func runJob(j Job) (string, []byte, error) {
 		if err != nil {
 			return "", nil, fmt.Errorf("HR input: %w", err)
 		}
-		token := os.Getenv(j.TokenEnv)
-		if token == "" {
-			return "", nil, fmt.Errorf("environment variable %s is empty", j.TokenEnv)
+		token, err := jobToken(j)
+		if err != nil {
+			return "", nil, err
 		}
 		var report *LeaverReport
 		if j.Type == "github" {
