@@ -325,6 +325,10 @@ The model sees people and database accounts only as aliases such as `Person-1` a
 
 API: `POST /api/v1/access-incidents/investigate` with `{"review","employee","resource"}` and optionally `provider`, `model` and `key`.
 
+### Investigate a person across every system
+
+On a person's page (People), **Investigate across all systems** reads the person's current access in every connected system, their access history, the removals so far, and what sensitive tables the databases they can still read hold. With built-in rules it lists open and unknown systems and recommends next steps. With an approved model, an agent reads the same evidence through read-only tools and must cite each finding. The model sees aliases (Person-1, Account-1, System-1), kinds of access and data categories only, never names, accounts, group names or values; the privacy guard masks again before anything is sent. Recommendations are proposals: removals still need a second person. Team members see only their team's systems. Each run is in the AI activity log (`POST /api/v1/people/investigate`).
+
 ## What the AI can and cannot see
 
 Every model call goes through one privacy guard inside the model client. No feature can skip it, and it cannot be turned off.

@@ -3,7 +3,8 @@ import { useEffect, useState } from "react";
 
 const riskTone = { high: "critical", medium: "warning", low: "passing", unknown: "unknown" };
 
-export default function IncidentInvestigation({ incident }) {
+// incident: one database access incident; person: an employee ID, investigated across every system.
+export default function IncidentInvestigation({ incident, person }) {
   const [models, setModels] = useState({});
   const [provider, setProvider] = useState("");
   const [model, setModel] = useState("");
@@ -23,9 +24,9 @@ export default function IncidentInvestigation({ incident }) {
     setBusy(true);
     setError("");
     try {
-      const body = { review: incident.opening_review, employee: incident.employee, resource: incident.resource };
+      const body = person ? { employee: person } : { review: incident.opening_review, employee: incident.employee, resource: incident.resource };
       if (provider) Object.assign(body, { provider, model, ...(key ? { key } : {}) });
-      const res = await fetch("/api/v1/access-incidents/investigate", {
+      const res = await fetch(person ? "/api/v1/people/investigate" : "/api/v1/access-incidents/investigate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
@@ -42,7 +43,8 @@ export default function IncidentInvestigation({ incident }) {
 
   return (
     <fieldset>
-      <legend>Investigate</legend>
+      <legend>{person ? "Investigate across all systems" : "Investigate"}</legend>
+      {person && <p><small>Reads this person's access in every connected system, the access history and removals. An AI agent sees aliases and categories only, never names, accounts or data values.</small></p>}
       <label>
         Investigator{" "}
         <select value={provider} onChange={(e) => { setProvider(e.target.value); setModel(models[e.target.value]?.[0] ?? ""); }}>
