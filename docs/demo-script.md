@@ -36,8 +36,8 @@ If you rehearsed earlier, click **Start over** on the start page (or **Start a n
 | 5 · Fix and verify (3:00) | **Request removal (as Alex)** → **Approve (as Priya)** → **Remove the access** | “Two people are involved. Alex requests, Priya approves exactly what will be removed.” |
 | | The payroll database fails. Click **Retry the payroll database** | “This happens in real life. ComplyOS doesn’t mark the case as done while access is still open.” |
 | | **Check again** | “We don’t trust the change, we check it. Every system is read again. All four accesses are gone.” |
-| 6 · Report (4:20) | Scroll the report, click **Print or save as PDF** | “This is what the auditor gets: each rule, the evidence, what was fixed and who approved it. Audit preparation becomes one click.” |
-| | Scroll to **Framework coverage** and **Signature and evidence** | “Each check maps to SOC 2, ISO 27001, PCI DSS and DPDP controls, with a status from this audit. The report is signed, and this fingerprint changes if anything in it changes.” |
+| 6 · Report (4:20) | Point at the **Coverage** line, scroll the report, click **Print or save as PDF** | “First line: how much was actually scanned, out of everything we know exists. A laptop that never reported counts as not checked, never as clean. Then each rule, the evidence, what was fixed and who approved it. Audit preparation becomes one click.” |
+| | Scroll to **Framework coverage** and **Signature and evidence** | “Each check maps to SOC 2, ISO 27001, PCI DSS, the DPDP Act and the DPDP Rules 2025, with a status from this audit. The report is signed, and this fingerprint changes if anything in it changes.” |
 
 ## Questions people often ask
 

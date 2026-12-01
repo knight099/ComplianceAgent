@@ -146,4 +146,6 @@ export const frameworkMap = [
   ["ISO 27001:2022", "A.5.14", "Information transfer", ["sharing"]],
   ["PCI DSS 4.0", "8.2.5", "Access for people who leave is revoked", ["identity", "database"]],
   ["DPDP Act 2023", "s.8(5)", "Reasonable security safeguards", ["sharing", "laptops", "database"]],
+  ["DPDP Rules 2025", "Rule 6(1)(a)", "Encryption or masking of personal data", ["laptops"]],
+  ["DPDP Rules 2025", "Rule 6(1)(b)", "Access control", ["database", "identity"]],
 ];
