@@ -7,7 +7,8 @@
     "demo:mock": "COMPLYOS_MOCK_DEMO=1 next dev --webpack -H 127.0.0.1 -p 3100",
     "dev": "next dev --webpack -H 127.0.0.1",
     "build": "next build --webpack",
-    "start": "next start -H 127.0.0.1"
+    "start": "next start -H 127.0.0.1",
+    "eval:detectors": "node scripts/eval-detectors.mjs --python --check"
   },
   "repository": {
     "type": "git",

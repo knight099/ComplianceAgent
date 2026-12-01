@@ -53,15 +53,22 @@ def gstin_ok(g):
         total += p // 36 + p % 36
     return GSTIN_CHARS[(36 - total % 36) % 36] == g[14]
 
+def phone_shape(m):
+    """Indian mobiles (6-9 then 9 digits, optional +91/0) and international numbers written with "+"."""
+    t, d = m.strip(), digits(m)
+    if t.startswith("+"):
+        return 10 <= len(d) <= 13 and (not t.startswith("+91") or re.fullmatch(r"91[6-9]\d{9}", d) is not None)
+    return any(re.fullmatch(p, d) for p in (r"[6-9]\d{9}", r"0[6-9]\d{9}", r"91[6-9]\d{9}"))
+
 def digits(s):
     return re.sub(r"\D", "", s)
 
 DETECTORS = [
     # (category, regex, validator or None)
     ("email address", re.compile(r"\b[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}\b"), None),
-    ("phone number", re.compile(r"(?<![\w+])\+?\d[\d\s().-]{8,16}\d(?![\w])"),
-        lambda m: 10 <= len(digits(m)) <= 13 and not re.fullmatch(r"\d{4}-\d{2}-\d{2}.*", m.strip())),
-    ("Aadhaar number", re.compile(r"(?<!\d)[2-9]\d{3}[\s-]?\d{4}[\s-]?\d{4}(?!\d)"), lambda m: verhoeff_ok(digits(m))),
+    ("phone number", re.compile(r"(?<![\w+])\+?\d[\d\s().-]{8,16}\d(?![\w])"), lambda m: phone_shape(m)),
+    # Not part of a longer grouped number (the last 12 digits of "4111 1111 1111 1111" are not an Aadhaar).
+    ("Aadhaar number", re.compile(r"(?<!\d)(?<!\d[\s-])[2-9]\d{3}[\s-]?\d{4}[\s-]?\d{4}(?![\s-]?\d)"), lambda m: verhoeff_ok(digits(m))),
     ("PAN", re.compile(r"\b[A-Z]{3}[PCHFATBLJG][A-Z]\d{4}[A-Z]\b"), None),
     ("GSTIN", re.compile(r"\b\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]\b"), gstin_ok),
     ("payment card number", re.compile(r"(?<!\d)(?:\d[ -]?){13,19}(?!\d)"), lambda m: luhn_ok(digits(m)) and 13 <= len(digits(m)) <= 19),
@@ -79,7 +86,7 @@ NUMERIC = {"Aadhaar number", "payment card number", "US SSN", "IBAN"}
 WEAK = {"phone number"}  # skipped where a stronger identifier already matched the same digits
 
 # Detection ruleset version (same as RULESET_VERSION in lib/agent/privacy-guard.mjs).
-RULESET_VERSION = "2026.12.1"
+RULESET_VERSION = "2026.12.2"
 # Validated: checksum or strict structure. Self-evident: the pattern names what it is.
 VALIDATED = {"Aadhaar number", "PAN", "GSTIN", "payment card number", "US SSN", "email address"}
 SELF_EVIDENT = {"private key", "AWS access key", "GitHub token", "Slack token", "API key or password in code"}

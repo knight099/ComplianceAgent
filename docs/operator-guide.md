@@ -527,6 +527,12 @@ Phone numbers have no checksum, so they never reach *confirmed*. Headline number
 
 **Volume.** Each table shows *rows with at least one identifier*: the sample's match rate times the row count, with a 95% interval. It is exact when the whole table was read. The unit is rows, not people, because one person can appear in many rows.
 
+**Measured accuracy.** `npm run eval:detectors` runs both detectors, the relay's and the laptop's, on a generated corpus of about 10,000 records. The corpus holds valid identifiers with and without context, plus look-alikes: SKUs, barcodes, invoice and order numbers, 12-digit IDs, Aadhaar-shaped numbers that fail Verhoeff, and card-length numbers that fail Luhn. The command prints precision and recall per identifier. CI fails if any figure drops below `tests/fixtures/detector-baseline.json`.
+
+Current figures (ruleset 2026.12.2):
+- **Confirmed matches:** 100% precision for every identifier.
+- **Candidates (any tier):** precision is 97% for Aadhaar, 96% for cards and 87% for phone numbers, because some random IDs pass the checksums by chance. Those stay candidates and never become confirmed.
+
 **Reproducing a result.** The row count is exact up to 1 million rows. Each report records the sampling seed and the detection ruleset version. `--seed N` repeats an earlier sample exactly.
 
 A column is classified as holding a category in two cases:
