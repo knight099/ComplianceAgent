@@ -31,7 +31,7 @@ test("the macOS collector signs a bundle the server accepts", () => {
   const dir = mkdtempSync(join(tmpdir(), "mac-"));
   const bin = join(dir, "bin");
   mkdirSync(bin);
-  const key = "0123456789abcdef".repeat(4);
+  const key = "0123456789abcdef".repeat(4); // gitleaks:allow (made-up test key)
   writeFileSync(join(dir, "device.json"), JSON.stringify({ device: "MacBook-Pro-1a2b3c", key, url: "" }));
   const stub = (name, body) => { writeFileSync(join(bin, name), "#!/bin/sh\n" + body + "\n"); chmodSync(join(bin, name), 0o755); };
   // plutil -extract FIELD raw -o - FILE
