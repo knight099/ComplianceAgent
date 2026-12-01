@@ -4,7 +4,7 @@ import { Panel } from "../ui/workspace";
 import { PersonHistory } from "../access-history";
 import IncidentInvestigation from "../incident-investigation";
 
-const systemNames = { postgres: "PostgreSQL", github: "GitHub", aws: "AWS IAM", entra: "Microsoft Entra ID", mysql: "MySQL", sqlserver: "SQL Server", okta: "Okta", ad: "Active Directory" };
+const systemNames = { postgres: "PostgreSQL", github: "GitHub", aws: "AWS IAM", entra: "Microsoft Entra ID", mysql: "MySQL", sqlserver: "SQL Server", okta: "Okta", ad: "Active Directory", snowflake: "Snowflake" };
 const stateText = {
   proposed: ["Waiting for approval", "warning"],
   approved: ["Approved, waiting for the executor", "warning"],

@@ -233,3 +233,17 @@ test("Active Directory accounts go through the same two-person removal and verif
   await completeRemoval(executor, { id, outcome: "executed" });
   assert.deepEqual(await upload(r("NO_ACCESS", new Date(Date.now() + 1000).toISOString())), { verified: 1, reopened: 0 });
 });
+
+test("Snowflake users go through the same two-person removal and verification", async () => {
+  const executor = { name: "sf-exec", organization_id: org, source: "snowflake:myorg-acct" };
+  const r = (decision, observedAt) => ({
+    format: "complyos.leaver-access/v1", system: "snowflake", source: "snowflake:myorg-acct", observedAt, coverage: { users: true, grants: true }, errors: [],
+    results: [{ employeeId: "E13", account: "ASHA", decision, ...(decision === "ACCESS_RETAINED" ? { paths: ["User can sign in"] } : {}) }],
+  });
+  await upload(r("ACCESS_RETAINED", new Date().toISOString()));
+  const { id } = await proposeRemoval({ name: "alice", organization_id: org }, { employee: "E13", system: "snowflake", source: "snowflake:myorg-acct" });
+  await decideRemoval({ name: "bob", organization_id: org }, { id, decision: "approve" });
+  assert.equal((await leaseRemoval(executor)).action, "snowflake.disable_user");
+  await completeRemoval(executor, { id, outcome: "executed" });
+  assert.deepEqual(await upload(r("NO_ACCESS", new Date(Date.now() + 1000).toISOString())), { verified: 1, reopened: 0 });
+});

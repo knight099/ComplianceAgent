@@ -483,6 +483,21 @@ Accounts are matched by the HR employee ID in `employeeID` (`AD_EMPLOYEE_ATTRIBU
 
 **Removal** after two-person approval sets the *account disabled* bit in `userAccountControl`. Nothing is deleted or moved and group memberships stay, so the account can be re-enabled. Kerberos tickets already issued stay valid until they expire (10 hours by default). Delegate the executor account only *Write userAccountControl* on the user OUs.
 
+## Snowflake
+
+The relay talks to Snowflake's SQL API over HTTPS with key-pair authentication: the private key stays in your secret store and signs a short-lived token on the relay. No driver is installed.
+
+```sh
+SNOWFLAKE_ACCOUNT=myorg-myaccount SNOWFLAKE_USER=COMPLYOS_READER SNOWFLAKE_ROLE=COMPLYOS_READ SNOWFLAKE_WAREHOUSE=COMPLYOS_WH \
+SNOWFLAKE_PRIVATE_KEY=aws-sm:complyos/snowflake-reader#private_key SNOWFLAKE_SOURCE=snowflake:myorg-myaccount \
+  node relay/snowflake.mjs leavers /secure/hr.csv /secure/snowflake-users.json /secure/hr-scope.json --upload
+SNOWFLAKE_DATABASES=HR,ANALYTICS node relay/snowflake.mjs classify --upload
+```
+
+- **Leavers**: a mapped user who is not disabled is retained access, with the roles granted to them. The read role needs `MANAGE GRANTS` to list every user's grants.
+- **Classification**: a reproducible sample per table (hash order with a recorded seed), checked on the relay; masking policies on sensitive columns are shown as protection when the role can read `SNOWFLAKE.ACCOUNT_USAGE` (otherwise protection is marked unknown, not clean).
+- **Removal** after two-person approval disables the user (running queries aborted, sign-in blocked). Nothing is dropped. The executor uses a separate service user whose role can modify users (usually `USERADMIN`).
+
 ## Check Entra ID accounts for people who have left
 
 With a Microsoft Graph token that has `User.Read.All`, run:

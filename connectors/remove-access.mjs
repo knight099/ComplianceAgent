@@ -189,9 +189,16 @@ async function ad(work, creds) {
   return disableAdAccount(work.account, { baseDn: creds.baseDn }, creds.directory);
 }
 
+// Snowflake: creds.snowflake is a SQL API query function under the executor's role.
+async function snowflake(work, creds) {
+  if (typeof creds.snowflake !== "function") throw Error("Configure the Snowflake executor (SNOWFLAKE_EXECUTOR_USER and key)");
+  const { disableSnowflakeUser } = await import("./snowflake/index.mjs");
+  return disableSnowflakeUser(work.account, creds.snowflake);
+}
+
 const handlers = {
   "m365.remove_anyone_links": m365, "github.remove_member": github, "aws.disable_credentials": aws, "entra.disable_account": entra,
-  "mysql.lock_account": mysql, "sqlserver.disable_login": sqlserver, "okta.suspend_user": okta, "ad.disable_account": ad };
+  "mysql.lock_account": mysql, "sqlserver.disable_login": sqlserver, "okta.suspend_user": okta, "ad.disable_account": ad, "snowflake.disable_user": snowflake };
 
 export async function executeRemoval(work, creds, { send = fetch, run } = {}) {
   const handler = handlers[work.action];
