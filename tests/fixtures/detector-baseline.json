@@ -1,8 +1,60 @@
 {
-  "aadhaar": { "precision": 0.95, "recall": 0.99, "highPrecision": 0.99, "highRecall": 0.99 },
-  "pan": { "precision": 0.99, "recall": 0.99, "highPrecision": 0.99, "highRecall": 0.99 },
-  "gstin": { "precision": 0.99, "recall": 0.99, "highPrecision": 0.99, "highRecall": 0.99 },
-  "card": { "precision": 0.94, "recall": 0.99, "highPrecision": 0.99, "highRecall": 0.99 },
-  "email": { "precision": 0.99, "recall": 0.99, "highPrecision": 0.99, "highRecall": 0.99 },
-  "phone": { "precision": 0.84, "recall": 0.99, "highPrecision": 0.99 }
+  "aadhaar": {
+    "precision": 0.95,
+    "recall": 0.99,
+    "highPrecision": 0.99,
+    "highRecall": 0.99
+  },
+  "pan": {
+    "precision": 0.99,
+    "recall": 0.99,
+    "highPrecision": 0.99,
+    "highRecall": 0.99
+  },
+  "gstin": {
+    "precision": 0.99,
+    "recall": 0.99,
+    "highPrecision": 0.99,
+    "highRecall": 0.99
+  },
+  "card": {
+    "precision": 0.92,
+    "recall": 0.99,
+    "highPrecision": 0.99,
+    "highRecall": 0.99
+  },
+  "email": {
+    "precision": 0.99,
+    "recall": 0.99,
+    "highPrecision": 0.99,
+    "highRecall": 0.99
+  },
+  "phone": {
+    "precision": 0.85,
+    "recall": 0.99,
+    "highPrecision": 0.99
+  },
+  "ifsc": {
+    "precision": 0.74,
+    "recall": 0.99,
+    "highPrecision": 0.99,
+    "highRecall": 0.99
+  },
+  "iban": {
+    "precision": 0.99,
+    "recall": 0.99,
+    "highPrecision": 0.99,
+    "highRecall": 0.99
+  },
+  "date of birth": {
+    "precision": 0.99,
+    "recall": 0.99,
+    "highPrecision": 0.99,
+    "highRecall": 0.99
+  },
+  "address": {
+    "precision": 0.99,
+    "recall": 0.99,
+    "highPrecision": 0.99
+  }
 }

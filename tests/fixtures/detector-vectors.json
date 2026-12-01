@@ -126,6 +126,48 @@
       "expect": true,
       "tier": "high",
       "why": "CSV header pan_no names the column"
+    },
+    {
+      "text": "IFSC SBIN0001234",
+      "category": "ifsc",
+      "expect": true,
+      "tier": "high"
+    },
+    {
+      "text": "IBAN GB82 WEST 1234 5698 7654 32",
+      "category": "iban",
+      "expect": true,
+      "tier": "high"
+    },
+    {
+      "text": "ref GB82WEST12345698765433",
+      "category": "iban",
+      "expect": false,
+      "why": "fails mod-97"
+    },
+    {
+      "text": "DOB: 12/03/1985",
+      "category": "date of birth",
+      "expect": true,
+      "tier": "high"
+    },
+    {
+      "text": "Meeting on 12/03/1985",
+      "category": "date of birth",
+      "expect": false,
+      "why": "a date is a birth date only when the text says so"
+    },
+    {
+      "text": "Address: 12 MG Road, Bengaluru 560001, PAN ABCPE1234F",
+      "category": "address",
+      "expect": true,
+      "tier": "medium"
+    },
+    {
+      "text": "Office address: 12 MG Road, Pune 411001",
+      "category": "address",
+      "expect": false,
+      "why": "an address alone is not counted"
     }
   ],
   "pythonNames": {
@@ -137,6 +179,10 @@
     "email": "email address",
     "aws key": "AWS access key",
     "private key": "private key",
-    "phone": "phone number"
+    "phone": "phone number",
+    "ifsc": "IFSC code",
+    "iban": "IBAN",
+    "date of birth": "date of birth",
+    "address": "address"
   }
 }

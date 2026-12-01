@@ -11,7 +11,9 @@ const { cases, pythonNames } = JSON.parse(readFileSync("tests/fixtures/detector-
 test("the JavaScript detectors match the shared cases", () => {
   for (const c of cases) {
     const found = Object.keys(maskPersonalData(c.text, { env: {} }).categories);
-    assert.equal(found.includes(c.category), c.expect, `${c.category}: ${c.text}`);
+    // The AI privacy guard masks every address, anchored or not (it errs towards hiding);
+    // discovery counts an address only next to a strong identifier.
+    if (c.expect || c.category !== "address") assert.equal(found.includes(c.category), c.expect, `${c.category}: ${c.text}`);
     const tiers = detect(c.text)[c.category];
     assert.equal(!!tiers, c.expect, `detect ${c.category}: ${c.text}`);
     if (c.tier) assert.equal(tiers[c.tier], 1, `${c.text} should be ${c.tier}: ${JSON.stringify(tiers)}`);

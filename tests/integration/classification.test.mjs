@@ -37,7 +37,7 @@ test("PostgreSQL tables are classified on the relay without exporting values", a
   assert.deepEqual(cols.pan_no.map((c) => [c.category, c.by]), [["pan", "name and content"]]);
   assert.equal(cols.pan_no[0].tier, "high", "PAN structure plus a column named pan_no is confirmed");
   assert.equal(cols.contact[0].tier, "medium", "valid e-mails in a column whose name does not say so need review");
-  assert.equal(report.ruleset, "2026.12.2");
+  assert.equal(report.ruleset, "2026.12.3");
   assert.deepEqual(cols.customer_name.map((c) => c.category), ["person name"]);
   assert.equal(by["shop.payroll"].level, "financial");
   assert.equal(by["shop.products"].level, "none", "a product's name is not a person's name");

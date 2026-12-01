@@ -529,7 +529,7 @@ Phone numbers have no checksum, so they never reach *confirmed*. Headline number
 
 **Measured accuracy.** `npm run eval:detectors` runs both detectors, the relay's and the laptop's, on a generated corpus of about 10,000 records. The corpus holds valid identifiers with and without context, plus look-alikes: SKUs, barcodes, invoice and order numbers, 12-digit IDs, Aadhaar-shaped numbers that fail Verhoeff, and card-length numbers that fail Luhn. The command prints precision and recall per identifier. CI fails if any figure drops below `tests/fixtures/detector-baseline.json`.
 
-Current figures (ruleset 2026.12.2):
+Current figures (ruleset 2026.12.3):
 - **Confirmed matches:** 100% precision for every identifier.
 - **Candidates (any tier):** precision is 97% for Aadhaar, 96% for cards and 87% for phone numbers, because some random IDs pass the checksums by chance. Those stay candidates and never become confirmed.
 
@@ -538,6 +538,12 @@ Current figures (ruleset 2026.12.2):
 A column is classified as holding a category in two cases:
 - **It is common:** at least 3 sampled values, and at least 20% of the non-empty ones, match.
 - **It is rare but validated:** a single value that passes a checksum or strict format check (Aadhaar, PAN, GSTIN, card number, US SSN, secrets). This is shown as *rare content*.
+
+**Birth dates and addresses** are counted only where the text names them:
+- a date is a birth date only after "DOB", "date of birth" or "born on";
+- an address (an address word followed by a PIN code) is counted only when a strong identifier, such as a PAN, Aadhaar or card number, appears in the same text.
+
+Other dates and addresses are not reported.
 
 **SharePoint and OneDrive:**
 
@@ -553,7 +559,7 @@ This samples up to 50 text and Office files per library, using the same Graph pe
 | --- | --- |
 | restricted | Aadhaar, PAN, US SSN, card numbers, passport or licence numbers, health data, secrets and keys |
 | personal | email, phone, date of birth, person names, addresses |
-| financial | bank accounts, IBAN, IFSC, GSTIN (checksum-validated), salary |
+| financial | bank accounts, IBAN (mod-97 checked), IFSC (in names and values), GSTIN (checksum-validated), salary |
 
 Results appear in **Operations → Data map** and in the audit report. Each database table also shows whether an access review policy covers it. **Sensitive tables without an access review** are flagged, so you can add them to `policy.json` and ComplyOS starts checking who can read them. The classification feeds ISO 27001 A.5.9 and A.5.12 in Framework coverage.
 

@@ -9,8 +9,10 @@ import { execFileSync } from "node:child_process";
 import { buildCorpus, score } from "../lib/detector-corpus.mjs";
 import { detect, RULESET_VERSION } from "../lib/agent/privacy-guard.mjs";
 
-const jsNames = { aadhaar: "aadhaar", pan: "pan", gstin: "gstin", card: "card", email: "email", phone: "phone" };
-const pyNames = { aadhaar: "Aadhaar number", pan: "PAN", gstin: "GSTIN", card: "payment card number", email: "email address", phone: "phone number" };
+const jsNames = { aadhaar: "aadhaar", pan: "pan", gstin: "gstin", card: "card", email: "email", phone: "phone",
+  ifsc: "ifsc", iban: "iban", "date of birth": "date of birth", address: "address" };
+const pyNames = { aadhaar: "Aadhaar number", pan: "PAN", gstin: "GSTIN", card: "payment card number", email: "email address", phone: "phone number",
+  ifsc: "IFSC code", iban: "IBAN", "date of birth": "date of birth", address: "address" };
 const best = (t) => (t.high ? "high" : t.medium ? "medium" : "low");
 
 export function evaluate({ python = false } = {}) {
@@ -51,7 +53,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     if (!result[lang]) continue;
     console.log(`\n${lang}\nidentifier   precision   recall   confirmed-precision   confirmed-recall (with context)`);
     for (const [k, m] of Object.entries(result[lang]))
-      console.log(`${k.padEnd(12)} ${pct(m.precision)}   ${pct(m.recall)}   ${pct(m.highPrecision)}              ${pct(m.highRecall)}`);
+      console.log(`${k.padEnd(14)} ${pct(m.precision)}   ${pct(m.recall)}   ${pct(m.highPrecision)}              ${pct(m.highRecall)}`);
   }
   if (process.argv.includes("--check")) {
     const problems = belowBaseline(result, JSON.parse(readFileSync("tests/fixtures/detector-baseline.json", "utf8")));

@@ -53,6 +53,32 @@ def gstin_ok(g):
         total += p // 36 + p % 36
     return GSTIN_CHARS[(36 - total % 36) % 36] == g[14]
 
+def iban_ok(m):
+    v = re.sub(r"\s", "", m)
+    if not 15 <= len(v) <= 34: return False
+    moved = "".join(str(ord(c) - 55) if c.isalpha() else c for c in v[4:] + v[:4])
+    return int(moved) % 97 == 1
+
+MONTHS = {m: i + 1 for i, m in enumerate(["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"])}
+
+def birth_date_ok(text):
+    g = re.search(r"(\d{4})-(\d{1,2})-(\d{1,2})$", text)
+    if g: y, mo, d = int(g[1]), int(g[2]), int(g[3])
+    else:
+        g = re.search(r"(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$", text)
+        if g: d, mo, y = int(g[1]), int(g[2]), int(g[3])
+        else:
+            g = re.search(r"(\d{1,2})\s+([A-Za-z]{3})[a-z]*,?\s+(\d{4})$", text)
+            if not g: return False
+            d, mo, y = int(g[1]), MONTHS.get(g[2].lower()), int(g[3])
+    try:
+        datetime.date(y, mo or 0, d)
+    except (ValueError, TypeError):
+        return False
+    return 1900 <= y <= datetime.date.today().year - 10
+
+DATE = r"(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{4}|\d{1,2}\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*,?\s+\d{4})"
+
 def phone_shape(m):
     """Indian mobiles (6-9 then 9 digits, optional +91/0) and international numbers written with "+"."""
     t, d = m.strip(), digits(m)
@@ -73,7 +99,10 @@ DETECTORS = [
     ("GSTIN", re.compile(r"\b\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]\b"), gstin_ok),
     ("payment card number", re.compile(r"(?<!\d)(?:\d[ -]?){13,19}(?!\d)"), lambda m: luhn_ok(digits(m)) and 13 <= len(digits(m)) <= 19),
     ("US SSN", re.compile(r"(?<!\d)(?!000|666|9\d\d)\d{3}-(?!00)\d{2}-(?!0000)\d{4}(?!\d)"), None),
-    ("IBAN", re.compile(r"\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){3,7}\b"), None),
+    ("IBAN", re.compile(r"\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){2,7}(?:\s?[A-Z0-9]{1,3})?\b"), iban_ok),
+    ("IFSC code", re.compile(r"\b[A-Z]{4}0[A-Z0-9]{6}\b"), None),
+    ("date of birth", re.compile(r"(?i)\b(?:d\.?o\.?b\.?|date of birth|birth ?date|born on)\b[\s:=,-]{0,4}" + DATE), birth_date_ok),
+    ("address", re.compile(r"(?i)\b(?:address|addr|residing at|residence|permanent address)\b[^\n]{3,100}?(?<!\d)[1-9]\d{5}(?!\d)"), None),
     ("private key", re.compile(r"-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----"), None),
     ("AWS access key", re.compile(r"\b(?:AKIA|ASIA)[A-Z0-9]{16}\b"), None),
     ("GitHub token", re.compile(r"\bgh[pousr]_[A-Za-z0-9]{36,}\b"), None),
@@ -82,13 +111,14 @@ DETECTORS = [
         r"(?i)\b(?:api[_-]?key|secret|passw(?:or)?d|access[_-]?token|client[_-]?secret)\b[\"']?\s*[:=]\s*[\"'][^\"'\s]{8,}[\"']"), None),
 ]
 
-NUMERIC = {"Aadhaar number", "payment card number", "US SSN", "IBAN"}
-WEAK = {"phone number"}  # skipped where a stronger identifier already matched the same digits
 
 # Detection ruleset version (same as RULESET_VERSION in lib/agent/privacy-guard.mjs).
-RULESET_VERSION = "2026.12.2"
+RULESET_VERSION = "2026.12.3"
 # Validated: checksum or strict structure. Self-evident: the pattern names what it is.
-VALIDATED = {"Aadhaar number", "PAN", "GSTIN", "payment card number", "US SSN", "email address"}
+VALIDATED = {"Aadhaar number", "PAN", "GSTIN", "payment card number", "US SSN", "email address", "IBAN", "IFSC code", "date of birth"}
+NAMED_BY_MATCH = {"address", "date of birth"}
+NEEDS_ANCHOR = {"address"}  # counted only next to a strong identifier in the same text
+ANCHORS = {"Aadhaar number", "PAN", "payment card number", "GSTIN", "US SSN", "IBAN", "IFSC code", "email address"}
 SELF_EVIDENT = {"private key", "AWS access key", "GitHub token", "Slack token", "API key or password in code"}
 CONTEXT = {
     "Aadhaar number": re.compile(r"aadhaa?r|uidai|\buid\b|\baadhar", re.I),
@@ -98,6 +128,7 @@ CONTEXT = {
     "IBAN": re.compile(r"\biban\b|swift|\bbic\b", re.I),
     "US SSN": re.compile(r"\bssn\b|social security", re.I),
     "email address": re.compile(r"e-?mail|\bmail", re.I),
+    "IFSC code": re.compile(r"\bifsc|bank|branch|neft|rtgs|imps", re.I),
     "phone number": re.compile(r"phone|mobile|\bmob\b|contact|whats ?app|\btel\b|\bcall\b", re.I),
 }
 WINDOW = 60
@@ -106,22 +137,30 @@ def tier_of(name, text, start, end):
     # Field names use separators ("pan_no", "aadhaar-number"): split them into words.
     near = re.sub(r"[_\-.]+", " ", text[max(0, start - WINDOW):start] + " " + text[end:end + WINDOW])
     self_evident = name in SELF_EVIDENT
-    ctx = self_evident or bool(CONTEXT.get(name) and CONTEXT[name].search(near))
+    ctx = self_evident or name in NAMED_BY_MATCH or bool(CONTEXT.get(name) and CONTEXT[name].search(near))
     valid = self_evident or name in VALIDATED
     return "high" if valid and ctx else "medium" if valid or ctx else "low"
+
+# Same order as the JavaScript rules: secrets first, then the most specific identifiers. A match
+# that overlaps one already counted is skipped, so the digits inside an IBAN or a card are not
+# counted again as something else (JavaScript masks each match before the next rule runs).
+ORDER = ["private key", "AWS access key", "GitHub token", "Slack token", "API key or password in code", "email address",
+         "GSTIN", "IBAN", "IFSC code", "date of birth", "payment card number", "Aadhaar number", "PAN", "US SSN",
+         "phone number", "address"]
 
 def detect(text, tiers=None):
     """Counts per category. If `tiers` is a dict, it also receives {category: {high, medium, low}}:
     high = validated and confirmed by nearby words, medium = one of the two, low = pattern only."""
     found, taken = {}, []
-    for name, rx, check in sorted(DETECTORS, key=lambda d: d[0] in WEAK):
+    rank = {n: i for i, n in enumerate(ORDER)}
+    for name, rx, check in sorted(DETECTORS, key=lambda d: rank.get(d[0], len(ORDER))):
         n = 0
         for m in rx.finditer(text):
             if check is not None and not check(m.group(0)):
                 continue
-            if name in WEAK and any(a < m.end() and m.start() < b for a, b in taken):
+            if name != "address" and any(a < m.end() and m.start() < b for a, b in taken):
                 continue
-            if name in NUMERIC:
+            if name != "address":
                 taken.append(m.span())
             n += 1
             if tiers is not None:
@@ -129,6 +168,10 @@ def detect(text, tiers=None):
                 t[tier_of(name, text, m.start(), m.end())] += 1
         if n:
             found[name] = n
+    if not ANCHORS & found.keys():
+        for name in NEEDS_ANCHOR:
+            found.pop(name, None)
+            if tiers is not None: tiers.pop(name, None)
     return found
 
 # ---------- file types ----------
