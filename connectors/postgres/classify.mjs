@@ -169,6 +169,8 @@ export async function classifyPostgres(query, { source, schemas = ["public"], sa
     }
     const location = t.schema + "." + t.table;
     entries.push({ kind: "table", location, rowsEstimate: t.rowsEstimate, level: levelFor(categories), categories, columns,
+      // Every column's name and type (metadata only), for name-based suggestions.
+      allColumns: t.columns.slice(0, 200).map((c) => ({ name: c.name, type: c.type })),
       protection: tableProtection(protection.tables.get(location), columns.map((c) => c.name)),
       ...(sample ? { sampling: { rows: sample.rows.length, method: sample.method }, volume } : {}) });
   }

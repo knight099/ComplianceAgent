@@ -49,7 +49,7 @@ Status: ✅ done · 🔨 in progress · ⬜ not started
 | D3 ✅ | Okta connector: leavers, groups and apps, suspension (reversible) with session clearing |
 | D4 ✅ | On-premises Active Directory connector (LDAP): leavers, groups, disabling accounts |
 | D5 ✅ | AI investigator across all systems, using the access history (B1) |
-| D6 ⬜ | AI on metadata only: suggest classifications from column and table names; sort medium-confidence hits into template, test data or real record, using redacted context only |
+| D6 ✅ | AI on metadata only: suggest classifications from column and table names; sort medium-confidence hits into template, test data or real record, using redacted context only |
 
 ## Phase E · Breadth and operations (about 3 weeks)
 

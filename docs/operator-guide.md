@@ -803,6 +803,10 @@ Content says *what* data is in a place; protection says *how exposed* it is. Bot
 - **S3** (`relay/aws-access.mjs --s3`): default encryption (SSE-S3, SSE-KMS or none) and whether all four public-access-block settings are on, per bucket. Needs `s3:GetEncryptionConfiguration` and `s3:GetBucketPublicAccessBlock`.
 - **Microsoft 365 sharing**: the access list is the sharing review itself (links shared with anyone, their type and expiry).
 
+### Suggestions from names (AI on metadata only)
+
+In the data map, each database has **Suggestions from names**. It suggests categories for columns the rules did not classify, from table and column names and types only (for example `cust_uid_no` as a possible Aadhaar column), and sorts hits that need review into *template*, *test data*, *real record* or *unclear* from their context: location, environment, match ratio and the categories of neighbouring columns. No data value is read or sent; names still pass the privacy guard. Built-in rules answer without a model. Suggestions change nothing until a person acts on them, and each run is logged as AI activity.
+
 ## Health checks and upgrades
 
 `GET /api/health` needs no sign-in. It returns `{"status":"ok","database":"ok"}` with status 200 when the app can reach PostgreSQL, and 503 otherwise. Point your load balancer or uptime monitor at it. The Docker image uses it as its container health check.

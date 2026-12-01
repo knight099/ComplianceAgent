@@ -2,6 +2,7 @@
 import { formatRows } from "../lib/format-rows.mjs";
 import { useEffect, useState } from "react";
 import { Panel } from "./ui/workspace";
+import DataSuggestions from "./data-suggestions";
 
 const tone = { restricted: "critical", personal: "warning", financial: "warning", none: "passing" };
 
@@ -57,6 +58,7 @@ export default function DataMap() {
               ))}
             </tbody>
           </table>
+          {r.system !== "m365" && <DataSuggestions source={r.source} />}
         </details>
       ))}
       {buckets.map((b) => (

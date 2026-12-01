@@ -117,6 +117,7 @@ export async function classifySqlServer(query, { source, databases, sampleRows =
       const masked = pick((c) => c.masked), grants = pick((c) => c.grant), encrypted = pick((c) => c.alwaysEncrypted || binary.test(c.type));
       entries.push({
         kind: "table", location: `${db}.${t.schema}.${t.table}`, rowsEstimate: t.rowsEstimate, level: levelFor(categories), categories, columns,
+        allColumns: t.columns.slice(0, 200).map((c) => ({ name: c.name, type: c.type })),
         protection: { rowSecurity: t.rls, maskedColumns: masked, columnGrants: grants, binaryColumns: encrypted, transparentEncryption: tde[db],
           unprotectedColumns: t.rls ? [] : [...sensitive].filter((c) => !masked.includes(c) && !grants.includes(c) && !encrypted.includes(c)) },
         ...(rows ? { sampling: { rows: rows.length, method: "checksum order" }, volume } : {}),

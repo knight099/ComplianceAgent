@@ -108,6 +108,7 @@ export async function classifyMysql(query, { source, schemas, sampleRows = 100, 
     const bin = t.columns.filter((c) => binary.test(c.type) && sensitive.includes(c.name)).map((c) => c.name);
     entries.push({
       kind: "table", location, rowsEstimate: t.rowsEstimate, level: levelFor(categories), categories, columns,
+      allColumns: t.columns.slice(0, 200).map((c) => ({ name: c.name, type: c.type })),
       protection: { rowSecurity: false, maskedColumns: [], columnGrants: restricted, binaryColumns: bin,
         unprotectedColumns: sensitive.filter((c) => !restricted.includes(c) && !bin.includes(c)) },
       ...(rows ? { sampling: { rows: rows.length, method: "random" }, volume } : {}),

@@ -23,7 +23,9 @@ test("person investigation: evidence from every system, filtered by team, logged
   await put("github", "github:acme", [{ employeeId: "E7", account: "e7-gh", decision: "ACCESS_RETAINED", paths: ["Organization member"] }]);
   await put("mysql", "mysql:payroll", [{ employeeId: "E7", account: "e7@%", decision: "ACCESS_RETAINED", paths: ["Account can sign in"] }]);
   const cls = { format: "complyos.data-classification/v1", system: "mysql", source: "mysql:payroll", observedAt: new Date().toISOString(), coverage: { complete: true }, errors: [],
-    entries: [{ kind: "table", location: "payroll.salaries", level: "financial", categories: ["salary"], columns: [] }] };
+    entries: [{ kind: "table", location: "payroll.salaries", level: "financial", categories: ["salary"],
+      columns: [{ name: "contact", categories: [{ category: "email", by: "content", tier: "medium", ratio: 0.8 }] }],
+      allColumns: [{ name: "contact", type: "varchar" }, { name: "emp_uid_no", type: "varchar" }] }] };
   await scopedQuery("assessment", org, "INSERT INTO data_classifications(organization_id,id,system,source,observed_at,submitted_by,report) VALUES ($1,$2,'mysql','mysql:payroll',$3,'r',$4)",
     [org, "e".repeat(64), cls.observedAt, JSON.stringify(cls)]);
 
@@ -45,6 +47,14 @@ test("person investigation: evidence from every system, filtered by team, logged
   const body = await res.json();
   assert.equal(body.mode, "rules");
   assert.ok(body.findings.some((f) => /mysql/.test(f.statement)) && !body.findings.some((f) => /github/.test(f.statement)), "HR's view leaves out Engineering's GitHub");
-  const { rows } = await scopedQuery("assessment", org, "SELECT operation, mode FROM ai_activity WHERE organization_id=$1", [org]);
-  assert.deepEqual(rows.map((r) => [r.operation, r.mode]), [["investigate_person", "rules"]]);
+  // D6 suggestions on the same team's database: names and context only.
+  const { POST: suggest } = await import("../../app/api/v1/classifications/suggest/route.js");
+  const auth = { authorization: "Basic " + Buffer.from("hr-lead:" + pw).toString("base64"), "content-type": "application/json" };
+  const sres = await suggest(new Request("https://c.test/x", { method: "POST", headers: auth, body: JSON.stringify({ source: "mysql:payroll" }) }));
+  const sbody = await sres.json();
+  assert.deepEqual(sbody.suggestions.suggestions.map((x) => [x.column, x.category]), [["emp_uid_no", "aadhaar"]]);
+  assert.equal(sbody.triage.decisions[0].kind, "real record");
+  assert.equal((await suggest(new Request("https://c.test/x", { method: "POST", headers: auth, body: JSON.stringify({ source: "github:acme" }) }))).status, 403);
+  const { rows } = await scopedQuery("assessment", org, "SELECT operation, mode FROM ai_activity WHERE organization_id=$1 ORDER BY recorded_at", [org]);
+  assert.deepEqual(rows.map((r) => [r.operation, r.mode]).sort(), [["investigate_person", "rules"], ["suggest_classification", "rules"], ["triage_matches", "rules"]]);
 });
