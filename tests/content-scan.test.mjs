@@ -48,7 +48,8 @@ test("endpoint scan reports categories and counts, never the values", () => {
   assert.equal(scan.stats.not_inspected["OCR not enabled"], 1, "images are counted as not inspected");
   assert.equal(scan.partial, false);
   const raw = Buffer.from(bundle.payload, "base64").toString();
-  for (const secret of ["a.person@example.com", "98765", "2345 6789 0124", "AKIAABCDEFGHIJKLMNOP", "S3cretPassw0rd", "ABCPE1234F", "4111", "AKIAZZZZ", "root:"])
+  // Whole values only: the upload holds random hex fingerprints and microsecond times, which can contain short digit runs by chance.
+  for (const secret of ["a.person@example.com", "98765 43210", "9876543210", "2345 6789 0124", "234567890124", "AKIAABCDEFGHIJKLMNOP", "S3cretPassw0rd", "ABCPE1234F", "4111 1111 1111 1111", "4111111111111111", "AKIAZZZZ", "root:"])
     assert.ok(!raw.includes(secret), secret + " must not leave the laptop");
   assert.equal(bundle.mac, createHmac("sha256", Buffer.from(key, "hex")).update(Buffer.from(bundle.payload, "base64")).digest("hex"));
 });
