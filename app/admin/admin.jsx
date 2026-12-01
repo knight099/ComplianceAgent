@@ -363,6 +363,9 @@ export default function Admin() {
         ) : <p><small>No integrations have run yet.</small></p>}
       </Panel>
 
+      <TeamsAdmin operators={operators.filter((o) => !o.revoked_at).map((o) => o.name)}
+        sources={[...new Set([...(data.connections ?? []).map((c) => c.source), ...(data.laptops ?? []).filter((l) => !l.revoked_at).map((l) => l.device)])]} />
+
       <Panel title="Settings history">
         <table>
           <thead><tr><th>When</th><th>Who</th><th>Change</th><th>Target</th></tr></thead>
@@ -370,5 +373,83 @@ export default function Admin() {
         </table>
       </Panel>
     </>
+  );
+}
+
+// Teams: who belongs to which team, and which systems each team owns.
+function TeamsAdmin({ operators, sources }) {
+  const [teams, setTeams] = useState([]);
+  const [error, setError] = useState("");
+  const load = useCallback(async () => {
+    const r = await fetch("/api/v1/teams");
+    if (r.ok) setTeams((await r.json()).teams);
+  }, []);
+  useEffect(() => { load(); }, [load]);
+  async function run(body) {
+    setError("");
+    const r = await fetch("/api/v1/teams", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) setError(d.error || "Request failed");
+    await load();
+  }
+  const owner = (source) => teams.find((t) => t.systems.some((s) => s.source === source))?.id ?? "";
+  return (
+    <Panel title="Teams">
+      <p>
+        Teams own systems: IT the laptops and endpoint manager, HR the payroll database, Engineering GitHub, and so on. A team's
+        <strong> managers</strong> can connect and run their own systems without being administrators; <strong>members</strong> see
+        their team's systems and compliance. People in no team, and administrators, see everything.
+      </p>
+      {error && <p role="alert" data-tone="critical">{error}</p>}
+      <form onSubmit={(e) => { e.preventDefault(); const f = e.target.elements; run({ op: "create_team", id: f.teamId.value.trim(), name: f.teamName.value.trim() }); e.target.reset(); }}>
+        <label>Team ID <input name="teamId" placeholder="hr" required /></label>{" "}
+        <label>Name <input name="teamName" placeholder="Human Resources" required /></label>{" "}
+        <button>Create team</button>
+      </form>
+      {teams.map((t) => (
+        <div key={t.id}>
+          <h3>{t.name} <small>({t.id})</small></h3>
+          <table>
+            <thead><tr><th>Person</th><th>Role in team</th></tr></thead>
+            <tbody>
+              {operators.map((o) => {
+                const m = t.members.find((x) => x.operator === o);
+                return (
+                  <tr key={o}>
+                    <td>{o}</td>
+                    <td>
+                      <select value={m?.role ?? ""} onChange={(e) => run({ op: "set_member", team: t.id, operator: o, role: e.target.value || null })}>
+                        <option value="">not in team</option><option value="member">member</option><option value="manager">manager</option>
+                      </select>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      ))}
+      {teams.length > 0 && sources.length > 0 && (
+        <>
+          <h3>Which team owns each system</h3>
+          <table>
+            <thead><tr><th>System</th><th>Team</th></tr></thead>
+            <tbody>
+              {sources.map((s) => (
+                <tr key={s}>
+                  <td>{s}</td>
+                  <td>
+                    <select value={owner(s)} onChange={(e) => run({ op: "assign_source", source: s, team: e.target.value || null })}>
+                      <option value="">no team</option>
+                      {teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                    </select>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+    </Panel>
   );
 }

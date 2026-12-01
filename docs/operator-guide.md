@@ -116,6 +116,22 @@ Set `RELAY_SPOOL_DIR` to persistent storage accessible only to the relay service
 
 The relay queries PostgreSQL catalogs and does not read table contents or modify privileges. This implementation is for one organization per deployment. Separate databases, ingestion credentials and operator credentials are required for independent organizations. OIDC, per-relay PKI and approved remediation are future work.
 
+## Teams: each team connects and checks its own systems
+
+Departments usually own their own systems: IT the laptops and the endpoint manager, HR the payroll database and HR system, Engineering GitHub. ComplyOS follows that.
+
+- **Administrators** create teams in **Settings → Teams**, choose each person's role in a team (*manager* or *member*), and can move a system between teams.
+- **Team managers** use **My teams** to connect their team's systems: databases, GitHub, AWS, Entra ID, Microsoft 365. They can also enroll their team's laptops. They don't need to be organization administrators. A system they connect belongs to their team from the start. The relay settings they receive use credential references, so the system's credentials stay in the team's own secret store.
+- **Team members** see the compliance of their own team's systems:
+  - in **My teams**: open problems, removals in progress, and systems not reporting;
+  - in People, Operations, the data map, laptop scans and access history: only their team's systems.
+  They can request removals only on their own team's systems.
+- **Administrators, and people who are in no team**, see the whole organization, as before.
+
+Every team change is recorded in Settings history and the evidence vault: creating a team, changing membership, assigning a system, connecting for a team.
+
+API: `GET /api/v1/teams` returns each visible team's compliance. `POST /api/v1/teams` accepts `create_team`, `set_member` and `assign_source` (administrators), and `connect` and `enroll` (team managers).
+
 ## Keep system credentials in your own account
 
 ComplyOS never receives, stores or logs the credentials for your systems:
