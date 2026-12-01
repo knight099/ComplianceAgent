@@ -69,5 +69,21 @@ test("coverage counts every known system, and canaries catch blind spots", async
   await removeCanary(admin, db.id);
   assert.equal((await canaryResults(org)).length, 1);
   assert.deepEqual(await canaryResults("coverage-other"), []);
+
+  // C2: the Entra relay uploads the app inventory; operators read it back.
+  const entraToken = await issue(pool, "relay", "entra-apps", "entra:contoso", null, org);
+  const { POST: appsPost, GET: appsGet } = await import("../../app/api/v1/oauth-apps/route.js");
+  const inv = { format: "complyos.oauth-apps/v1", system: "entra", source: "entra:contoso", observedAt: new Date().toISOString(), coverage: { complete: true }, errors: [],
+    summary: { apps: 1, high: 1, thirdParty: 1 },
+    apps: [{ appId: "a1", name: "QuickMail Sync", publisher: "QuickMail", verifiedPublisher: false, owner: "third-party", enabled: true, risk: "high",
+      reasons: ["can use Mail.ReadWrite"], delegated: [{ resource: "Microsoft Graph", allUsers: false, users: 2, scopes: ["Mail.ReadWrite"] }], application: [] }] };
+  const post = (body, token) => appsPost(new Request("https://c.test/api/v1/oauth-apps", { method: "POST", headers: { authorization: "Bearer " + token, "content-type": "application/json" }, body: JSON.stringify(body) }));
+  assert.equal((await post({ ...inv, source: "entra:other" }, entraToken)).status, 403);
+  const up = await post(inv, entraToken);
+  assert.equal(up.status, 200);
+  assert.equal((await up.json()).high, 1);
+  const rootPw = await issue(pool, "operator", "cov-root", null, "admin", org);
+  const got = await (await appsGet(new Request("https://c.test/api/v1/oauth-apps", { headers: { authorization: "Basic " + Buffer.from("cov-root:" + rootPw).toString("base64") } }))).json();
+  assert.equal(got[0].apps[0].name, "QuickMail Sync");
   assert.equal((await coverage("coverage-other", now)).estimated, 0);
 });

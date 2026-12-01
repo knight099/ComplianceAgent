@@ -490,6 +490,17 @@ The scope file gives the `source` (and `resources` for databases). Settings on t
 
 Only the employee ID, employment status and designation are kept; names, emails and every other field are dropped on the relay as each page arrives. If Zoho returns a status that is in neither list, the run stops and names it, so a leaver is never silently dropped. `node relay/zoho-people.mjs <source> > hr.json` writes the same feed to a file.
 
+## Apps with access to Microsoft 365 (shadow SaaS)
+
+Every app someone consented to in the Microsoft tenant can keep reading mail or files long after anyone remembers it. The Entra relay lists them all, with what each can reach and who consented:
+
+```sh
+ENTRA_TENANT=contoso.onmicrosoft.com ENTRA_TENANT_ID=<tenant GUID> ENTRA_ACCESS_TOKEN=azure-kv:<vault>/complyos-entra-reader \
+  node relay/entra-apps.mjs --upload
+```
+
+It needs the Graph application permission `Application.Read.All` (and `Directory.Read.All` to read consent grants on some tenants). Microsoft's own apps are left out. An app is **high risk** when it can use mail, files, sites, chat or the directory, holds application permissions (which act without any signed-in user), or comes from an unverified third party with data access. Consent by individual users is shown as a count, never who. Results appear under Operations → Apps with access, in the team view of the team that owns the Entra tenant, and in the signed audit report. If consent grants cannot be read, the inventory is marked incomplete instead of showing no consents.
+
 ## Find and fix public Microsoft 365 files
 
 The sharing review finds SharePoint (and optionally OneDrive) files shared through an **Anyone with the link** link. For those files only, it reads the content on the relay and checks for personal data. Only categories and counts are sent to ComplyOS: file contents and matched values stay on the relay.
