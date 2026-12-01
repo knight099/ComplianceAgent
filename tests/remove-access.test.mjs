@@ -31,17 +31,25 @@ test("GitHub: removes membership and collaborator access, tolerates already-remo
   await assert.rejects(executeRemoval({ ...work, account: "bad/../x" }, { token: "t" }, { send: a.send }), /Invalid/);
 });
 
-test("AWS: checks the account, deactivates keys and removes the console password", async () => {
+test("AWS: checks the account, deactivates every credential and adds the deny-all policy", async () => {
   const work = { action: "aws.disable_credentials", source: "aws:123456789012", account: "jordan.lee" };
   const ran = [];
   const run = async (args) => {
     ran.push(args.join(" "));
     if (args[1] === "get-caller-identity") return { Account: "123456789012" };
     if (args[1] === "list-access-keys") return { AccessKeyMetadata: [{ AccessKeyId: "AKIA1111", Status: "Active" }, { AccessKeyId: "AKIA2222", Status: "Inactive" }] };
+    if (args[1] === "list-service-specific-credentials") return { ServiceSpecificCredentials: [{ ServiceSpecificCredentialId: "ACCA5555", ServiceName: "codecommit.amazonaws.com", Status: "Active" }] };
+    if (args[1] === "list-ssh-public-keys") return { SSHPublicKeys: [{ SSHPublicKeyId: "APKA6666", Status: "Active" }] };
+    if (args[1] === "list-signing-certificates") return { Certificates: [{ CertificateId: "CERT7777", Status: "Inactive" }] };
     return {};
   };
   const detail = await executeRemoval(work, {}, { run });
-  assert.equal(detail, "deactivated access key …1111; removed console password");
+  assert.equal(detail, "deactivated access key …1111; removed console password; deactivated service credential …5555; deactivated SSH key …6666; added the ComplyOSLeaverDenyAll policy");
+  assert.ok(ran.includes("iam update-service-specific-credential --user-name jordan.lee --service-specific-credential-id ACCA5555 --status Inactive"));
+  assert.ok(ran.includes("iam update-ssh-public-key --user-name jordan.lee --ssh-public-key-id APKA6666 --status Inactive"));
+  assert.ok(!ran.some((r) => r.includes("CERT7777")), "inactive certificates are left alone");
+  const deny = ran.find((r) => r.startsWith("iam put-user-policy"));
+  assert.match(deny, /--policy-name ComplyOSLeaverDenyAll --policy-document .*"Effect":"Deny","Action":"\*","Resource":"\*"/);
   assert.ok(ran.includes("iam update-access-key --user-name jordan.lee --access-key-id AKIA1111 --status Inactive"));
   assert.ok(!ran.some((r) => r.includes("AKIA2222")), "inactive keys are left alone");
   assert.ok(!ran.some((r) => /delete-user|delete-access-key/.test(r)), "nothing is deleted");

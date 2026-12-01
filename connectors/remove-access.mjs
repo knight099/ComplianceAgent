@@ -1,4 +1,4 @@
-import { parseAccountKey } from "./aws/index.mjs";
+import { DENY_ALL_POLICY, denyAllDocument, parseAccountKey } from "./aws/index.mjs";
 // Write actions run by the source-bound executor on the customer network, with
 // credentials that only the executor holds. Each action re-checks its target first and
 // does exactly one thing. They never delete users or data.
@@ -69,6 +69,32 @@ async function aws(work, _creds, _send, run) {
     try {
       await run(["iam", "delete-login-profile", "--user-name", iamUser]);
       steps.push("removed console password");
+    } catch (e) {
+      if (!missing(e)) throw e;
+    }
+    // Other credentials an IAM user can hold: deactivated, never deleted.
+    const others = [
+      ["list-service-specific-credentials", "ServiceSpecificCredentials", "ServiceSpecificCredentialId", "update-service-specific-credential", "--service-specific-credential-id", "service credential"],
+      ["list-ssh-public-keys", "SSHPublicKeys", "SSHPublicKeyId", "update-ssh-public-key", "--ssh-public-key-id", "SSH key"],
+      ["list-signing-certificates", "Certificates", "CertificateId", "update-signing-certificate", "--certificate-id", "signing certificate"],
+    ];
+    for (const [list, field, idField, update, flag, label] of others) {
+      let items = [];
+      try {
+        items = (await run(["iam", list, "--user-name", iamUser]))[field] ?? [];
+      } catch (e) {
+        if (!missing(e)) throw e;
+      }
+      for (const item of items.filter((x) => x.Status === "Active")) {
+        await run(["iam", update, "--user-name", iamUser, flag, item[idField], "--status", "Inactive"]);
+        steps.push("deactivated " + label + " …" + String(item[idField]).slice(-4));
+      }
+    }
+    // Deny-all inline policy: blocks every remaining path at once (assuming roles, session tokens,
+    // anything not listed above). Reversible: delete the ComplyOSLeaverDenyAll policy.
+    try {
+      await run(["iam", "put-user-policy", "--user-name", iamUser, "--policy-name", DENY_ALL_POLICY, "--policy-document", denyAllDocument]);
+      steps.push("added the " + DENY_ALL_POLICY + " policy");
     } catch (e) {
       if (!missing(e)) throw e;
     }

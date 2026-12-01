@@ -306,7 +306,7 @@ AWS_ACCOUNT_ID=123456789012 node relay/aws-access.mjs /secure/hr-scope.json /sec
 
 | Checked | Needs | Counts as access |
 | --- | --- | --- |
-| IAM users | `iam:GetAccountAuthorizationDetails`, `iam:ListAccessKeys`, `iam:GetLoginProfile` | Active access key or console password |
+| IAM users | `iam:GetAccountAuthorizationDetails`, `iam:ListAccessKeys`, `iam:GetLoginProfile`, `iam:ListServiceSpecificCredentials`, `iam:ListSSHPublicKeys`, `iam:ListSigningCertificates` | Active access key, console password, service-specific credential (CodeCommit, Keyspaces), SSH key or signing certificate, unless the user carries the ComplyOS deny-all policy |
 | IAM roles the user can assume (trust policies) | same | Listed with the user's permissions |
 | `--sso` IAM Identity Center | `sso:ListInstances`, `sso:ListAccountAssignmentsForPrincipal`, `identitystore:GetUserId`, `identitystore:ListGroupMembershipsForMember`, `identitystore:DescribeGroup` | Any account assignment, direct or through a group |
 | `--s3` bucket policies naming the user | `s3:ListAllMyBuckets`, `s3:GetBucketPolicy` | Listed with the user's permissions (first 1,000 buckets) |
@@ -317,7 +317,26 @@ For each employee HR marks as terminated:
 - **NO_ACCESS** means no identity remains, or identities remain without credentials or assignments (noted for clean-up).
 - **UNKNOWN** means there is no mapping, something could not be read, or an SSO user was mapped but `--sso` was not used.
 
-The AWS removal action deactivates the IAM user's active keys, removes the console password, deletes the user's direct Identity Center account assignments and removes them from Identity Center groups. It never deletes users. The executor additionally needs `iam:UpdateAccessKey`, `iam:DeleteLoginProfile`, `sso:DeleteAccountAssignment`, `identitystore:DeleteGroupMembership` and `sts:GetCallerIdentity`.
+**The AWS removal action:**
+- Deactivates the IAM user's active access keys, service-specific credentials, SSH keys and signing certificates, and removes the console password.
+- Adds an inline `ComplyOSLeaverDenyAll` policy (deny every action) to the IAM user. That blocks any path the other steps might miss, such as assuming a role, getting session tokens, or a credential type added later. Delete the policy to undo it.
+- Deletes the user's direct Identity Center account assignments and removes them from Identity Center groups.
+
+It never deletes users or credentials, so every step can be undone.
+
+The independent re-check reads the same credential types and recognizes the deny-all policy. A leftover credential behind that policy no longer counts as access.
+
+**Limits:**
+- Role sessions issued before the removal stay valid until they expire (the role's maximum session duration, 1–12 hours). The report says so.
+- AWS has no API to disable an Identity Center user. Removing their assignments and groups removes the access.
+- Access through an external identity provider (SAML federation) ends when that account is disabled, for example with the Entra removal.
+
+The executor additionally needs:
+- `iam:UpdateAccessKey`, `iam:DeleteLoginProfile`;
+- `iam:UpdateServiceSpecificCredential`, `iam:UpdateSSHPublicKey`, `iam:UpdateSigningCertificate`, and the matching List calls;
+- `iam:PutUserPolicy`, which can be limited to the policy name `ComplyOSLeaverDenyAll`;
+- `sso:DeleteAccountAssignment`, `identitystore:DeleteGroupMembership`;
+- `sts:GetCallerIdentity`.
 
 ## Check Entra ID accounts for people who have left
 

@@ -47,6 +47,21 @@ export function parseAccountKey(key) {
   return out;
 }
 
+// Inline policy the removal executor puts on a leaver's IAM user: deny everything. It blocks
+// every remaining path at once (role assumption, session tokens, credentials missed elsewhere)
+// and is reversible by deleting the policy.
+export const DENY_ALL_POLICY = "ComplyOSLeaverDenyAll";
+export const denyAllDocument = JSON.stringify({ Version: "2012-10-17", Statement: [{ Sid: "ComplyOSLeaver", Effect: "Deny", Action: "*", Resource: "*" }] });
+const isDenyAll = (p) => {
+  if (p?.PolicyName !== DENY_ALL_POLICY) return false;
+  try {
+    const d = typeof p.PolicyDocument === "string" ? JSON.parse(decodeURIComponent(p.PolicyDocument)) : p.PolicyDocument;
+    return [d?.Statement].flat().some((st) => st?.Effect === "Deny" && [st.Action].flat().includes("*") && [st.Resource].flat().includes("*") && !st.Condition);
+  } catch {
+    return false;
+  }
+};
+
 const principalsOf = (doc) => {
   try {
     const d = typeof doc === "string" ? JSON.parse(decodeURIComponent(doc)) : doc;
@@ -59,7 +74,8 @@ const principalsOf = (doc) => {
 };
 
 // details: get-account-authorization-details output (users and roles) or null if it failed.
-// credentials: Map userName -> {keys: [...] | null, console: true|false|null}
+// credentials: Map userName -> {keys: [...] | null, console: true|false|null,
+//   serviceCredentials?, sshKeys?, signingCertificates?: [...] | null (unreadable) | undefined (not checked)}
 // buckets: Map bucketName -> policy document | null (unreadable), or null when S3 was not checked.
 // sso: Map ssoUser -> {exists, groups: [name], assignments: [{account, permissionSet, via}]} | null (unreadable),
 //      or null when Identity Center was not checked.
@@ -86,13 +102,25 @@ export function auditAwsLeavers(scope, { account, mapping, details, credentials,
           anything = true;
           const arn = user.Arn ?? `arn:aws:iam::${account}:user/${ids.iamUser}`;
           const cred = credentials.get(ids.iamUser) ?? { keys: null, console: null };
-          for (const k of cred.keys ?? []) if (k.Status === "Active") retained.push("Active access key …" + String(k.AccessKeyId).slice(-4));
-          if (cred.console === true) retained.push("Console password");
+          const locked = (user.UserPolicyList ?? []).some(isDenyAll);
+          const active = [];
+          for (const k of cred.keys ?? []) if (k.Status === "Active") active.push("Active access key …" + String(k.AccessKeyId).slice(-4));
+          if (cred.console === true) active.push("Console password");
+          for (const c of cred.serviceCredentials ?? []) if (c.Status === "Active") active.push("Active service credential for " + c.ServiceName);
+          for (const k of cred.sshKeys ?? []) if (k.Status === "Active") active.push("Active SSH key …" + String(k.SSHPublicKeyId).slice(-4));
+          for (const c of cred.signingCertificates ?? []) if (c.Status === "Active") active.push("Active signing certificate …" + String(c.CertificateId).slice(-4));
+          // With the deny-all policy in place, a credential left behind can no longer do anything.
+          if (locked) {
+            if (active.length) permissions.push(...active.map((a) => a + " (blocked by " + DENY_ALL_POLICY + ")"));
+          } else retained.push(...active);
           if (cred.keys === null || cred.console === null) unknown.push("Could not read the IAM user's credentials");
+          for (const [k, label] of [["serviceCredentials", "service credentials"], ["sshKeys", "SSH keys"], ["signingCertificates", "signing certificates"]])
+            if (cred[k] === null && !locked) unknown.push("Could not read the IAM user's " + label);
+          if (locked) permissions.push("Locked by the " + DENY_ALL_POLICY + " policy");
           permissions.push(
             ...(user.GroupList ?? []).map((g) => "Group " + g),
             ...(user.AttachedManagedPolicies ?? []).map((p) => "Policy " + p.PolicyName),
-            ...(user.UserPolicyList ?? []).map((p) => "Inline policy " + p.PolicyName),
+            ...(user.UserPolicyList ?? []).filter((p) => !isDenyAll(p)).map((p) => "Inline policy " + p.PolicyName),
             ...roles.filter((r) => principalsOf(r.AssumeRolePolicyDocument).includes(arn)).map((r) => "Can assume role " + r.RoleName),
           );
           if (buckets) for (const [bucket, policy] of buckets) if (policy && principalsOf(policy).includes(arn)) permissions.push("Named in S3 bucket policy " + bucket);
@@ -115,7 +143,10 @@ export function auditAwsLeavers(scope, { account, mapping, details, credentials,
     if (unknown.length) return { ...base, account: key, decision: "UNKNOWN", reason: unknown.join("; ") };
     return {
       ...base, account: key, decision: "NO_ACCESS",
-      ...(anything ? { notes: ["AWS identity still exists without active credentials or account assignments" + (permissions.length ? " (" + permissions.length + " permissions attached)" : "")] } : {}),
+      ...(anything ? { notes: [
+        "AWS identity still exists without usable credentials or account assignments" + (permissions.length ? " (" + permissions.length + " permissions attached)" : ""),
+        "Role sessions issued before the removal stay valid until they expire (the role's maximum session duration)",
+      ] } : {}),
     };
   });
   return {

@@ -101,3 +101,33 @@ test("executor removes Identity Center assignments and group memberships, never 
   assert.ok(ran.includes("sso-admin delete-account-assignment") && ran.includes("identitystore delete-group-membership"));
   assert.ok(!ran.some((r) => /delete-user/.test(r)));
 });
+
+test("other IAM credentials count as retained access; the deny-all policy closes every path", async () => {
+  const { DENY_ALL_POLICY, denyAllDocument } = await import("../connectors/aws/index.mjs");
+  const s = { hrObserved: "2026-11-30T00:00:00Z", employees: [{ id: "E1", status: "terminated" }, { id: "E2", status: "terminated" }, { id: "E3", status: "terminated" }] };
+  const map = { E1: "dev.one", E2: "dev.two", E3: "dev.three" };
+  const arn = (u) => "arn:aws:iam::123456789012:user/" + u;
+  const d = {
+    UserDetailList: [
+      { UserName: "dev.one", Arn: arn("dev.one") },
+      // Locked: deny-all in place, so the leftover SSH key and the assumable role do not count.
+      { UserName: "dev.two", Arn: arn("dev.two"), UserPolicyList: [{ PolicyName: DENY_ALL_POLICY, PolicyDocument: encodeURIComponent(denyAllDocument) }] },
+      // A policy with the right name but a condition is not a full lock.
+      { UserName: "dev.three", Arn: arn("dev.three"), UserPolicyList: [{ PolicyName: DENY_ALL_POLICY, PolicyDocument: { Statement: [{ Effect: "Deny", Action: "*", Resource: "*", Condition: { Bool: { "aws:MultiFactorAuthPresent": "false" } } }] } }] },
+    ],
+    RoleDetailList: [{ RoleName: "Payroll", AssumeRolePolicyDocument: { Statement: [{ Effect: "Allow", Principal: { AWS: [arn("dev.one"), arn("dev.two")] } }] } }],
+  };
+  const creds = new Map([
+    ["dev.one", { keys: [], console: false, serviceCredentials: [{ ServiceName: "codecommit.amazonaws.com", Status: "Active" }], sshKeys: [], signingCertificates: [{ CertificateId: "CERT9999", Status: "Active" }] }],
+    ["dev.two", { keys: [], console: false, serviceCredentials: [], sshKeys: [{ SSHPublicKeyId: "APKA4321", Status: "Active" }], signingCertificates: [] }],
+    ["dev.three", { keys: [], console: false, serviceCredentials: null, sshKeys: [], signingCertificates: [] }],
+  ]);
+  const r = auditAwsLeavers(s, { account: "123456789012", mapping: map, details: d, credentials: creds });
+  validateLeaverReport(r);
+  const by = Object.fromEntries(r.results.map((x) => [x.employeeId, x]));
+  assert.equal(by.E1.decision, "ACCESS_RETAINED");
+  assert.deepEqual(by.E1.paths, ["Active service credential for codecommit.amazonaws.com", "Active signing certificate …9999", "Can assume role Payroll"]);
+  assert.equal(by.E2.decision, "NO_ACCESS", "the deny-all policy blocks the leftover SSH key and the role");
+  assert.ok(by.E2.notes.some((n) => /maximum session duration/.test(n)), "earlier role sessions are called out");
+  assert.equal(by.E3.decision, "UNKNOWN", "a conditional deny is not a lock, and unreadable service credentials stay unknown");
+});

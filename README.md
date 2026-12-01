@@ -185,7 +185,7 @@ For production settings, start from [`.env.example`](.env.example). See also: [w
 | --- | --- |
 | Connectors | Run Entra ID, Saviynt, Intune, GitHub, AWS and Microsoft 365 against a real customer tenant (today they are tested on simulated APIs). Not built: Workday, Okta, on-premises AD, MySQL, SQL Server, Snowflake, Jamf, CrowdStrike. |
 | AI investigator | Qualify on real incidents with the customer's approved model. |
-| Approve and fix | Check GitHub, AWS, Entra ID and Microsoft 365 removals on real sandbox accounts. Remove the AWS paths beyond keys, password and Identity Center (role trust, federation). |
+| Approve and fix | Check GitHub, AWS, Entra ID and Microsoft 365 removals on real sandbox accounts. |
 | Evidence and reports | Point the vault-checkpoint copies (`VAULT_ANCHOR_DIR`) at real write-once storage in production. |
 | Platform | Load tests, tracing, SOC 2, external penetration test. |
 

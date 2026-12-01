@@ -1,6 +1,7 @@
 // Usage: AWS_ACCOUNT_ID=123456789012 node relay/aws-access.mjs hr-scope.json aws-identities.json [hr.csv scope] [--sso] [--s3] [--upload]
 // Uses the AWS CLI with the relay host's read-only credentials (profile, SSO or role).
-// IAM: iam:GetAccountAuthorizationDetails, iam:ListAccessKeys, iam:GetLoginProfile
+// IAM: iam:GetAccountAuthorizationDetails, iam:ListAccessKeys, iam:GetLoginProfile,
+//      iam:ListServiceSpecificCredentials, iam:ListSSHPublicKeys, iam:ListSigningCertificates
 // --sso (IAM Identity Center): sso:ListInstances, sso:ListAccountAssignmentsForPrincipal,
 //        identitystore:GetUserId, identitystore:ListGroupMembershipsForMember, identitystore:DescribeGroup
 // --s3: s3:ListAllMyBuckets, s3:GetBucketPolicy
@@ -38,6 +39,15 @@ for (const { iamUser } of leavers) {
   catch { errors.push("list-access-keys failed for one user"); }
   try { await aws("iam", "get-login-profile", "--user-name", iamUser); entry.console = true; }
   catch (e) { if (missing(e)) entry.console = false; else errors.push("get-login-profile failed for one user"); }
+  // Other credentials an IAM user can hold (CodeCommit/Keyspaces, SSH, X.509 signing).
+  for (const [field, args, key] of [
+    ["serviceCredentials", ["list-service-specific-credentials"], "ServiceSpecificCredentials"],
+    ["sshKeys", ["list-ssh-public-keys"], "SSHPublicKeys"],
+    ["signingCertificates", ["list-signing-certificates"], "Certificates"],
+  ]) {
+    try { entry[field] = (await aws("iam", ...args, "--user-name", iamUser))[key] ?? []; }
+    catch { entry[field] = null; errors.push(args[0] + " failed for one user"); }
+  }
   credentials.set(iamUser, entry);
 }
 

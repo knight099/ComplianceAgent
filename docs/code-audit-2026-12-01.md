@@ -30,8 +30,14 @@ None of these block a demo. Items 1 to 4 should be fixed before a paying custome
 
 Fixed, with tests: **2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 20, 21, 23, 24, 26.** Number 19 was fixed earlier.
 
+**8** was fixed on 1 December 2026 (B2):
+- service-specific credentials, SSH keys and signing certificates are deactivated;
+- a deny-all inline policy closes role assumption and every other path;
+- the re-check covers the same paths.
+
+Earlier role sessions expiring on their own, and Identity Center users that cannot be disabled through the API, are documented limits.
+
 Still open:
-- **8:** AWS paths beyond keys, password and Identity Center. Needs a real AWS sandbox.
 - **22:** unauthenticated backup encryption.
 - **25:** rate-limit buckets.
 

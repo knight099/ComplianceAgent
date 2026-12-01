@@ -18,7 +18,7 @@ Status: ✅ done · 🔨 in progress · ⬜ not started
 | # | Item | Done when |
 | --- | --- | --- |
 | B1 ✅ | **Access history.** Dated records of each person's access across HR, Entra, AWS, GitHub and PostgreSQL. Answers "who could read payroll on 1 October?" through an API, with a timeline on the person's page. | Point-in-time query tested; the Access Graph box turns green |
-| B2 ⬜ | **AWS removal, remaining paths.** Role trust policies, federated access, MFA devices, service-specific credentials and SSH keys, and disabling the Identity Center user. The re-check covers the same paths. | Simulated AWS end to end; audit finding 8 closed |
+| B2 ✅ | **AWS removal, remaining paths.** Role trust policies, federated access, MFA devices, service-specific credentials and SSH keys, and disabling the Identity Center user. The re-check covers the same paths. | Simulated AWS end to end; audit finding 8 closed |
 | B3 ⬜ | **Presentation upgrades.** Show the ServiceNow/Jira ticket, the public-link removal, the signed report with framework coverage, the laptop data scan and the confidence tiers. | Presentation walk-through passes with no errors |
 
 ## Phase C · Coverage, protection and exposure (about 2 weeks)

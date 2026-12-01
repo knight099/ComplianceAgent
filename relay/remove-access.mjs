@@ -5,7 +5,8 @@
 //   GITHUB_TOKEN=<admin:org token>        (github sources)
 //   ENTRA_ACCESS_TOKEN=<User.EnableDisableAccount.All token>   (entra sources)
 //   M365_ACCESS_TOKEN=<Files.ReadWrite.All token>             (m365 sources)
-//   AWS profile with iam:UpdateAccessKey, iam:DeleteLoginProfile, iam:ListAccessKeys  (aws sources)
+//   AWS profile with iam:UpdateAccessKey, iam:DeleteLoginProfile, iam:ListAccessKeys, iam:Update/ListServiceSpecificCredential(s),
+//   iam:Update/ListSSHPublicKey(s), iam:Update/ListSigningCertificate(s), iam:PutUserPolicy  (aws sources)
 //   node relay/remove-access.mjs [--once]
 //
 // Automatic re-check: set RECHECK_COMMAND to the read-only audit for this source, for example
