@@ -188,3 +188,20 @@ test("MySQL accounts go through the same two-person removal and verification", a
   await completeRemoval(executor, { id, outcome: "executed", detail: "locked the account; ended 1 open session" });
   assert.deepEqual(await upload(my("NO_ACCESS", new Date(Date.now() + 1000).toISOString())), { verified: 1, reopened: 0 });
 });
+
+test("SQL Server logins go through the same two-person removal and verification", async () => {
+  const alice = { name: "alice", organization_id: org };
+  const bob = { name: "bob", organization_id: org };
+  const executor = { name: "ms-exec", organization_id: org, source: "sqlserver:payroll" };
+  const ms = (decision, observedAt) => ({
+    format: "complyos.leaver-access/v1", system: "sqlserver", source: "sqlserver:payroll", observedAt, coverage: { logins: true, server: true, databases: true }, errors: [],
+    results: [{ employeeId: "E10", account: "CONTOSO\\ravi", decision, ...(decision === "ACCESS_RETAINED" ? { paths: ["Login can sign in"] } : {}) }],
+  });
+  await upload(ms("ACCESS_RETAINED", new Date().toISOString()));
+  const { id } = await proposeRemoval(alice, { employee: "E10", system: "sqlserver", source: "sqlserver:payroll" });
+  await decideRemoval(bob, { id, decision: "approve" });
+  const work = await leaseRemoval(executor);
+  assert.deepEqual([work.action, work.account], ["sqlserver.disable_login", "CONTOSO\\ravi"]);
+  await completeRemoval(executor, { id, outcome: "executed" });
+  assert.deepEqual(await upload(ms("NO_ACCESS", new Date(Date.now() + 1000).toISOString())), { verified: 1, reopened: 0 });
+});

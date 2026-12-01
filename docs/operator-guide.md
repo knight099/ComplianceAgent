@@ -447,6 +447,18 @@ The connection always uses TLS; the server certificate is verified except on a l
 
 **Removal** goes through the same two-person approval. The executor uses a separate login with `CREATE USER` and `CONNECTION_ADMIN` (`MYSQL_EXECUTOR_URL`); it locks the account (`ALTER USER … ACCOUNT LOCK`) and ends its open sessions. Nothing is dropped. Set `RECHECK_COMMAND="node relay/mysql-access.mjs …  --upload"` with `RECHECK_MYSQL_URL` and `RECHECK_RELAY_TOKEN` so the read-only login confirms it.
 
+## Check SQL Server for people who have left
+
+Same flow as MySQL. The relay finds leavers whose logins are still enabled and lists what each reaches: server roles and permissions, and in every database the user, its roles and explicit permissions. Access through a Windows group is noted but not expanded.
+
+1. Read-only login: `CREATE LOGIN complyos_reader …; GRANT VIEW ANY DEFINITION, CONNECT ANY DATABASE TO complyos_reader;` (and `db_datareader` in the databases to classify).
+2. Map leavers to logins: `{"E1001": "asha", "E1002": "CONTOSO\\ravi"}`.
+3. Run `SQLSERVER_URL=aws-sm:complyos/payroll-sqlserver#url SQLSERVER_SOURCE=sqlserver:payroll node relay/sqlserver-access.mjs /secure/hr.csv /secure/sqlserver-logins.json /secure/hr-scope.json --upload`, and `SQLSERVER_DATABASES=Payroll node relay/classify-sqlserver.mjs --upload`.
+
+Connections are always encrypted; the certificate is verified except on a loopback address (`SQLSERVER_TLS=insecure` for a lab server). Classification reports Transparent Data Encryption, Always Encrypted and masked columns, row-level security and column grants beside the content.
+
+**Removal**: an executor login with `ALTER ANY LOGIN` and `ALTER ANY CONNECTION` (`SQLSERVER_EXECUTOR_URL`) disables the login and ends its sessions after two-person approval. Nothing is dropped. The next read-only check verifies it (`RECHECK_SQLSERVER_URL`).
+
 ## Check Entra ID accounts for people who have left
 
 With a Microsoft Graph token that has `User.Read.All`, run:

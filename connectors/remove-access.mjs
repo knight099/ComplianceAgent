@@ -170,9 +170,16 @@ async function mysql(work, creds) {
   return lockMysqlAccount(work.account, creds.mysql);
 }
 
+// SQL Server: creds.sqlserver is a query function on the executor's own login.
+async function sqlserver(work, creds) {
+  if (typeof creds.sqlserver !== "function") throw Error("Configure SQLSERVER_EXECUTOR_URL");
+  const { disableSqlServerLogin } = await import("./sqlserver/index.mjs");
+  return disableSqlServerLogin(work.account, creds.sqlserver);
+}
+
 const handlers = {
   "m365.remove_anyone_links": m365, "github.remove_member": github, "aws.disable_credentials": aws, "entra.disable_account": entra,
-  "mysql.lock_account": mysql };
+  "mysql.lock_account": mysql, "sqlserver.disable_login": sqlserver };
 
 export async function executeRemoval(work, creds, { send = fetch, run } = {}) {
   const handler = handlers[work.action];

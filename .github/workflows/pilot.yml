@@ -71,6 +71,30 @@ jobs:
       - run: npm ci
       - run: node --test --test-concurrency=1 tests/mysql/*.test.mjs
 
+  sqlserver:
+    name: SQL Server connector
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: Disposable-Ci-Pw-1
+        ports: ['1433:1433']
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P Disposable-Ci-Pw-1 -Q 'SELECT 1' || exit 1"
+          --health-interval 5s --health-timeout 5s --health-retries 30
+    env:
+      COMPLYOS_TEST_SQLSERVER_URL: sqlserver://sa:Disposable-Ci-Pw-1@127.0.0.1:1433/master
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: 24, cache: npm}
+      - run: npm ci
+      - run: node --test --test-concurrency=1 tests/sqlserver/*.test.mjs
+
   compose:
     name: Compose restart
     runs-on: ubuntu-latest

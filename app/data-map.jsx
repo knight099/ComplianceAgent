@@ -19,7 +19,7 @@ export default function DataMap() {
       {!data ? <p>Loading…</p> : !data.length ? <p>No classification yet. Run relay/classify-postgres.mjs or relay/m365-classify.mjs with --upload.</p> : data.map((r) => (
         <details key={r.id} open={r.unreviewedSensitive.length > 0}>
           <summary>
-            {r.system === "m365" ? "Microsoft 365" : r.system === "mysql" ? "MySQL" : "PostgreSQL"} {r.source} ·{" "}
+            {r.system === "m365" ? "Microsoft 365" : r.system === "mysql" ? "MySQL" : r.system === "sqlserver" ? "SQL Server" : "PostgreSQL"} {r.source} ·{" "}
             <span data-tone="critical">{r.counts.restricted} restricted</span> · <span data-tone="warning">{r.counts.personal} personal</span> ·{" "}
             <span data-tone="warning">{r.counts.financial} financial</span> · checked {new Date(r.observedAt).toLocaleString()}
             {!r.coverage.complete && <> · <span data-tone="warning">partial</span></>}
