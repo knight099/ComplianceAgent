@@ -518,6 +518,17 @@ The command checks column names in every table of the listed schemas. With `--sa
 
 Each table records the sample size and method. Each category records the number of matches and of values checked.
 
+**Confidence.** Each match is graded:
+- **high (confirmed):** the value passes its checksum or strict structure check, and the column name or nearby words say what it is;
+- **medium:** one of the two;
+- **low:** the pattern alone.
+
+Phone numbers have no checksum, so they never reach *confirmed*. Headline numbers use confirmed matches only. Everything else is listed as *needs review*.
+
+**Volume.** Each table shows *rows with at least one identifier*: the sample's match rate times the row count, with a 95% interval. It is exact when the whole table was read. The unit is rows, not people, because one person can appear in many rows.
+
+**Reproducing a result.** The row count is exact up to 1 million rows. Each report records the sampling seed and the detection ruleset version. `--seed N` repeats an earlier sample exactly.
+
 A column is classified as holding a category in two cases:
 - **It is common:** at least 3 sampled values, and at least 20% of the non-empty ones, match.
 - **It is rare but validated:** a single value that passes a checksum or strict format check (Aadhaar, PAN, GSTIN, card number, US SSN, secrets). This is shown as *rare content*.

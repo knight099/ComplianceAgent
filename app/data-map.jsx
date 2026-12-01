@@ -1,4 +1,5 @@
 "use client";
+import { formatRows } from "../lib/format-rows.mjs";
 import { useEffect, useState } from "react";
 import { Panel } from "./ui/workspace";
 
@@ -28,7 +29,7 @@ export default function DataMap() {
             </p>
           )}
           <table>
-            <thead><tr><th>{r.system === "postgres" ? "Table" : "Library"}</th><th>Class</th><th>Contains</th><th>{r.system === "postgres" ? "Access reviewed" : "Files checked"}</th></tr></thead>
+            <thead><tr><th>{r.system === "postgres" ? "Table" : "Library"}</th><th>Class</th><th>Contains</th>{r.system === "postgres" && <th>Rows with identifiers (confirmed)</th>}<th>{r.system === "postgres" ? "Access reviewed" : "Files checked"}</th></tr></thead>
             <tbody>
               {r.entries.map((e) => (
                 <tr key={e.location}>
@@ -38,6 +39,7 @@ export default function DataMap() {
                     ? e.columns.map((c) => c.name + " (" + c.categories.map((x) => x.category + (x.ratio ? " " + Math.round(x.ratio * 100) + "%" : "") +
                         (x.tier ? " · " + (x.tier === "high" ? "confirmed" : "needs review") : "")).join(", ") + ")").join("; ")
                     : Object.entries(e.filesWith).map(([k, v]) => k + " in " + v + " files").join(", ")}</td>
+                  {r.system === "postgres" && <td>{e.volume ? formatRows(e.volume.confirmed) + (e.volume.candidates.estimate > e.volume.confirmed.estimate ? "; " + formatRows(e.volume.candidates) + " incl. candidates" : "") : "-"}</td>}
                   <td>{e.kind === "table" ? (e.reviewed ? "Yes" : <span data-tone="critical">No</span>) : e.inspected + " of " + e.files}</td>
                 </tr>
               ))}

@@ -1,4 +1,5 @@
-// Usage: SOURCE_DATABASE_URL=... node relay/classify-postgres.mjs <source name> [--schemas public,hr] [--sample 100|0] [--upload]
+// Usage: SOURCE_DATABASE_URL=... node relay/classify-postgres.mjs <source name> [--schemas public,hr] [--sample 100|0] [--seed N] [--upload]
+//   --seed repeats an earlier sample exactly (the seed is recorded in each report).
 // Reads the catalog and (with sampling) a few values per column in a read-only transaction.
 import pg from "pg";
 import { classifyPostgres } from "../connectors/postgres/classify.mjs";
@@ -11,7 +12,7 @@ if (!process.env.SOURCE_DATABASE_URL) throw Error("Configure SOURCE_DATABASE_URL
 const pool = new pg.Pool({ connectionString: process.env.SOURCE_DATABASE_URL, max: 1, statement_timeout: 15000, options: "-c default_transaction_read_only=on" });
 try {
   const report = await classifyPostgres((sql, p) => pool.query(sql, p), {
-    source, schemas: flag("--schemas", "public").split(","), sampleRows: Number(flag("--sample", "100")),
+    source, schemas: flag("--schemas", "public").split(","), sampleRows: Number(flag("--sample", "100")), ...(flag("--seed", "") ? { seed: Number(flag("--seed", "")) } : {}),
   });
   if (args.includes("--upload")) {
     const control = new URL(process.env.CONTROL_URL);

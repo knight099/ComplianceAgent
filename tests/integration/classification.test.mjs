@@ -48,6 +48,27 @@ test("PostgreSQL tables are classified on the relay without exporting values", a
   assert.deepEqual(tickets.columns.find((c) => c.name === "body").categories.map((c) => [c.category, c.by, c.matches, c.sampled]),
     [["aadhaar", "rare content", 1, 400]]);
   assert.equal(tickets.columns[0].categories[0].tier, "high", "the word Aadhaar next to a Verhoeff-valid number");
+  assert.deepEqual(tickets.volume.confirmed, { estimate: 1, low: 1, high: 1, exact: true }, "the whole table was read: exact count");
+
+  // Volume on a larger table: 50,000 rows, every 10th holds a PAN. The sample-based estimate's
+  // 95% interval must contain the true count (5,000), with an exact row count.
+  await pool.query(`CREATE TABLE shop.kyc(id int, pan text, note text);
+    INSERT INTO shop.kyc SELECT g, CASE WHEN g % 10 = 0 THEN 'ABCPE' || lpad((g % 10000)::text, 4, '0') || 'F' END, 'row ' || g
+      FROM generate_series(1, 50000) g; ANALYZE shop.kyc;`);
+  const big = (await classifyPostgres((sql, p) => pool.query(sql, p), { source: "shop-db", schemas: ["shop"], sampleRows: 1000, seed: 42 }))
+    .entries.find((e) => e.location === "shop.kyc");
+  const again = (await classifyPostgres((sql, p) => pool.query(sql, p), { source: "shop-db", schemas: ["shop"], sampleRows: 1000, seed: 42 }))
+    .entries.find((e) => e.location === "shop.kyc");
+  assert.deepEqual(again.volume, big.volume, "the same seed reproduces the same sample and numbers");
+  assert.equal(big.sampling.method, "row sample");
+  assert.equal(big.volume.rowCount, 50000);
+  assert.equal(big.volume.rowCountExact, true);
+  assert.equal(big.volume.unit, "rows with at least one identifier");
+  const v = big.volume.confirmed;
+  assert.ok(v.low <= 5000 && 5000 <= v.high, `interval ${v.low}-${v.high} must contain 5000 (estimate ${v.estimate})`);
+  assert.ok(v.high - v.low < 2500, "the interval is usefully narrow");
+  const pan = big.columns.find((c) => c.name === "pan").categories[0];
+  assert.ok(pan.rows.low <= 5000 && 5000 <= pan.rows.high);
   assert.equal(tickets.level, "restricted");
   assert.deepEqual(tickets.sampling, { rows: 400, method: "random" });
   assert.equal(report.coverage.sampling, "random");
