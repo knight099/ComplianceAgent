@@ -1,4 +1,4 @@
-// Plain-language wording for the demo. All people, files and devices are fictional sample data.
+// Plain-language wording for the presentation. All people, files and devices are fictional (Northstar Finance).
 export const company = "Northstar Finance";
 
 export const team = {
@@ -36,17 +36,17 @@ export const systemText = {
   hr: ["HR directory (Workday)", "Who works here, and who has left"],
   pg: ["Payroll database (PostgreSQL)", "Who can open payroll tables. Salaries are not read."],
   entra: ["Microsoft Entra ID", "Sign-in accounts and group membership"],
-  aws: ["AWS IAM", "Cloud roles assigned to each person"],
+  aws: ["AWS IAM and Identity Center", "Cloud access keys, sign-in and permission sets for each person"],
   github: ["GitHub", "Code repository membership"],
   iga: ["Saviynt", "Approved exceptions to the access rules"],
   files: ["Microsoft 365 (SharePoint and OneDrive)", "File sharing settings, and whether a file contains personal data"],
-  devices: ["Microsoft Intune", "Encryption status of each company laptop"],
+  devices: ["ComplyOS laptop collector", "Encryption status of each company laptop (Windows, macOS, Linux)"],
 };
 
 export const accessText = {
   pg: "Can open the payroll salary table",
   entra: "Member of the Finance group in Entra ID",
-  aws: "Can use the PayrollReader role in AWS",
+  aws: "Has the PayrollReader permission set in AWS",
   github: "Member of the Finance code repository",
 };
 

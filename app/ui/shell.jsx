@@ -114,9 +114,6 @@ active === label ? "page" : undefined
           ComplyOS
         </Link>
         <div className={styles.tools}>
-          {mockDemo && (
-            <span className={styles.demoLabel}>Demo · sample data</span>
-          )}
           {!mockDemo && logout === "saml" && (
             <form method="post" action="/api/saml/logout"><button type="submit">Sign out</button></form>
           )}

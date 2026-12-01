@@ -42,7 +42,7 @@ function currentStep(data) {
 function Stepper({ screen }) {
   const index = demoSteps.findIndex(([id]) => id === screen);
   return (
-    <ol className={styles.stepper} aria-label="Demo steps">
+    <ol className={styles.stepper} aria-label="Audit steps">
       {demoSteps.map(([id, label], i) => (
         <li
           key={id}
@@ -124,7 +124,7 @@ function Start({ data, busy, act }) {
         </ol>
         <p className={styles.actions}>
           <a className={styles.primary} href={demoLink(currentStep(data))}>
-            {data.analysis ? "Continue the demo →" : "Start the demo →"}
+            {data.analysis ? "Continue →" : "Start the audit →"}
           </a>
           {data.analysis && (
             <button disabled={busy} onClick={() => act([["reset"]], "policies")}>
@@ -133,10 +133,6 @@ function Start({ data, busy, act }) {
           )}
         </p>
       </div>
-      <p className={styles.note}>
-        Everything in this demo is sample data for a fictional company. No real
-        systems are contacted.
-      </p>
     </>
   );
 }
@@ -746,7 +742,7 @@ function Report({ data, busy, act }) {
       {history.length > 0 && <History items={history} />}
       <p className={styles.actions + " " + styles.noPrint}>
         <button disabled={busy} onClick={() => act([["reset"]], "overview")}>
-          Start the demo again
+          Start a new audit
         </button>
       </p>
     </>
@@ -757,7 +753,6 @@ function exportAudit(data) {
   const { scope, analysis, auditAt, baseline, latest, history, verifiedAt } = data;
   download("northstar-audit-report.json", {
     company,
-    note: "Sample data for demonstration",
     scope,
     analysis,
     auditAt,
@@ -796,7 +791,7 @@ export default function Session({ screen }) {
       })
       .catch(() => {
         if (!controller.signal.aborted)
-          setError("The demo could not load. Reload the page to try again.");
+          setError("ComplyOS could not load. Reload the page to try again.");
       });
     return () => controller.abort();
   }, []);
@@ -858,7 +853,7 @@ export default function Session({ screen }) {
   return (
     <main className={styles.workspace}>
       <p className={styles.company}>
-        {company} <span>Sample data</span>
+        {company}
       </p>
       <h1>{titles[screen]}</h1>
       {screen !== "overview" && <Stepper screen={screen} />}

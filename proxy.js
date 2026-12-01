@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { demoLink } from "./app/demo/enterprise/screens";
+import { demoLink, presentationBase } from "./app/demo/enterprise/screens";
 import { clientKey, createLimiter, ruleFor } from "./lib/rate-limit.mjs";
 import { log } from "./lib/log.mjs";
 
@@ -27,11 +27,16 @@ export function proxy(request) {
     return NextResponse.redirect(login);
   }
 
+  // Presentation: clean addresses (/audits, /audits/plan …) served by the guided workspace.
+  if (process.env.COMPLYOS_MOCK_DEMO === "1" && (pathname === presentationBase || pathname.startsWith(presentationBase + "/"))) {
+    const target = request.nextUrl.clone();
+    target.pathname = "/demo/enterprise" + pathname.slice(presentationBase.length);
+    return NextResponse.rewrite(target);
+  }
   if (!pathname.startsWith("/api/") && !pathname.startsWith("/scim/") && !Object.hasOwn(demoRoutes, pathname)) return NextResponse.next();
   if (Object.hasOwn(demoRoutes, pathname)) {
     if (process.env.COMPLYOS_MOCK_DEMO !== "1") return NextResponse.next();
     const destination = request.nextUrl.clone();
-    destination.host = request.headers.get("host") ?? destination.host;
     destination.pathname = demoLink(demoRoutes[pathname]);
     return NextResponse.redirect(destination);
   }

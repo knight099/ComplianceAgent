@@ -89,7 +89,7 @@ export function AgentFlow({ data }) {
         ))}
       </ol>
       <p>
-        Simulated agent · read-only audit. Access changes require a separate
+        Audit agent · read-only. Access changes require a separate
         approval.
       </p>
     </Panel>

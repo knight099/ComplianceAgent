@@ -21,7 +21,7 @@ The first run creates private secrets in `.env`, builds and starts everything, a
 | Command | What it does |
 | --- | --- |
 | `./setup.sh` | Start ComplyOS (first run: secrets and administrator) |
-| `./setup.sh demo` | Start the guided sales demo with sample data |
+| `./setup.sh present` | Start the guided presentation (Northstar Finance) at http://localhost:3000/audits |
 | `./setup.sh stop` | Stop everything (data is kept) |
 | `./setup.sh status` | Show what is running |
 | `./setup.sh reset` | Delete all local data and start fresh (asks first) |
@@ -30,7 +30,7 @@ On Windows, run it from WSL. For a production install, copy [`.env.example`](.en
 
 ## Present ComplyOS in five minutes
 
-**For a sales or stakeholder presentation**, run the guided demo. With Node.js 24 installed, run these commands from the repository root and open [the demo](http://127.0.0.1:3100).
+**For a sales or stakeholder presentation**, run the guided demo. With Node.js 24 installed, run these commands from the repository root and open [the presentation](http://127.0.0.1:3100/audits). With Docker, `./setup.sh present` does the same at http://localhost:3000/audits.
 
 ```sh
 npm ci

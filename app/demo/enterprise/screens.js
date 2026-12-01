@@ -1,4 +1,4 @@
-// The demo is one linear story. Each step is a page the presenter walks through in order.
+// The presentation is one linear story. Each step is a page the presenter walks through in order.
 export const demoSteps = [
   ["policies", "Company policies"],
   ["plan", "Audit plan"],
@@ -24,7 +24,10 @@ const legacy = {
   reports: "report",
 };
 
+// Clean addresses shown in the browser during a presentation; proxy.js serves them from /demo/enterprise.
+export const presentationBase = "/audits";
+
 export function demoLink(screen) {
   const id = legacy[screen] ?? screen;
-  return "/demo/enterprise" + (id === "overview" || !demoScreens[id] ? "" : "/" + id);
+  return presentationBase + (id === "overview" || !demoScreens[id] ? "" : "/" + id);
 }

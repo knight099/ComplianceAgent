@@ -1,29 +1,32 @@
-# Demo script · ComplyOS in five minutes
+# Presenter script · ComplyOS in five minutes
 
-**The question the demo answers:** *Can Northstar Finance prove it follows its own security rules?*
+**The question the presentation answers:** *Can Northstar Finance prove it follows its own security rules?*
 
-The demo follows one audit from start to finish. Every page has:
+You walk through one audit from start to finish. Every page has:
 
 - a **step bar** at the top (1 to 6) and in the sidebar,
 - a **“What happens here / Why it matters”** box you can read aloud,
 - **one main green button** that moves the story forward.
 
-All people, systems and files are sample data for a fictional company. No real systems are contacted.
+Northstar Finance and its people, systems and files are a fictional company; no real systems are contacted. The screens do not say “demo” or “sample data”. If someone asks whether this is a real customer, say it is a reference company built to show a full audit.
 
 ## Before the meeting
 
 ```sh
-npm ci
-npm run demo:mock
+./setup.sh present
 ```
 
-Open `http://127.0.0.1:3100`. If you rehearsed earlier, click **Start over** on the start page (or **Start the demo again** at the end of the report).
+Open `http://localhost:3000/audits` and switch the browser to full screen (F11, or Ctrl+Cmd+F on a Mac). The address bar shows clean product addresses: `/audits`, `/audits/plan`, `/audits/findings` and so on.
+
+Without Docker, use `npm ci && npm run demo:mock` and open `http://127.0.0.1:3100/audits`.
+
+If you rehearsed earlier, click **Start over** on the start page (or **Start a new audit** at the end of the report).
 
 ## The script
 
 | Step | Click | Say |
 | --- | --- | --- |
-| Start (0:00) | **Start the demo** | “Most companies find out whether they follow their own rules once a year, from spreadsheets. Let’s see it done in five minutes.” |
+| Start (0:00) | **Start the audit** | “Most companies find out whether they follow their own rules once a year, from spreadsheets. Let’s see it done in five minutes.” |
 | 1 · Company policies (0:20) | Open a document, then **Let AI read the policies** | “These are the company’s own rules: an employee exit procedure and a data protection policy. The compliance team uploads them once.” |
 | 2 · Audit plan (0:50) | Point at the quotes, then **Approve the plan** | “The AI turned the rules into four checks. Each check quotes the exact sentence it comes from and lists the systems it needs. A person approves the plan. The AI never decides alone what to look at.” |
 | 3 · Run the audit (1:30) | **Run the audit** and let the log run | “ComplyOS connects read-only. It reads permission lists and settings, never private content such as salaries. 1,000 people, 500 files and 800 laptops are checked in seconds.” |
@@ -38,7 +41,7 @@ Open `http://127.0.0.1:3100`. If you rehearsed earlier, click **Start over** on 
 - **Does the AI change anything on its own?** No. The AI only builds the checklist. Changes need a request and a second person’s approval.
 - **Do you read our data?** No. ComplyOS reads who has access, not the content. File checks report only the *type* of personal data found.
 - **What if a system isn’t connected?** The check is marked “not checked”. It is never reported as passing.
-- **Is this real?** The demo uses sample data. The same workflow runs against a real PostgreSQL database in the [live offboarding demo](live-demo.md).
+- **Is this a real customer?** Northstar Finance is a reference company. The same workflow runs on real systems: access removal and re-checking work live against PostgreSQL ([live run](live-demo.md)). GitHub, AWS, Entra ID and Microsoft 365 are built and tested, and are qualified with each customer during the pilot.
 
 ## Use your own documents
 

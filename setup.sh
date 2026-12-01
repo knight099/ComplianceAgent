@@ -2,7 +2,8 @@
 # One-command local setup for ComplyOS.
 #
 #   ./setup.sh            start ComplyOS at http://localhost:3000 (first run creates secrets and an admin)
-#   ./setup.sh demo       start the guided sales demo instead (sample data, no sign-in)
+#   ./setup.sh present    start the guided presentation (Northstar Finance, no sign-in) at /audits
+#   ./setup.sh demo       same as present
 #   ./setup.sh stop       stop everything (data is kept)
 #   ./setup.sh status     show what is running
 #   ./setup.sh reset      stop and DELETE all local data, then start fresh
@@ -31,8 +32,9 @@ case "$mode" in
     docker compose down --volumes --remove-orphans
     rm -f .env .complyos-admin
     mode=start ;;
+  present) mode=demo ;;
   start|demo) ;;
-  *) sed -n '2,10p' "$0"; exit 1 ;;
+  *) sed -n '2,11p' "$0"; exit 1 ;;
 esac
 
 # 1. Secrets, created once and kept in .env (never committed).
@@ -63,8 +65,8 @@ curl -fsS --retry 10 --retry-delay 2 --retry-all-errors "$url/api/health" >/dev/
 # 3. First administrator, created once. The password is shown only now.
 if [ "$mode" = demo ]; then
   say ""
-  say "The guided demo is running: $url"
-  echo "Follow the six steps on screen. Script: docs/demo-script.md. Stop with ./setup.sh stop"
+  say "Ready to present: $url/audits"
+  echo "Follow the six steps on screen. Presenter script: docs/demo-script.md. Stop with ./setup.sh stop"
   exit 0
 fi
 if [ ! -f .complyos-admin ]; then
