@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { Panel } from "../ui/workspace";
+import { PersonHistory } from "../access-history";
 
 const systemNames = { postgres: "PostgreSQL", github: "GitHub", aws: "AWS IAM", entra: "Microsoft Entra ID" };
 const stateText = {
@@ -145,6 +146,7 @@ export default function Leavers() {
               <ul>{Object.entries(meta.actions).map(([k, a]) => <li key={k}><strong>{systemNames[k]}</strong>: {a.label}</li>)}</ul>
             </details>
           )}
+          <PersonHistory employee={person.employeeId} />
           {person.laptops.length > 0 && (
             <>
               <h3>Laptops</h3>

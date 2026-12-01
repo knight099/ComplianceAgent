@@ -35,10 +35,10 @@
 <text x="290.0" y="399.0" fill="#fafafa" font-size="16" font-weight="700" text-anchor="middle" dominant-baseline="middle">Data Discovery</text>
 <text x="290.0" y="419.0" fill="#d0d0d0" font-size="11.5" text-anchor="middle" dominant-baseline="middle">Laptops, PostgreSQL tables (random sampling),</text>
 <text x="290.0" y="434.0" fill="#d0d0d0" font-size="11.5" text-anchor="middle" dominant-baseline="middle">SharePoint libraries · checksum-validated detectors</text>
-<rect x="510" y="380" width="400" height="80" rx="10" fill="#3d2c12" stroke="#f39b41" stroke-width="2"/>
+<rect x="510" y="380" width="400" height="80" rx="10" fill="#123d2a" stroke="#32ba76" stroke-width="2"/>
 <text x="710.0" y="399.0" fill="#fafafa" font-size="16" font-weight="700" text-anchor="middle" dominant-baseline="middle">Access Graph</text>
 <text x="710.0" y="419.0" fill="#d0d0d0" font-size="11.5" text-anchor="middle" dominant-baseline="middle">One person linked across HR, Entra, AWS,</text>
-<text x="710.0" y="434.0" fill="#d0d0d0" font-size="11.5" text-anchor="middle" dominant-baseline="middle">GitHub, PostgreSQL · no history (time-travel) queries</text>
+<text x="710.0" y="434.0" fill="#d0d0d0" font-size="11.5" text-anchor="middle" dominant-baseline="middle">GitHub, PostgreSQL · history: who had access on any date</text>
 <rect x="90" y="474" width="400" height="80" rx="10" fill="#123d2a" stroke="#32ba76" stroke-width="2"/>
 <text x="290.0" y="493.0" fill="#fafafa" font-size="16" font-weight="700" text-anchor="middle" dominant-baseline="middle">Policy Engine</text>
 <text x="290.0" y="513.0" fill="#d0d0d0" font-size="11.5" text-anchor="middle" dominant-baseline="middle">AI checklist agent with citations,</text>

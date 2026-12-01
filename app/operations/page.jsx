@@ -11,6 +11,7 @@ import LeaverAccess from "../leaver-access";
 import DeviceScans from "../device-scans";
 import PublicFiles from "../public-files";
 import DataMap from "../data-map";
+import { AccessOnDate } from "../access-history";
 export default function Page() {
   const [runs, setRuns] = useState(null),
     [error, setError] = useState("");
@@ -36,6 +37,7 @@ export default function Page() {
       <AccessReviews />
       <LeaverAccess />
       <DataMap />
+      <div id="access-history"><AccessOnDate /></div>
       <PublicFiles />
       <DeviceScans />
       <div id="alerts"><CollectionAlerts runs={runs} /></div>

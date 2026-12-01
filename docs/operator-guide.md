@@ -424,6 +424,20 @@ Each PDF is signed with Ed25519 and recorded in an append-only report register. 
 
 API: `POST /api/v1/reports/audit` returns the PDF, with `X-Report-Id`, `X-Report-Sha256` and `X-Report-Signature` headers. `GET /api/v1/reports/audit` returns the register. `POST /api/v1/reports/verify` checks an uploaded PDF.
 
+## Access history: who had access on a date
+
+ComplyOS keeps every access report it receives, so it can answer questions about the past. **Operations → Access on a date** shows who could access what at the end of a chosen day, for example "who could read `public.salaries` on 1 October?". It covers PostgreSQL tables and Entra ID, AWS and GitHub leaver checks.
+
+- Each source uses its latest report collected on or before that date. The result shows how old that evidence was.
+- Sources with no report yet are listed as **not covered**, so an empty answer never hides missing evidence.
+- On each person's page (**People**), **History** shows their access as periods per system, account and target, such as "access from 29 Sep until 3 Oct, then no access". It also shows when each removal was requested, approved, executed and verified.
+
+API:
+- `GET /api/v1/access-history?at=2026-10-01T23:59:59Z&target=salaries` for access on a date; `employee` and `system` narrow it further.
+- `GET /api/v1/access-history?employee=E104&timeline=1` for one person's history.
+
+The history is read from the stored reports, which are themselves sealed in the evidence vault, so it cannot be edited separately.
+
 ## Evidence vault: prove nothing was changed
 
 The database itself adds every record that matters to a per-organization **hash chain** the moment it is stored. That covers collected evidence, database access reviews, leaver checks, sharing reviews, laptop scans, audit plans, AI activity, incident notes, settings changes, issued reports, and every state of every removal: requested, approved, executed, verified.

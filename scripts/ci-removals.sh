@@ -50,6 +50,9 @@ as alice "$alice" "$base/api/v1/sharing-reviews" | jq -e '.[0].summary.withPerso
 fix=$(as alice "$alice" -H 'Content-Type: application/json' -d '{"op":"propose_sharing","source":"m365:contoso","driveId":"d1","itemId":"f1"}' "$base/api/v1/access-removals" | jq -r .id)
 as bob "$bob" -H 'Content-Type: application/json' -d "{\"op\":\"approve\",\"id\":\"$fix\"}" "$base/api/v1/access-removals" | jq -e '.state == "approved"'
 echo "Microsoft 365 fix approved; executor for m365 is a separate identity and is exercised in the integration test"
+# Access history through the app's restricted database login: E104's GitHub access over time.
+as alice "$alice" "$base/api/v1/access-history?employee=E104&timeline=1" | jq -e 'any(.intervals[]; .system == "github" and .state == "access") and any(.events[]; .kind == "removal verified")'
+as alice "$alice" "$base/api/v1/access-history" | jq -e 'any(.sources[]; .source == "github:ci-org")'
 # Audit workflow: build a plan from a policy, approve it, and read the step status.
 docs='[{"name":"exit.md","text":"Disable GitHub accounts of leavers within 24 hours.\nFiles with personal data must never be shared through a public link."}]'
 plan=$(as alice "$alice" -H 'Content-Type: application/json' -d "{\"docs\":$docs}" "$base/api/v1/audit-plans")
