@@ -264,6 +264,20 @@ Relays and executors keep their own credentials. An administrator who was given 
 
 ComplyOS supports listing and filtering (`userName eq "…"`), creating, reading, replacing, updating (both Okta-style and Entra-style changes, including `"False"` text values), and deleting users. Deactivating or deleting a user revokes their access and ends their open sessions at once. Users created through SCIM have no password and can only sign in through SAML. Every SCIM change appears in **Settings history** and in the evidence vault.
 
+## Coverage: how much was actually scanned
+
+Every audit opens with "Scanned X of an estimated Y systems" (the audit page, step 3, and the first section of the signed report). The estimate is every laptop and system ComplyOS knows exists: laptops enrolled in ComplyOS, laptops listed by ManageEngine, systems with a relay credential, systems assigned to a team, and anything that ever sent evidence. A laptop counts as covered with encryption evidence from the last 7 days; a data system with a collection from the last 7 days. Known systems that went silent stay in the denominator and are named, so a smaller scan never looks like a cleaner one. Team members see coverage for their own team's systems.
+
+### Canary tests
+
+To prove the scanner finds what it should, plant a test value in a known place and record the place, never the value:
+
+1. Put a valid test identifier (for example a Verhoeff-valid test Aadhaar next to the word "Aadhaar") in a table, a SharePoint library or a file in a scanned laptop folder.
+2. On the audit page, open **Canary tests** and record the system, the location (`public.customers`, the library name, or the file as the laptop scan shows it, such as `folder-1/hr/test.xlsx`) and the kind of value (`aadhaar`, `pan`, `card`…).
+3. After the next scan of that place the canary shows **Found** or **Missed**. A miss is a blind spot (a sampled-out table, an unreadable file type, a folder outside the scan) and is printed in the audit report.
+
+Analysts and admins record canaries (`POST /api/v1/coverage`); team members only for their team's systems.
+
 ## Run an audit end to end
 
 **Audit** in the sidebar (`/audit`) follows the same six steps as the guided demo, using your real data:

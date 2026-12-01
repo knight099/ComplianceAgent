@@ -34,7 +34,7 @@ Status: ✅ done · 🔨 in progress · ⬜ not started
 
 | # | Item | Done when |
 | --- | --- | --- |
-| C1 ⬜ | **Coverage with a denominator.** Reports open with "scanned X of an estimated Y systems". The estimate draws on enrolled devices, directory devices and connected sources. A canary test mode checks for records the customer planted. | Coverage section first in the audit report; canary test passes |
+| C1 ✅ | **Coverage with a denominator.** Reports open with "scanned X of an estimated Y systems". The estimate draws on enrolled devices, directory devices and connected sources. A canary test mode checks for records the customer planted. | Coverage section first in the audit report; canary test passes |
 | C2 ⬜ | **Shadow SaaS inventory.** Apps with OAuth access to the tenant and their scopes, from Entra (`oauth2PermissionGrants`, service principals). | Findings for high-risk scopes |
 | C3 ⬜ | **Protection state as its own signal.**<br>- Database: TLS, encryption settings, and whether a sensitive column is masked.<br>- Files: password-protected Office and PDF files.<br>- Shares: access lists.<br>- S3: default encryption.<br>Content says *what* data is there; protection says *how exposed* it is. | Shown beside each sensitive location |
 | C4 ⬜ | **Keyed value hash, deduplication, environment split.** An HMAC of each match with a per-installation secret (never a plain hash, which can be brute-forced). Duplicate files are removed by content hash. Production, backup, test and archive locations are reported separately. | Duplicate copies counted once; test fixtures do not inflate headline numbers |

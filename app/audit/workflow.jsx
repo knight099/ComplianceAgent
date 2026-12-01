@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Panel } from "../ui/workspace";
 import AuditPlanner from "../audit-plan/planner";
 import AuditReportPanel from "../audit-report-panel";
+import Coverage from "./coverage";
 
 const steps = [
   ["policies", "Company policies"],
@@ -89,6 +90,7 @@ export default function AuditWorkflow() {
         <>
           <section id="step-collect">
             <Panel title="3. Collect evidence">
+              <Coverage />
               <p>Relays on your network collect evidence read-only. Each system the plan needs must be collected after the plan was approved, from every source and enrolled laptop. A system is only as current as its oldest source.</p>
               <table>
                 <thead><tr><th>System</th><th>Status</th><th>Last collected</th><th>How to collect</th></tr></thead>
