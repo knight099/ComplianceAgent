@@ -148,7 +148,7 @@ ORDER = ["private key", "AWS access key", "GitHub token", "Slack token", "API ke
          "GSTIN", "IBAN", "IFSC code", "date of birth", "payment card number", "Aadhaar number", "PAN", "US SSN",
          "phone number", "address"]
 
-def detect(text, tiers=None):
+def detect(text, tiers=None, values=None):
     """Counts per category. If `tiers` is a dict, it also receives {category: {high, medium, low}}:
     high = validated and confirmed by nearby words, medium = one of the two, low = pattern only."""
     found, taken = {}, []
@@ -163,6 +163,8 @@ def detect(text, tiers=None):
             if name != "address":
                 taken.append(m.span())
             n += 1
+            if values is not None:
+                values.setdefault(name, set()).add(m.group(0))
             if tiers is not None:
                 t = tiers.setdefault(name, {"high": 0, "medium": 0, "low": 0})
                 t[tier_of(name, text, m.start(), m.end())] += 1
@@ -172,7 +174,31 @@ def detect(text, tiers=None):
         for name in NEEDS_ANCHOR:
             found.pop(name, None)
             if tiers is not None: tiers.pop(name, None)
+            if values is not None: values.pop(name, None)
     return found
+
+# ---------- environments and keyed fingerprints (twin of lib/environment.mjs) ----------
+def _word(w): return r"(?:^|[^a-z0-9])(?:" + w + r")(?:[^a-z0-9]|$)"
+ENVIRONMENT_RULES = [
+    ("test", _word(r"tests?|testing|fixtures?|samples?|dummy|mocks?|fake|seeds?|staging|stage|dev|develop|qa|uat|sandbox|demo")),
+    ("backup", _word(r"backups?|bak|bkp|dumps?|snapshots?|copy of|.*_bak|.*_backup|.*\.bak")),
+    ("archive", _word(r"archives?|archived|old|history|historical|legacy|retired|deprecated")),
+]
+_ENV = [(e, re.compile(rx, re.I)) for e, rx in ENVIRONMENT_RULES]
+
+def environment_of(location):
+    text = re.sub(r"([a-z])([A-Z])", r"\1 \2", str(location or ""))
+    text = re.sub(r"[_\-./\\]+", " ", text).lower()
+    for env, rx in _ENV:
+        if rx.search(text): return env
+    return "production"
+
+def normalize_value(v):
+    return re.sub(r"[^a-z0-9@.]", "", str(v).lower())
+
+def value_fingerprint(key, category, value):
+    """HMAC-SHA256 with a secret kept in the customer network; a plain hash of an identifier can be reversed."""
+    return hmac.new(key, (category + ":" + normalize_value(value)).encode(), hashlib.sha256).hexdigest()[:32]
 
 # ---------- file types ----------
 CODE = {".py",".js",".mjs",".cjs",".ts",".tsx",".jsx",".java",".kt",".go",".rb",".php",".cs",".c",".cc",".cpp",".h",
@@ -248,6 +274,10 @@ def read_text(path, kind, limit, tools):
 # ---------- scan ----------
 def scan(cfg, salt=b""):
     opts = cfg.get("content_scan") or {}
+    # Fingerprints use the installation's value key when IT distributes one (the same key on every
+    # laptop and relay, never sent to ComplyOS), so duplicates are recognised across machines;
+    # otherwise the laptop's own key.
+    value_key = bytes.fromhex(cfg["value_key"]) if cfg.get("value_key") else (salt or b"complyos")
     roots = opts.get("roots") or []
     if not roots: raise ValueError("content_scan.roots must list the folders IT approved for scanning")
     excludes = DEFAULT_EXCLUDES + list(opts.get("exclude") or [])
@@ -261,8 +291,11 @@ def scan(cfg, salt=b""):
     if opts.get("ocr"): tools["tesseract"] = shutil.which("tesseract")
 
     stats = {"files_seen": 0, "inspected": 0, "with_findings": 0, "skipped_large": 0, "unreadable": 0,
-             "not_inspected": {}, "by_kind": {}, "password_protected": 0}
+             "not_inspected": {}, "by_kind": {}, "password_protected": 0, "duplicates": 0, "by_environment": {}}
     totals, findings, confidence = {}, [], {}
+    # Headline totals count production files only, each distinct file once. Test, backup and
+    # archive locations are reported beside them in other_totals.
+    other_totals, seen_files, distinct = {}, set(), {}
     partial = False
     for root_label, root in enumerate(roots):
         base = pathlib.Path(os.path.expandvars(os.path.expanduser(root)))
@@ -300,35 +333,51 @@ def scan(cfg, salt=b""):
                     stats["not_inspected"][reason] = stats["not_inspected"].get(reason, 0) + 1
                     continue
                 stats["inspected"] += 1
-                tiers = {}
-                found = detect(text, tiers)
+                tiers, values = {}, {}
+                found = detect(text, tiers, values)
                 del text
                 if not found: continue
-                stats["with_findings"] += 1
-                for k, v in found.items(): totals[k] = totals.get(k, 0) + v
-                for k, t in tiers.items():
-                    agg = confidence.setdefault(k, {"high": 0, "medium": 0, "low": 0})
-                    for level, n in t.items(): agg[level] += n
+                with open(path, "rb") as f:
+                    digest = hmac.new(value_key, f.read(max_bytes), hashlib.sha256).hexdigest()[:32]
+                rel = str(path.relative_to(base)).replace("\\", "/")
+                env = environment_of(rel)
+                duplicate = digest in seen_files
+                seen_files.add(digest)
+                stats["by_environment"][env] = stats["by_environment"].get(env, 0) + 1
+                if duplicate:
+                    stats["duplicates"] += 1
+                elif env == "production":
+                    stats["with_findings"] += 1
+                    for k, v in found.items(): totals[k] = totals.get(k, 0) + v
+                    for k, t in tiers.items():
+                        agg = confidence.setdefault(k, {"high": 0, "medium": 0, "low": 0})
+                        for level, n in t.items(): agg[level] += n
+                    for k, vs in values.items():
+                        distinct.setdefault(k, set()).update(value_fingerprint(value_key, k, v) for v in vs)
+                else:
+                    bucket = other_totals.setdefault(env, {})
+                    for k, v in found.items(): bucket[k] = bucket.get(k, 0) + v
+                del values
                 if len(findings) >= max_findings:
                     partial = True
                     continue
-                rel = str(path.relative_to(base)).replace("\\", "/")
                 shown = ("folder-%d/" % (root_label + 1)) + rel if path_mode == "relative" else \
                     hmac.new(salt, str(path).encode(), hashlib.sha256).hexdigest()[:24]
-                with open(path, "rb") as f:
-                    digest = hashlib.sha256(f.read(max_bytes)).hexdigest()
                 findings.append({
                     "file": shown, "kind": kind, "size": st.st_size,
                     "modified": datetime.datetime.fromtimestamp(st.st_mtime, datetime.timezone.utc).isoformat(),
-                    "sha256": digest, "categories": found, "confidence": tiers,
-                    "protection": protected or "none",
+                    "fingerprint": digest, "categories": found, "confidence": tiers,
+                    "protection": protected or "none", "environment": env, "duplicate": duplicate,
                 })
             else:
                 continue
             break
     findings.sort(key=lambda f: -sum(f["categories"].values()))
     return {"roots": len(roots), "partial": partial, "ocr": bool(tools.get("tesseract")),
-            "stats": stats, "totals": totals, "confidence": confidence, "ruleset": RULESET_VERSION, "findings": findings}
+            "stats": stats, "totals": totals, "confidence": confidence, "ruleset": RULESET_VERSION, "findings": findings,
+            "other_totals": other_totals,
+            # Distinct identifiers in production files on this laptop (counted with keyed fingerprints, which stay here).
+            "distinct": {k: len(v) for k, v in distinct.items()}}
 
 def main():
     p = argparse.ArgumentParser(description="Scan approved folders for personal data and secrets")

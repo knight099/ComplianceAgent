@@ -83,3 +83,44 @@ test("password-protected Office and PDF files are counted, and marked on finding
   assert.equal(scan.stats.not_inspected["password-protected"], 1, "encrypted Office content cannot be read and is not guessed");
   assert.equal(scan.findings.find((f) => f.file === "folder-1/open.docx").protection, "none");
 });
+
+test("duplicates count once, test/backup/archive copies stay out of the headline, fingerprints are keyed", async () => {
+  const { createHash } = await import("node:crypto");
+  const { environmentOf, valueFingerprint } = await import("../lib/environment.mjs");
+  const vectors = JSON.parse(readFileSync("tests/fixtures/environment-vectors.json", "utf8"));
+  for (const [loc, env] of vectors.environments) assert.equal(environmentOf(loc), env, loc);
+  for (const f of vectors.fingerprints) assert.equal(valueFingerprint(Buffer.from(f.key, "hex"), f.category, f.value), f.hmac);
+  // The Python twin gives the same answers.
+  const py = execFileSync("python3", ["-I", "-c", `import json,sys; sys.path.insert(0,'collectors'); import content_scan as c
+v=json.load(open('tests/fixtures/environment-vectors.json'))
+print(json.dumps([[c.environment_of(l) for l,_ in v['environments']],[c.value_fingerprint(bytes.fromhex(f['key']),f['category'],f['value']) for f in v['fingerprints']]]))`], { encoding: "utf8" });
+  assert.deepEqual(JSON.parse(py), [vectors.environments.map((x) => x[1]), vectors.fingerprints.map((f) => f.hmac)]);
+
+  const dir = mkdtempSync(join(tmpdir(), "complyos-scan-"));
+  const row = "name,aadhaar\nA,2345 6789 0124\nB,2341 2341 2346\n";
+  for (const d of ["hr", "hr/copies", "tests/fixtures", "Backups", "Archive"]) mkdirSync(join(dir, d), { recursive: true });
+  writeFileSync(join(dir, "hr", "staff.csv"), row);
+  writeFileSync(join(dir, "hr", "copies", "staff (1).csv"), row); // same bytes: a duplicate
+  writeFileSync(join(dir, "hr", "more.csv"), "name,aadhaar\nC,2345 6789 0124\n"); // same person again: distinct stays 2
+  writeFileSync(join(dir, "tests", "fixtures", "users.csv"), "name,aadhaar\nT,2341 2341 2346\n");
+  writeFileSync(join(dir, "Backups", "staff-2024.csv"), "name,aadhaar\nZ,2341 2341 2346\nY,2345 6789 0124\n");
+  writeFileSync(join(dir, "Archive", "old.csv"), "name,aadhaar\nQ,2345 6789 0124\n");
+  const config = join(dir, "device.json");
+  const valueKey = "11".repeat(32);
+  writeFileSync(config, JSON.stringify({ device: "LT-6", key: "ab".repeat(32), value_key: valueKey, content_scan: { roots: [dir], exclude: ["*device.json", "*bundle*"] } }));
+  execFileSync("python3", ["collectors/content_scan.py", config, join(dir, "bundle.out")]);
+  const bundle = JSON.parse(readFileSync(join(dir, "bundle.out"), "utf8"));
+  const scan = verifyDeviceUpload(bundle, { "LT-6": { key: "ab".repeat(32), organization: "o" } }).observation.facts[0];
+  assert.equal(scan.totals["Aadhaar number"], 3, "staff.csv (2) + more.csv (1); the copy, the fixture, the backup and the archive are not in the headline");
+  assert.equal(scan.distinct["Aadhaar number"], 2, "two distinct people's numbers");
+  assert.equal(scan.stats.duplicates, 1);
+  assert.equal(scan.stats.with_findings, 2);
+  assert.deepEqual(scan.other_totals, { test: { "Aadhaar number": 1 }, backup: { "Aadhaar number": 2 }, archive: { "Aadhaar number": 1 } });
+  const by = Object.fromEntries(scan.findings.map((f) => [f.file, f]));
+  assert.equal(by["folder-1/hr/copies/staff (1).csv"].duplicate, true);
+  assert.equal(by["folder-1/Backups/staff-2024.csv"].environment, "backup");
+  const plain = createHash("sha256").update(row).digest("hex");
+  assert.ok(!JSON.stringify(scan).includes(plain.slice(0, 32)), "file identity is keyed, not a plain hash");
+  const raw = Buffer.from(bundle.payload, "base64").toString();
+  assert.ok(!raw.includes(valueFingerprint(Buffer.from(valueKey, "hex"), "Aadhaar number", "2345 6789 0124")), "value fingerprints never leave the laptop");
+});

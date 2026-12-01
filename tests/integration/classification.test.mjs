@@ -28,6 +28,7 @@ test("PostgreSQL tables are classified on the relay without exporting values", a
     CREATE TABLE shop.tickets(id int, body text);
     INSERT INTO shop.tickets SELECT g, 'Printer jam on floor ' || g FROM generate_series(1, 400) g;
     UPDATE shop.tickets SET body = 'Customer Aadhaar 2341 2341 2346 attached' WHERE id = 377;
+    CREATE TABLE shop.customers_bak AS SELECT * FROM shop.customers;
     ALTER TABLE shop.payroll ENABLE ROW LEVEL SECURITY;
     DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='cls_reader') THEN CREATE ROLE cls_reader; END IF; END $$;
     GRANT SELECT (id, customer_name) ON shop.customers TO cls_reader;`);
@@ -94,13 +95,18 @@ test("PostgreSQL tables are classified on the relay without exporting values", a
   await scopedQuery("assessment", org, "INSERT INTO access_reviews(organization_id,id,source,observed_at,submitted_by,report) VALUES ($1,$2,'shop-db',now(),'r',$3)",
     [org, "c".repeat(64), JSON.stringify(review)]);
   const [overview] = await classificationOverview(org);
-  assert.deepEqual(overview.unreviewedSensitive, ["shop.payroll", "shop.tickets"]);
+  assert.deepEqual(overview.unreviewedSensitive, ["shop.customers_bak", "shop.payroll", "shop.tickets"], "a backup copy still needs an access review");
+  // The backup copy is reported, but not counted in the headline numbers.
+  assert.equal(overview.entries.find((e) => e.location === "shop.customers_bak").environment, "backup");
+  assert.equal(overview.byEnvironment.backup, 1);
+  assert.equal(overview.confirmed, overview.entries.filter((e) => e.environment === "production" && e.confidence === "confirmed").length);
+  assert.ok(overview.entries.find((e) => e.location === "shop.customers_bak").confidence === "confirmed", "same data, confirmed, yet outside the headline");
   assert.equal(overview.entries.find((e) => e.location === "shop.customers").confidence, "confirmed");
   assert.equal(overview.entries.find((e) => e.location === "shop.payroll").confidence, "needs review", "named salary column, no validated values");
   assert.equal(overview.entries.find((e) => e.location === "shop.customers").reviewed, true);
   const signals = await signalStatus(org);
   assert.equal(signals["check:classification"].status, "gap");
-  assert.match(signals["check:classification"].detail, /2 sensitive tables without an access review/);
+  assert.match(signals["check:classification"].detail, /3 sensitive tables without an access review/);
   await pool.query("DROP SCHEMA shop CASCADE");
   resetSigningKey();
 });

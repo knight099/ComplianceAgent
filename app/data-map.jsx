@@ -24,6 +24,8 @@ export default function DataMap() {
             <span data-tone="warning">{r.counts.financial} financial</span> · checked {new Date(r.observedAt).toLocaleString()}
             {!r.coverage.complete && <> · <span data-tone="warning">partial</span></>}
             {r.system === "postgres" && <> · {r.confirmed} confirmed, {r.needsReview} to review</>}
+            {r.byEnvironment && (r.byEnvironment.test + r.byEnvironment.backup + r.byEnvironment.archive > 0) &&
+              <> · not counted: {["test", "backup", "archive"].filter((x) => r.byEnvironment[x]).map((x) => r.byEnvironment[x] + " " + x).join(", ")}</>}
           </summary>
           {r.protection?.connection && (
             <p data-tone={r.protection.connection.tls ? "passing" : "warning"}>
@@ -42,7 +44,7 @@ export default function DataMap() {
             <tbody>
               {r.entries.map((e) => (
                 <tr key={e.location}>
-                  <td>{e.location}</td>
+                  <td>{e.location}{e.environment && e.environment !== "production" ? <><br /><small>{e.environment}</small></> : null}</td>
                   <td data-tone={tone[e.level]}>{e.level}</td>
                   <td>{e.kind === "table"
                     ? e.columns.map((c) => c.name + " (" + c.categories.map((x) => x.category + (x.ratio ? " " + Math.round(x.ratio * 100) + "%" : "") +

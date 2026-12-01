@@ -711,6 +711,14 @@ Results appear in **Operations → Data map** and in the audit report. Each data
 
 Name and pattern matching finds most structured personal data, but it is not perfect. A sample can miss a value that appears only once in a very large table, and weakly checked categories (email, phone) still need the 3-match threshold. Treat the data map as a starting point for the data owner's review. The laptop scanner and the relay use the same detectors. Shared test cases in `tests/fixtures/detector-vectors.json` keep the two in agreement.
 
+### Duplicates, test copies and keyed fingerprints
+
+Headline numbers count each place once and only production data:
+
+- **Environments.** Locations whose path or name says test, fixture, sample, staging, dev, QA, demo; backup, dump, snapshot, `_bak`; or archive, old, legacy are reported as *test*, *backup* or *archive* beside the headline, not in it. A database source named that way (for example `payroll-staging`) puts all its tables there. Backup copies still need an access review and still show in the data map.
+- **Duplicate files.** On laptops, a file with the same content as one already counted is marked as a duplicate and counted once.
+- **Keyed fingerprints.** File identity and distinct-value counts use HMAC-SHA256 with a secret that stays in your network, never a plain hash (a plain hash of an Aadhaar or card number can be reversed by trying every number). Laptops use their own enrolment key unless IT adds a shared `"value_key": "<64 hex characters>"` (from `openssl rand -hex 32`) to every laptop's `device.json`; then the same file is recognised as a duplicate across laptops. ComplyOS never receives the value key or any per-value fingerprint, only counts (for example "2 distinct Aadhaar numbers").
+
 ### Protection beside content
 
 Content says *what* data is in a place; protection says *how exposed* it is. Both are shown side by side:
