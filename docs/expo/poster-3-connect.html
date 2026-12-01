@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ComplyOS poster 3 · Connects to what you run</title>
+<link rel="stylesheet" href="poster.css">
+<style>
+  .cat h3 { display: flex; align-items: baseline; justify-content: space-between; }
+  .cat h3 small { font-size: 5.6mm; font-weight: 500; color: var(--muted); }
+  .cat .chips { margin-top: 4mm; }
+  .fw { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5mm; margin-top: 6mm; }
+  .fw div { background: var(--panel-2); border: 0.4mm solid #3a3a3a; border-radius: 4mm; padding: 6mm; }
+  .fw b { display: block; font-size: 8.5mm; color: var(--text); letter-spacing: -0.01em; }
+  .fw span { display: block; font-size: 5.8mm; color: var(--muted); margin-top: 1.5mm; line-height: 1.3; }
+  .fw .dpdp { background: var(--green-dark); border-color: var(--green); }
+  .rule { display: grid; grid-template-columns: 44mm 1fr; gap: 6mm; padding: 4.5mm 0; border-top: 0.4mm solid var(--line); }
+  .rule:first-of-type { border-top: 0; }
+  .rule b { font-size: 6.8mm; color: var(--green); }
+  .rule span { font-size: 6.6mm; color: #d8d8d4; line-height: 1.35; }
+  .clock { font-family: "Inter Display", "Inter", sans-serif; font-size: 30mm; font-weight: 800; line-height: 0.95; letter-spacing: -0.04em; }
+</style>
+</head>
+<body>
+<div class="poster">
+  <div class="glow"></div>
+  <div class="brand">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#2fbf78" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
+    ComplyOS
+    <span class="tag">Built for DPDP, ready for your auditor</span>
+  </div>
+
+  <div>
+    <p class="eyebrow">One audit, every system</p>
+    <h1 style="margin-top:7mm">Connects to what you <em>already run.</em></h1>
+    <p class="lede" style="margin-top:10mm">People who left, data in the wrong place, laptops without encryption, apps with too much access. Checked across HR, identity, cloud, databases and laptops, and mapped to the rules you answer to.</p>
+  </div>
+
+  <div class="grid g2">
+    <div class="panel cat"><h3>HR <small>who has left</small></h3>
+      <div class="chips"><span class="chip">Workday</span><span class="chip">Darwinbox</span><span class="chip">Zoho People</span><span class="chip">CSV export</span></div></div>
+    <div class="panel cat"><h3>Identity <small>who can sign in</small></h3>
+      <div class="chips"><span class="chip">Microsoft Entra ID</span><span class="chip">Okta</span><span class="chip">Active Directory</span><span class="chip">GitHub</span><span class="chip">Saviynt</span></div></div>
+    <div class="panel cat"><h3>Databases <small>who can read what</small></h3>
+      <div class="chips"><span class="chip">PostgreSQL</span><span class="chip">MySQL</span><span class="chip">SQL Server</span><span class="chip">Snowflake</span></div></div>
+    <div class="panel cat"><h3>Cloud and files <small>what is exposed</small></h3>
+      <div class="chips"><span class="chip">AWS IAM and S3</span><span class="chip">Microsoft 365</span><span class="chip">SharePoint</span><span class="chip">OneDrive</span></div></div>
+    <div class="panel cat"><h3>Laptops <small>encryption and data</small></h3>
+      <div class="chips"><span class="chip">ManageEngine</span><span class="chip">Jamf</span><span class="chip">Intune</span><span class="chip">CrowdStrike</span><span class="chip">Windows and macOS collectors</span></div></div>
+    <div class="panel cat"><h3>Your workflow <small>tickets and alerts</small></h3>
+      <div class="chips"><span class="chip">ServiceNow</span><span class="chip">Jira</span><span class="chip">Splunk</span><span class="chip">Microsoft Sentinel</span><span class="chip">OpenTelemetry</span></div></div>
+  </div>
+
+  <div class="panel">
+    <p class="eyebrow">Every check maps to a control</p>
+    <div class="fw">
+      <div><b>SOC 2</b><span>CC6.1, CC6.2, CC6.3, CC6.7</span></div>
+      <div><b>ISO 27001</b><span>2022 Annex A: access, cryptography, transfer</span></div>
+      <div><b>PCI DSS 4.0</b><span>8.2.5 access for leavers, logs</span></div>
+      <div class="dpdp"><b>DPDP</b><span>Act 2023 and DPDP Rules 2025</span></div>
+    </div>
+    <p class="caption">Add your own, for example RBI or SEBI directions, as a framework file. Mappings are suggestions to confirm with your auditor.</p>
+  </div>
+
+  <div class="grid g2" style="grid-template-columns: 1.5fr 1fr; align-items: stretch">
+    <div class="panel">
+      <p class="eyebrow">DPDP Rules 2025, checked from evidence</p>
+      <div style="margin-top:4mm">
+        <div class="rule"><b>Rule 6(1)(a)</b><span>Sensitive columns in clear, unencrypted S3 buckets and laptops</span></div>
+        <div class="rule"><b>Rule 6(1)(b)</b><span>Leavers' access removed, two-person approval</span></div>
+        <div class="rule"><b>Rule 6(1)(c)</b><span>Every known system reporting; activity log; sealed vault</span></div>
+        <div class="rule"><b>Rule 6(1)(e)</b><span>Logs and evidence kept at least one year</span></div>
+        <div class="rule"><b>Rule 7</b><span>Breach register with the Board's 72-hour clock</span></div>
+      </div>
+    </div>
+    <div class="panel" style="display:flex;flex-direction:column">
+      <p class="eyebrow red">If something goes wrong</p>
+      <div class="clock" style="margin-top:6mm">72 h</div>
+      <p style="margin-top:4mm">to the Data Protection Board. ComplyOS runs the clock and estimates the impact per system: <strong>rows with confirmed identifiers, with a 95% interval</strong>.</p>
+      <p class="caption" style="margin-top:auto">Legal mapping to be confirmed with your counsel.</p>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div style="display:flex;align-items:baseline;gap:8mm"><p class="eyebrow">Honest numbers</p><h2>The report opens with what was actually checked.</h2></div>
+    <img class="shot" src="img/report-coverage.png" style="margin-top:6mm" alt="Report summary: scanned 807 of an estimated 808 systems; one laptop not reported is counted as not checked">
+  </div>
+
+  <div class="foot">
+    <div class="cta">Bring your policy. <span>We'll show you the audit.</span></div>
+    <div class="small">Connectors run read-only through a relay in your network. Each one is qualified on your systems during the pilot.</div>
+  </div>
+</div>
+</body>
+</html>

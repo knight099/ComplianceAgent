@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ComplyOS poster 2 · Your data stays yours</title>
+<link rel="stylesheet" href="poster.css">
+<style>
+  .diagram text { font-family: "Inter", sans-serif; }
+  .promise h3 { margin: 3mm 0 3mm; }
+  .promise .ic { width: 14mm; height: 14mm; border-radius: 4mm; background: var(--green-dark); display: grid; place-items: center; }
+  .promise .ic svg { width: 8mm; height: 8mm; }
+  .alias { font-family: "DejaVu Sans Mono", monospace; font-size: 6.2mm; color: var(--text); background: var(--panel-2); border: 0.4mm solid #3a3a3a; border-radius: 3mm; padding: 5mm 6mm; line-height: 1.5; margin-top: 5mm; }
+  .alias .x { color: var(--red); text-decoration: line-through; }
+  .alias .g { color: var(--green); }
+</style>
+</head>
+<body>
+<div class="poster">
+  <div class="glow"></div>
+  <div class="brand">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#2fbf78" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
+    ComplyOS
+    <span class="tag">Privacy by design</span>
+  </div>
+
+  <div>
+    <p class="eyebrow">Your data stays yours</p>
+    <h1 style="margin-top:7mm">We check who can reach your data. <em>We never take it.</em></h1>
+    <p class="lede" style="margin-top:11mm">A small relay runs inside your network, reads permissions and settings, and sends back only facts and counts. Passwords and keys stay in your own vault. Values never leave the machine they are on.</p>
+  </div>
+
+  <div class="panel diagram" style="padding:10mm 10mm 8mm">
+    <svg viewBox="0 0 520 250" width="100%" role="img" aria-label="Your network: systems, your secret store and the ComplyOS relay. Only permissions, settings and counts cross to ComplyOS, which keeps a signed evidence vault. The AI sees aliases only.">
+      <defs>
+        <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#2fbf78"/></marker>
+        <marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8a8a85"/></marker>
+      </defs>
+      <!-- Your network -->
+      <rect x="4" y="8" width="300" height="234" rx="10" fill="none" stroke="#2fbf78" stroke-width="1.2" stroke-dasharray="5 4"/>
+      <text x="16" y="27" font-size="11" font-weight="700" fill="#2fbf78" letter-spacing="1.2">YOUR NETWORK</text>
+      <g font-size="9.2" fill="#f4f4f2">
+        <rect x="16" y="40" width="120" height="30" rx="6" fill="#242424" stroke="#3a3a3a"/><text x="76" y="59" text-anchor="middle">Databases</text>
+        <rect x="16" y="78" width="120" height="30" rx="6" fill="#242424" stroke="#3a3a3a"/><text x="76" y="97" text-anchor="middle">Identity and HR</text>
+        <rect x="16" y="116" width="120" height="30" rx="6" fill="#242424" stroke="#3a3a3a"/><text x="76" y="135" text-anchor="middle">Cloud and files</text>
+        <rect x="16" y="154" width="120" height="30" rx="6" fill="#242424" stroke="#3a3a3a"/><text x="76" y="173" text-anchor="middle">Laptops</text>
+        <rect x="16" y="196" width="120" height="34" rx="6" fill="#0f3d27" stroke="#2fbf78"/><text x="76" y="211" text-anchor="middle" font-weight="700">Your secret store</text><text x="76" y="224" text-anchor="middle" font-size="7.4" fill="#a9a9a4">AWS · Azure · Vault</text>
+      </g>
+      <rect x="178" y="88" width="112" height="70" rx="8" fill="#1d1d1d" stroke="#2fbf78" stroke-width="1.4"/>
+      <text x="234" y="114" text-anchor="middle" font-size="11" font-weight="700" fill="#f4f4f2">ComplyOS relay</text>
+      <text x="234" y="129" text-anchor="middle" font-size="8" fill="#a9a9a4">read-only · checks values</text>
+      <text x="234" y="141" text-anchor="middle" font-size="8" fill="#a9a9a4">locally, sends counts</text>
+      <g stroke="#8a8a85" stroke-width="1" fill="none" marker-end="url(#m)">
+        <path d="M136 55 C160 55 160 105 176 108"/><path d="M136 93 C155 93 160 115 176 116"/><path d="M136 131 C155 131 160 128 176 128"/><path d="M136 169 C160 169 160 142 176 140"/>
+      </g>
+      <path d="M136 205 C165 205 205 190 222 160" stroke="#2fbf78" stroke-width="1" fill="none" stroke-dasharray="3 3" marker-end="url(#a)"/>
+      <text x="160" y="226" font-size="7.6" fill="#2fbf78">keys fetched on the relay only</text>
+      <!-- Cross -->
+      <path d="M290 123 L366 123" stroke="#2fbf78" stroke-width="2" marker-end="url(#a)"/>
+      <rect x="306" y="214" width="208" height="28" rx="6" fill="#0f3d27" stroke="#2fbf78"/>
+      <text x="410" y="232" text-anchor="middle" font-size="8.6" fill="#f4f4f2">Crosses the line: permissions, settings, counts</text>
+      <!-- ComplyOS -->
+      <rect x="370" y="40" width="144" height="168" rx="10" fill="#1d1d1d" stroke="#3a3a3a"/>
+      <text x="442" y="62" text-anchor="middle" font-size="12" font-weight="700" fill="#f4f4f2">ComplyOS</text>
+      <g font-size="8.4" fill="#f4f4f2">
+        <rect x="382" y="74" width="120" height="26" rx="5" fill="#242424"/><text x="442" y="91" text-anchor="middle">Findings and owners</text>
+        <rect x="382" y="106" width="120" height="26" rx="5" fill="#242424"/><text x="442" y="123" text-anchor="middle">Two-person approvals</text>
+        <rect x="382" y="138" width="120" height="26" rx="5" fill="#242424"/><text x="442" y="155" text-anchor="middle">Signed evidence vault</text>
+        <rect x="382" y="170" width="120" height="26" rx="5" fill="#0f3d27" stroke="#2fbf78"/><text x="442" y="187" text-anchor="middle">AI sees aliases only</text>
+      </g>
+    </svg>
+  </div>
+
+  <div class="grid g3">
+    <div class="panel promise">
+      <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#2fbf78" stroke-width="2.2" stroke-linecap="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></div>
+      <h3>Read-only by default</h3>
+      <p>Checks read permission lists and settings, never private content like salaries.</p>
+    </div>
+    <div class="panel promise">
+      <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#2fbf78" stroke-width="2.2" stroke-linecap="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
+      <h3>Keys stay in your vault</h3>
+      <p>ComplyOS stores a reference like <strong>aws-sm:payroll-reader</strong>, never the password.</p>
+    </div>
+    <div class="panel promise">
+      <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#2fbf78" stroke-width="2.2" stroke-linecap="round"><circle cx="8" cy="8" r="3"/><circle cx="17" cy="8" r="3"/><path d="M2 20c0-3 3-5 6-5s6 2 6 5"/><path d="M14 15.5c1-.4 2-.5 3-.5 3 0 5 2 5 5"/></svg></div>
+      <h3>Two people, every change</h3>
+      <p>One person asks, another approves. Then a fresh check proves it is done.</p>
+    </div>
+  </div>
+
+  <div class="grid g2" style="grid-template-columns: 1.35fr 1fr">
+    <div class="panel">
+      <p class="eyebrow">Values never leave the laptop</p>
+      <p style="margin-top:5mm;font-size:7.6mm;color:var(--text)">A leaver's laptop still holds <code style="font-family:'DejaVu Sans Mono',monospace;font-size:6.6mm">payroll_export_oct.csv</code></p>
+      <div class="stats" style="grid-template-columns:repeat(3,1fr);margin-top:7mm">
+        <div class="stat"><div class="n">412</div><div class="l">Aadhaar numbers, checksum confirmed</div></div>
+        <div class="stat"><div class="n">412</div><div class="l">PAN numbers, named by the column header</div></div>
+        <div class="stat" style="border-color:var(--red)"><div class="n">0</div><div class="l">values sent. Counts only</div></div>
+      </div>
+      <p class="caption" style="margin-top:6mm">Aadhaar, PAN, card and bank numbers are checked on the device itself. Duplicates and test copies are not counted twice.</p>
+    </div>
+    <div class="panel">
+      <p class="eyebrow">What the AI actually sees</p>
+      <div class="alias">
+        <span class="x">Jordan Lee</span> → <span class="g">Person-1</span><br>
+        <span class="x">jlee@payroll</span> → <span class="g">Account-2</span><br>
+        <span class="x">ABCPE1234F</span> → <span class="g">[PAN]</span><br>
+        salary table: <span class="g">financial</span>
+      </div>
+      <p class="caption">Names, accounts and identifiers are replaced before any model call. Answers must cite evidence, and only recommend.</p>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h3>Each team owns its systems</h3>
+    <p style="margin-top:3mm">IT connects the laptops, HR the payroll database, Engineering GitHub. Each team sees its own compliance; administrators see everything.</p>
+    <div class="chips">
+      <span class="chip on">IT · laptops</span><span class="chip on">HR · payroll and HR system</span><span class="chip on">Engineering · GitHub and cloud</span><span class="chip">Finance · data warehouse</span><span class="chip">Security · everything</span>
+    </div>
+  </div>
+
+  <div class="foot">
+    <div class="cta">Ask us to show you <span>what leaves your network →</span></div>
+    <div class="small">Every decision and piece of evidence is chained in a tamper-evident vault and the report is signed (Ed25519).</div>
+  </div>
+</div>
+</body>
+</html>
