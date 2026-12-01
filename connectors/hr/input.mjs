@@ -1,8 +1,9 @@
 import { readFile } from "node:fs/promises";
 import { parse } from "csv-parse/sync";
 
-// input is an HR export (CSV with a scope file, or JSON), or "zoho-people" to read Zoho People
-// directly; then the scope file gives source and resources, and ZOHO_* settings the connection.
+// input is an HR export (CSV with a scope file, or JSON), or "zoho-people", "workday" or
+// "darwinbox" to read that HR system directly; then the scope file gives source and resources,
+// and the ZOHO_*, WORKDAY_* or DARWINBOX_* settings the connection.
 export async function readHrInput(input, scopePath) {
   if (input === "zoho-people") {
     if (!scopePath) throw Error("Supply a JSON scope file (source, resources) after zoho-people");
@@ -11,6 +12,16 @@ export async function readHrInput(input, scopePath) {
     const { collectZohoPeople, zohoPeopleSettings } = await import("../zoho-people/index.mjs");
     const { source, resources, hrRevision } = JSON.parse(await readFile(scopePath, "utf8"));
     const feed = await collectZohoPeople({ ...zohoPeopleSettings(), source });
+    return { source, hrObserved: feed.hrObserved, hrRevision, resources, employees: feed.employees };
+  }
+  if (input === "workday" || input === "darwinbox") {
+    if (!scopePath) throw Error(`Supply a JSON scope file (source, resources) after ${input}`);
+    const { resolveEnvSecrets } = await import("../../lib/secrets.mjs");
+    await resolveEnvSecrets(input === "workday" ? ["WORKDAY_PASSWORD", "WORKDAY_TOKEN"] : ["DARWINBOX_API_KEY", "DARWINBOX_DATASET_KEY", "DARWINBOX_PASSWORD"]);
+    const { source, resources, hrRevision } = JSON.parse(await readFile(scopePath, "utf8"));
+    const feed = input === "workday"
+      ? await (await import("./workday.mjs")).collectWorkday((await import("./workday.mjs")).workdaySettings())
+      : await (await import("./darwinbox.mjs")).collectDarwinbox((await import("./darwinbox.mjs")).darwinboxSettings());
     return { source, hrObserved: feed.hrObserved, hrRevision, resources, employees: feed.employees };
   }
   const content = await readFile(input, "utf8");

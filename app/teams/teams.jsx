@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Panel } from "../ui/workspace";
 
 const when = (t) => (t ? new Date(t).toLocaleString() : "never");
-const systems = [["postgres", "Database (PostgreSQL)"], ["github", "GitHub"], ["aws", "AWS"], ["entra", "Microsoft Entra ID"], ["m365", "Microsoft 365"], ["mysql", "MySQL"], ["sqlserver", "SQL Server"], ["okta", "Okta"], ["ad", "Active Directory"], ["snowflake", "Snowflake"], ["manageengine", "ManageEngine Endpoint Central (laptops)"], ["zoho-people", "Zoho People (HR)"]];
+const systems = [["postgres", "Database (PostgreSQL)"], ["github", "GitHub"], ["aws", "AWS"], ["entra", "Microsoft Entra ID"], ["m365", "Microsoft 365"], ["mysql", "MySQL"], ["sqlserver", "SQL Server"], ["okta", "Okta"], ["ad", "Active Directory"], ["snowflake", "Snowflake"], ["manageengine", "ManageEngine Endpoint Central (laptops)"], ["zoho-people", "Zoho People (HR)"], ["workday", "Workday (HR)"], ["darwinbox", "Darwinbox (HR)"]];
 
 async function post(body) {
   const res = await fetch("/api/v1/teams", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });

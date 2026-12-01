@@ -580,6 +580,27 @@ The scope file gives the `source` (and `resources` for databases). Settings on t
 
 Only the employee ID, employment status and designation are kept; names, emails and every other field are dropped on the relay as each page arrives. If Zoho returns a status that is in neither list, the run stops and names it, so a leaver is never silently dropped. `node relay/zoho-people.mjs <source> > hr.json` writes the same feed to a file.
 
+## HR from Workday or Darwinbox
+
+Like Zoho People, put the system's name where the HR file goes: `node relay/entra-access.mjs workday /secure/hr-scope.json --upload` (or `darwinbox`). `node relay/hr-feed.mjs workday|darwinbox|zoho-people <source> > hr.json` writes the feed to a file. Only employee ID, status and role are kept; every other field is dropped on the relay. A status in neither list stops the run and is named.
+
+**Workday**: publish a custom report as a web service (RaaS) listing every worker with Employee ID, worker status and job profile, and give an Integration System User access to it.
+
+| Setting | Example |
+| --- | --- |
+| `WORKDAY_REPORT_URL` | `https://wd2-impl-services1.workday.com/ccx/service/customreport2/acme/ISU_ComplyOS/HR_Feed` |
+| `WORKDAY_USER`, `WORKDAY_PASSWORD` | the Integration System User; password as `vault:…` / `aws-sm:…` (or `WORKDAY_TOKEN` for OAuth) |
+| `WORKDAY_ID_FIELD`, `WORKDAY_STATUS_FIELD`, `WORKDAY_ROLE_FIELD` | report column names (defaults `Employee_ID`, `Worker_Status`, `Job_Profile`) |
+| `WORKDAY_LEAVER_STATUSES`, `WORKDAY_ACTIVE_STATUSES` | optional status lists |
+
+**Darwinbox**: the employee master API with the API key and dataset key Darwinbox issues.
+
+| Setting | Example |
+| --- | --- |
+| `DARWINBOX_URL` | the employee API address from your Darwinbox tenant |
+| `DARWINBOX_API_KEY`, `DARWINBOX_DATASET_KEY`, `DARWINBOX_USER`, `DARWINBOX_PASSWORD` | as secret references |
+| `DARWINBOX_LIST_FIELD`, `DARWINBOX_ID_FIELD`, `DARWINBOX_STATUS_FIELD`, `DARWINBOX_ROLE_FIELD` | response field names (defaults `employee_data`, `employee_id`, `employee_status`, `designation`); confirm against your tenant's API documentation |
+
 ## Apps with access to Microsoft 365 (shadow SaaS)
 
 Every app someone consented to in the Microsoft tenant can keep reading mail or files long after anyone remembers it. The Entra relay lists them all, with what each can reach and who consented:
