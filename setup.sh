@@ -47,6 +47,10 @@ if [ ! -f .env ]; then
    echo "AUTH_MODE=named"
    echo "PUBLIC_URL=$url") > .env
 fi
+# Encrypts credentials stored for direct connections. Added to existing installs too; keep it with the database backup.
+if ! grep -q '^COMPLYOS_SECRET_KEY=.' .env; then
+  (umask 077; echo "COMPLYOS_SECRET_KEY=$(openssl rand -hex 32)" >> .env)
+fi
 # The demo flag is per run, not stored.
 if [ "$mode" = demo ]; then export COMPLYOS_MOCK_DEMO=1; else export COMPLYOS_MOCK_DEMO=0; fi
 
@@ -56,7 +60,7 @@ port_owner=$(docker compose ps -q app 2>/dev/null || true)
 if [ -z "$port_owner" ] && (curl -s -o /dev/null --max-time 2 "$url" 2>/dev/null); then
   die "Something else is already using port 3000. Stop it and run ./setup.sh again."
 fi
-if ! docker compose up -d --build --wait --wait-timeout 300; then
+if ! { docker compose up -d --build && docker compose up -d --wait --wait-timeout 300 app; }; then
   docker compose logs --tail 40 migrate app db >&2 || true
   die "ComplyOS did not start. The last log lines are above."
 fi

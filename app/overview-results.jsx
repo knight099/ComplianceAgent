@@ -73,7 +73,7 @@ export default function OverviewResults({ login }) {
           <CircleAlert size={19} aria-hidden="true" data-tone={row.freshness === "Current" && row.retained ? "critical" : "warning"} />
           <div>{row.source}<span>{row.freshness === "Current" ? row.retained + " retained · " + row.unknown + " unknown" : row.freshness}</span></div>
         </div>) : <p>No sources flagged in this collection.</p>}
-        <a href="/operations#health">Review collection health →</a>
+        <a href="/operations/integrations">Review collection health →</a>
       </Panel>
     </>}
   </>;

@@ -122,7 +122,7 @@ export default function Leavers() {
                     </td>
                     <td>
                       {s.system === "postgres" && s.decision === "ACCESS_RETAINED" && (
-                        <a href="/operations#access-incidents">Open in Operations →</a>
+                        <a href="/operations/incidents">Open in Operations →</a>
                       )}
                       {s.canPropose && meta.can_propose && (
                         <button disabled={busy} onClick={() => act({ op: "propose", employee: person.employeeId, system: s.system, source: s.source, reason: "Leaver still has " + s.paths.join(", ") })}>

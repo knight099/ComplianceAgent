@@ -67,7 +67,7 @@ Alert tickets close when ComplyOS sees the source recover.
    ```
    `check` sends one test event to each SIEM and checks ticket access. `status` prints delivery status.
 
-**Settings → SIEM and ticketing** shows, for each integration:
+**Integrations → SIEM and ticketing** shows, for each integration:
 - what was delivered;
 - the last success;
 - the open tickets;

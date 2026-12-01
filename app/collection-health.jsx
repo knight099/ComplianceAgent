@@ -30,7 +30,15 @@ export default function CollectionHealth({ runs }) {
   }, [runs]);
   if (error)
     return <p role="alert">Collection health unavailable. Refresh to retry.</p>;
-  if (!sources?.length) return null;
+  if (!sources)
+    return null;
+  if (!sources.length)
+    return (
+      <article>
+        <h2>Collection health</h2>
+        <p>No system has reported yet. Connect one below, then its freshness and check results appear here.</p>
+      </article>
+    );
   return (
     <article>
       <h2>Collection health</h2>
@@ -55,7 +63,7 @@ export default function CollectionHealth({ runs }) {
             {sources.map((s) => (
               <tr key={s.source}>
                 <td>{s.source}</td>
-                <td>{s.freshness}</td>
+                <td data-tone={s.freshness === "Current" ? "passing" : "warning"}>{s.freshness}</td>
                 <td>
                   {s.collected_at
                     ? new Date(s.collected_at).toLocaleString()

@@ -1,19 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import PilotReview from "../pilot-review";
-import CollectionHealth from "../collection-health";
-import CollectionAlerts from "../collection-alerts";
 import AssessmentHistory from "../assessment-history";
-import ModelConnection from "../model-connection";
-import AiActivity from "../ai-activity";
-import AccessReviews from "../access-reviews";
-import LeaverAccess from "../leaver-access";
-import DeviceScans from "../device-scans";
-import PublicFiles from "../public-files";
-import DataMap from "../data-map";
-import { AccessOnDate } from "../access-history";
-import OAuthApps from "../oauth-apps";
-import Breaches from "../breaches";
 export default function Page() {
   const [runs, setRuns] = useState(null),
     [error, setError] = useState("");
@@ -36,17 +24,6 @@ export default function Page() {
       <p>
         Review PostgreSQL read privileges associated with terminated employees.
       </p>
-      <AccessReviews />
-      <LeaverAccess />
-      <DataMap />
-      <div id="access-history"><AccessOnDate /></div>
-      <PublicFiles />
-      <div id="apps"><OAuthApps /></div>
-      <div id="breaches"><Breaches /></div>
-      <DeviceScans />
-      <div id="alerts"><CollectionAlerts runs={runs} /></div>
-      <div id="health"><CollectionHealth runs={runs} /></div>
-      <div id="model"><ModelConnection runs={runs} /><AiActivity /></div>
       {error && <p role="alert">{error}</p>}
       {runs?.length === 0 && (
         <article>

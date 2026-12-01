@@ -204,6 +204,21 @@ With SCIM, approval rights come from your identity provider's roles. You cannot 
 
 **Connect a system.** Choose PostgreSQL, GitHub, AWS, Entra ID or Microsoft 365 and enter its identifier: source name, organization, account ID or tenant. ComplyOS creates a read-only relay credential bound to that system and, if you ask, a separate executor credential for approved removals. It shows the exact settings, command and provider permissions to use on the relay host. Each credential is shown once. The table shows each connected system with its relays, executors and last collection.
 
+**Connect systems directly (Integrations page).** For SaaS systems you do not need a relay. ComplyOS stores the credential encrypted and runs the same read-only check itself every six hours, and on **Run now**. The page walks through two steps:
+
+1. **Connect your HR system** (Zoho People, Workday or Darwinbox). ComplyOS reads who has left from it. Paste the HR credentials; these systems do not offer a sign-in screen for this.
+2. **Connect a SaaS system.** GitHub, Microsoft Entra ID, Okta and Microsoft 365 sharing. Use **Sign in to connect**, or paste a token (GitHub personal access token with `read:org`, an Okta API token, or for Microsoft an app registration's client ID and secret).
+
+For GitHub, add the employee-to-login mapping on the connection row; people without a mapping show as unknown. Entra and Okta match people by employee ID.
+
+Set up once on the server:
+
+- `COMPLYOS_SECRET_KEY` (64 hex characters, `openssl rand -hex 32`) encrypts the stored credentials with AES-256-GCM. `./setup.sh` creates it. **Back it up with the database; without it stored connections cannot be opened.** The key never goes in the database.
+- For the **Sign in** buttons, register an OAuth app with each provider and set its redirect URL to `PUBLIC_URL/api/v1/connections/oauth/callback`, then set `GITHUB_OAUTH_CLIENT_ID/SECRET`, `MICROSOFT_OAUTH_CLIENT_ID/SECRET` and `OKTA_OAUTH_CLIENT_ID/SECRET`. Without them the page offers tokens only.
+
+What this changes: a relay never sends your credentials to ComplyOS; a direct connection does, and keeps them encrypted. Use a relay for private databases, or for any system whose credentials must stay inside your network. A connection whose check reports a read failure (expired token, missing permission) shows **Failing** with the reason and retries within the hour. The check runs inside the application process; several replicas share the work through a database lock. Only administrators can create, run or remove connections, and each change is recorded in the settings history.
+
+
 **Enroll a laptop.** Enter the laptop name, optionally the owner's employee ID and folders to scan, and download the enrollment file for IT. The laptop's results then appear on its owner's page in People. Laptop names are per organization. **Revoke** a lost, stolen or returned laptop, and its uploads are refused at once.
 
 **Settings history** records every change: who invited, connected, revoked or enrolled what, and when.
@@ -1165,6 +1180,6 @@ Expand a proposal to see the deadline, when a collector can next claim the work,
 
 Apply migration 023 and run the collection monitor for each monitored organization. The monitor checks once a minute. If a grant removal still lacks conclusive independent evidence after 15 minutes, the operator who queued execution sees it under **Operations → Collection alerts → Verifications assigned to you**. The link opens the corresponding grant proposal. Other operators in the organization can see the assignee in the shared alert list.
 
-To deliver notifications outside Operations, configure the existing signed monitor webhook with `ALERT_WEBHOOK_URL` and `ALERT_WEBHOOK_SECRET` before the monitor observes the transition. For events with `condition=verification_overdue`, route by the combination of `organizationId` and `recipient` (named login or OIDC subject). Use `proposalId` to link to `/operations#proposal-<proposalId>`. The receiver maps the operator identity to its email or messaging destination and deduplicates retries using `eventId`.
+To deliver notifications outside Operations, configure the existing signed monitor webhook with `ALERT_WEBHOOK_URL` and `ALERT_WEBHOOK_SECRET` before the monitor observes the transition. For events with `condition=verification_overdue`, route by the combination of `organizationId` and `recipient` (named login or OIDC subject). Use `proposalId` to link to `/operations/remediation#proposal-<proposalId>`. The receiver maps the operator identity to its email or messaging destination and deduplicates retries using `eventId`.
 
 An overdue episode generates one opening event. Repeated sweeps, collector retries and inconclusive reviews keep the episode open. A conclusive review generates one resolution event with the review receipt in `verificationReview`. Read the result in the proposal: the overdue alert can clear while the employee still has access.

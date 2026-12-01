@@ -141,7 +141,7 @@ export default function AuditWorkflow() {
               </p>
               <p>
                 <a href="/leavers">Fix access by person →</a>{" · "}
-                <a href="/operations#access-incidents">Database removals →</a>{" · "}
+                <a href="/operations/incidents">Database removals →</a>{" · "}
                 <a href="/operations">Public files →</a>
               </p>
               <p><small>Every removal needs a second person's approval and is marked done only after a fresh read-only check.</small></p>

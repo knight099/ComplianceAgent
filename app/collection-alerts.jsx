@@ -46,7 +46,7 @@ export default function CollectionAlerts({ runs }) {
       {data.assigned?.length > 0 && <section>
         <h3>Verifications assigned to you</h3>
         {data.assigned.map(alert => <p key={alert.id}>
-          <a href={"#proposal-"+alert.proposal_id}>{alert.source} · Verification overdue</a>
+          <a href={"/operations/remediation#proposal-"+alert.proposal_id}>{alert.source} · Verification overdue</a>
           {" · Since "}{new Date(alert.opened_at).toLocaleString()}
         </p>)}
       </section>}
@@ -66,7 +66,7 @@ export default function CollectionAlerts({ runs }) {
             <p key={a.id}>
               {a.source} · {a.detail} · Resolved{" "}
               {new Date(a.resolved_at).toLocaleString()} · {a.proposal_id
-                ? <a href={"#proposal-"+a.proposal_id}>View grant proposal</a>
+                ? <a href={"/operations/remediation#proposal-"+a.proposal_id}>View grant proposal</a>
                 : "Assessment " + a.recovery_assessment}
             </p>
           ))}
