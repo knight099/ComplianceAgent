@@ -35,6 +35,9 @@ test("PostgreSQL tables are classified on the relay without exporting values", a
   const cols = Object.fromEntries(by["shop.customers"].columns.map((c) => [c.name, c.categories]));
   assert.deepEqual(cols.contact.map((c) => [c.category, c.by]), [["email", "content"]], "an email column found by its values, not its name");
   assert.deepEqual(cols.pan_no.map((c) => [c.category, c.by]), [["pan", "name and content"]]);
+  assert.equal(cols.pan_no[0].tier, "high", "PAN structure plus a column named pan_no is confirmed");
+  assert.equal(cols.contact[0].tier, "medium", "valid e-mails in a column whose name does not say so need review");
+  assert.equal(report.ruleset, "2026.12.1");
   assert.deepEqual(cols.customer_name.map((c) => c.category), ["person name"]);
   assert.equal(by["shop.payroll"].level, "financial");
   assert.equal(by["shop.products"].level, "none", "a product's name is not a person's name");
@@ -44,6 +47,7 @@ test("PostgreSQL tables are classified on the relay without exporting values", a
   const tickets = all.entries.find((e) => e.location === "shop.tickets");
   assert.deepEqual(tickets.columns.find((c) => c.name === "body").categories.map((c) => [c.category, c.by, c.matches, c.sampled]),
     [["aadhaar", "rare content", 1, 400]]);
+  assert.equal(tickets.columns[0].categories[0].tier, "high", "the word Aadhaar next to a Verhoeff-valid number");
   assert.equal(tickets.level, "restricted");
   assert.deepEqual(tickets.sampling, { rows: 400, method: "random" });
   assert.equal(report.coverage.sampling, "random");
@@ -61,6 +65,8 @@ test("PostgreSQL tables are classified on the relay without exporting values", a
     [org, "c".repeat(64), JSON.stringify(review)]);
   const [overview] = await classificationOverview(org);
   assert.deepEqual(overview.unreviewedSensitive, ["shop.payroll", "shop.tickets"]);
+  assert.equal(overview.entries.find((e) => e.location === "shop.customers").confidence, "confirmed");
+  assert.equal(overview.entries.find((e) => e.location === "shop.payroll").confidence, "needs review", "named salary column, no validated values");
   assert.equal(overview.entries.find((e) => e.location === "shop.customers").reviewed, true);
   const signals = await signalStatus(org);
   assert.equal(signals["check:classification"].status, "gap");

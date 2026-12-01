@@ -3,7 +3,7 @@
 // values are checked locally. Only categories, match counts and sample sizes are reported, never
 // values. A column is classified when matches are common (prevalence); a single checksum- or
 // format-validated sensitive value is also reported (presence), because rare data is still data.
-import { contentCategories, format, levelFor, nameCategories } from "../../lib/classifier.mjs";
+import { contentCategories, format, levelFor, nameCategories, RULESET_VERSION } from "../../lib/classifier.mjs";
 
 const ident = (s) => '"' + String(s).replace(/"/g, '""') + '"';
 const textual = /^(text|character varying|character|json|jsonb|uuid|citext|bigint|integer|numeric)$/;
@@ -63,9 +63,9 @@ export async function classifyPostgres(query, { source, schemas = ["public"], sa
     for (const col of t.columns) {
       const found = nameCategories(col.name).map((category) => ({ category, by: "name" }));
       if (sample && textual.test(col.type)) {
-        for (const m of contentCategories(sample.rows.map((r) => r[col.name]))) {
+        for (const m of contentCategories(sample.rows.map((r) => r[col.name]), { context: col.name })) {
           const how = m.prevalent ? "content" : "rare content";
-          const detail = { ratio: m.ratio, matches: m.matches, sampled: m.sampled };
+          const detail = { ratio: m.ratio, matches: m.matches, sampled: m.sampled, confidence: m.confidence, tier: m.tier };
           const existing = found.find((f) => f.category === m.category);
           if (existing) Object.assign(existing, { by: "name and " + how }, detail);
           else found.push({ category: m.category, by: how, ...detail });
@@ -78,7 +78,7 @@ export async function classifyPostgres(query, { source, schemas = ["public"], sa
       ...(sample ? { sampling: { rows: sample.rows.length, method: sample.method } } : {}) });
   }
   return {
-    format, system: "postgres", source, observedAt: new Date().toISOString(),
+    format, system: "postgres", source, observedAt: new Date().toISOString(), ruleset: RULESET_VERSION,
     coverage: { complete: !truncated && errors.length === 0, sampled: sampleRows > 0, sampling: sampleRows > 0 ? "random" : "names only",
       sampleRows, tables: entries.length, tablesSampled: sampled },
     errors: errors.slice(0, 50), entries,

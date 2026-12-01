@@ -40,6 +40,11 @@ test("endpoint scan reports categories and counts, never the values", () => {
   assert.deepEqual(byFile["folder-1/customers.csv"].categories, { "Aadhaar number": 1, "email address": 1, "phone number": 1 });
   assert.deepEqual(byFile["folder-1/payroll.docx"].categories, { PAN: 1, "payment card number": 1 });
   assert.deepEqual(byFile["folder-1/src/config.py"].categories, { "AWS access key": 1, "API key or password in code": 1 });
+  // Confidence tiers: the CSV header names the Aadhaar column (confirmed); the Word file says "PAN" and "card".
+  assert.deepEqual(byFile["folder-1/customers.csv"].confidence["Aadhaar number"], { high: 1, medium: 0, low: 0 });
+  assert.deepEqual(byFile["folder-1/payroll.docx"].confidence.PAN, { high: 1, medium: 0, low: 0 });
+  assert.equal(scan.confidence["payment card number"].high, 1);
+  assert.equal(scan.ruleset, "2026.12.1", "every scan names the detection rules it used");
   assert.equal(scan.stats.not_inspected["OCR not enabled"], 1, "images are counted as not inspected");
   assert.equal(scan.partial, false);
   const raw = Buffer.from(bundle.payload, "base64").toString();

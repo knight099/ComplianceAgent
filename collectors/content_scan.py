@@ -78,7 +78,34 @@ DETECTORS = [
 NUMERIC = {"Aadhaar number", "payment card number", "US SSN", "IBAN"}
 WEAK = {"phone number"}  # skipped where a stronger identifier already matched the same digits
 
-def detect(text):
+# Detection ruleset version (same as RULESET_VERSION in lib/agent/privacy-guard.mjs).
+RULESET_VERSION = "2026.12.1"
+# Validated: checksum or strict structure. Self-evident: the pattern names what it is.
+VALIDATED = {"Aadhaar number", "PAN", "GSTIN", "payment card number", "US SSN", "email address"}
+SELF_EVIDENT = {"private key", "AWS access key", "GitHub token", "Slack token", "API key or password in code"}
+CONTEXT = {
+    "Aadhaar number": re.compile(r"aadhaa?r|uidai|\buid\b|\baadhar", re.I),
+    "PAN": re.compile(r"\bpan\b|permanent account|income ?tax", re.I),
+    "GSTIN": re.compile(r"gstin|\bgst\b|goods and services", re.I),
+    "payment card number": re.compile(r"\bcard|credit|debit|\bcc\b|visa|master ?card|rupay|amex", re.I),
+    "IBAN": re.compile(r"\biban\b|swift|\bbic\b", re.I),
+    "US SSN": re.compile(r"\bssn\b|social security", re.I),
+    "email address": re.compile(r"e-?mail|\bmail", re.I),
+    "phone number": re.compile(r"phone|mobile|\bmob\b|contact|whats ?app|\btel\b|\bcall\b", re.I),
+}
+WINDOW = 60
+
+def tier_of(name, text, start, end):
+    # Field names use separators ("pan_no", "aadhaar-number"): split them into words.
+    near = re.sub(r"[_\-.]+", " ", text[max(0, start - WINDOW):start] + " " + text[end:end + WINDOW])
+    self_evident = name in SELF_EVIDENT
+    ctx = self_evident or bool(CONTEXT.get(name) and CONTEXT[name].search(near))
+    valid = self_evident or name in VALIDATED
+    return "high" if valid and ctx else "medium" if valid or ctx else "low"
+
+def detect(text, tiers=None):
+    """Counts per category. If `tiers` is a dict, it also receives {category: {high, medium, low}}:
+    high = validated and confirmed by nearby words, medium = one of the two, low = pattern only."""
     found, taken = {}, []
     for name, rx, check in sorted(DETECTORS, key=lambda d: d[0] in WEAK):
         n = 0
@@ -90,6 +117,9 @@ def detect(text):
             if name in NUMERIC:
                 taken.append(m.span())
             n += 1
+            if tiers is not None:
+                t = tiers.setdefault(name, {"high": 0, "medium": 0, "low": 0})
+                t[tier_of(name, text, m.start(), m.end())] += 1
         if n:
             found[name] = n
     return found
@@ -159,7 +189,7 @@ def scan(cfg, salt=b""):
 
     stats = {"files_seen": 0, "inspected": 0, "with_findings": 0, "skipped_large": 0, "unreadable": 0,
              "not_inspected": {}, "by_kind": {}}
-    totals, findings = {}, []
+    totals, findings, confidence = {}, [], {}
     partial = False
     for root_label, root in enumerate(roots):
         base = pathlib.Path(os.path.expandvars(os.path.expanduser(root)))
@@ -191,11 +221,15 @@ def scan(cfg, salt=b""):
                     stats["not_inspected"][reason] = stats["not_inspected"].get(reason, 0) + 1
                     continue
                 stats["inspected"] += 1
-                found = detect(text)
+                tiers = {}
+                found = detect(text, tiers)
                 del text
                 if not found: continue
                 stats["with_findings"] += 1
                 for k, v in found.items(): totals[k] = totals.get(k, 0) + v
+                for k, t in tiers.items():
+                    agg = confidence.setdefault(k, {"high": 0, "medium": 0, "low": 0})
+                    for level, n in t.items(): agg[level] += n
                 if len(findings) >= max_findings:
                     partial = True
                     continue
@@ -207,14 +241,14 @@ def scan(cfg, salt=b""):
                 findings.append({
                     "file": shown, "kind": kind, "size": st.st_size,
                     "modified": datetime.datetime.fromtimestamp(st.st_mtime, datetime.timezone.utc).isoformat(),
-                    "sha256": digest, "categories": found,
+                    "sha256": digest, "categories": found, "confidence": tiers,
                 })
             else:
                 continue
             break
     findings.sort(key=lambda f: -sum(f["categories"].values()))
     return {"roots": len(roots), "partial": partial, "ocr": bool(tools.get("tesseract")),
-            "stats": stats, "totals": totals, "findings": findings}
+            "stats": stats, "totals": totals, "confidence": confidence, "ruleset": RULESET_VERSION, "findings": findings}
 
 def main():
     p = argparse.ArgumentParser(description="Scan approved folders for personal data and secrets")

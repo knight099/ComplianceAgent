@@ -33,7 +33,9 @@ export default function DeviceScans() {
             {Object.keys(s.totals).length > 0 && (
               <p>
                 {Object.entries(s.totals).map(([k, v]) => (
-                  <span key={k} data-tone={secrets.has(k) ? "critical" : "warning"}>{k}: {v} · </span>
+                  <span key={k} data-tone={secrets.has(k) ? "critical" : "warning"}>
+                    {k}: {s.confidence?.[k] ? `${s.confidence[k].high} confirmed, ${v - s.confidence[k].high} to review` : v} ·{" "}
+                  </span>
                 ))}
               </p>
             )}
@@ -47,7 +49,7 @@ export default function DeviceScans() {
                   <tr key={f.file + f.sha256}>
                     <td>{f.file}</td>
                     <td>{f.kind}</td>
-                    <td>{Object.entries(f.categories).map(([k, v]) => k + " ×" + v).join(", ")}</td>
+                    <td>{Object.entries(f.categories).map(([k, v]) => k + " ×" + v + (f.confidence?.[k]?.high ? " (" + f.confidence[k].high + " confirmed)" : "")).join(", ")}</td>
                     <td>{new Date(f.modified).toLocaleDateString()}</td>
                   </tr>
                 ))}

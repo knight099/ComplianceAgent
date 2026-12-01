@@ -11,7 +11,7 @@ export default function DataMap() {
   }, []);
   return (
     <Panel title="Data map">
-      <p>Where sensitive data lives, found by checking column names and sampled values on the relay. Only categories and match ratios are sent here.</p>
+      <p>Where sensitive data lives, found by checking column names and sampled values on the relay. Only categories and match ratios are sent here. <strong>Confirmed</strong> means a value passed its checksum or structure check and the column name or nearby words say what it is; everything else is a candidate for a person to review.</p>
       {!data ? <p>Loading…</p> : !data.length ? <p>No classification yet. Run relay/classify-postgres.mjs or relay/m365-classify.mjs with --upload.</p> : data.map((r) => (
         <details key={r.id} open={r.unreviewedSensitive.length > 0}>
           <summary>
@@ -19,6 +19,7 @@ export default function DataMap() {
             <span data-tone="critical">{r.counts.restricted} restricted</span> · <span data-tone="warning">{r.counts.personal} personal</span> ·{" "}
             <span data-tone="warning">{r.counts.financial} financial</span> · checked {new Date(r.observedAt).toLocaleString()}
             {!r.coverage.complete && <> · <span data-tone="warning">partial</span></>}
+            {r.system === "postgres" && <> · {r.confirmed} confirmed, {r.needsReview} to review</>}
           </summary>
           {r.unreviewedSensitive.length > 0 && (
             <p data-tone="critical">
@@ -34,7 +35,8 @@ export default function DataMap() {
                   <td>{e.location}</td>
                   <td data-tone={tone[e.level]}>{e.level}</td>
                   <td>{e.kind === "table"
-                    ? e.columns.map((c) => c.name + " (" + c.categories.map((x) => x.category + (x.ratio ? " " + Math.round(x.ratio * 100) + "%" : "")).join(", ") + ")").join("; ")
+                    ? e.columns.map((c) => c.name + " (" + c.categories.map((x) => x.category + (x.ratio ? " " + Math.round(x.ratio * 100) + "%" : "") +
+                        (x.tier ? " · " + (x.tier === "high" ? "confirmed" : "needs review") : "")).join(", ") + ")").join("; ")
                     : Object.entries(e.filesWith).map(([k, v]) => k + " in " + v + " files").join(", ")}</td>
                   <td>{e.kind === "table" ? (e.reviewed ? "Yes" : <span data-tone="critical">No</span>) : e.inspected + " of " + e.files}</td>
                 </tr>
