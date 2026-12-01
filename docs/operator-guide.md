@@ -560,6 +560,11 @@ IT can bring every managed laptop into the audit without installing the ComplyOS
 
 A laptop's evidence is dated by its own last contact, not by the upload, so a laptop that stopped checking in goes stale. When encryption cannot be read, the laptop is counted as *unknown*, never as encrypted. Endpoint Central's API paths differ between versions; set `ME_COMPUTERS_PATH` and `ME_ENCRYPTION_PATH` if yours differ from the 1.4 defaults.
 
+## Laptops from Jamf Pro and CrowdStrike Falcon
+
+- **Jamf Pro** (Macs): `JAMF_URL=https://acme.jamfcloud.com JAMF_CLIENT_ID=… JAMF_CLIENT_SECRET=vault:… node relay/endpoints.mjs jamf --upload`. An API client with *Read Computers*; reads FileVault state and last check-in (owner details are not requested). Macs then count in the encryption check and coverage like ManageEngine laptops.
+- **CrowdStrike Falcon**: `FALCON_CLOUD=eu1 FALCON_CLIENT_ID=… FALCON_CLIENT_SECRET=aws-sm:… node relay/endpoints.mjs crowdstrike --upload`. An API client with *Hosts: Read*. Falcon tells which workstations have the sensor and when it last reported (stale after 7 days); it does not report disk encryption, so its records are a separate signal: they add laptops to the coverage count and never replace encryption evidence from another source.
+
 ## HR from Zoho People
 
 Every leaver check (PostgreSQL, Entra ID, AWS, GitHub) can read employees straight from Zoho People instead of an exported CSV. Put `zoho-people` where the HR file goes:

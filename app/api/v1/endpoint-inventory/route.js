@@ -33,10 +33,11 @@ export async function POST(req) {
     // The laptop's own last contact is the observation time: an inventory read today does not make
     // a laptop that last checked in a month ago fresh.
     const observed = d.lastSeen && Date.parse(d.lastSeen) <= Date.parse(report.observedAt) ? d.lastSeen : report.observedAt;
+    // An EDR inventory says the sensor is there, not whether the disk is encrypted: its own signal.
+    const facts = report.system === "crowdstrike" ? [{ signal: "edr-sensor", status: d.sensor ?? "reporting" }] : [{ signal: "disk-encryption", protection: d.encryption }];
     await saveEvidence({
-      source: d.name, collector, mode: "Imported", status: d.encryption === "Unknown" ? "Unknown" : "Observed", observed,
-      via: report.source, os: d.os ?? null,
-      facts: [{ signal: "disk-encryption", protection: d.encryption }],
+      source: d.name, collector, mode: "Imported", status: report.system === "crowdstrike" || d.encryption !== "Unknown" ? "Observed" : "Unknown", observed,
+      via: report.source, os: d.os ?? null, facts,
     }, relay.organization_id);
     saved++;
   }

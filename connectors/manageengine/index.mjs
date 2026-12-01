@@ -93,7 +93,7 @@ export async function collectEndpointCentral(settings, send = fetch) {
 
 export function validateInventory(r) {
   const fail = (m) => { throw Error("Invalid endpoint inventory: " + m); };
-  if (r?.format !== format || !["manageengine", "intune", "jamf"].includes(r.system)) fail("format");
+  if (r?.format !== format || !["manageengine", "intune", "jamf", "crowdstrike"].includes(r.system)) fail("format");
   if (typeof r.source !== "string" || !r.source || r.source.length > 200) fail("source");
   if (!Number.isFinite(Date.parse(r.observedAt))) fail("observedAt");
   if (!Array.isArray(r.devices) || r.devices.length > 100000 || !Array.isArray(r.errors)) fail("devices");
@@ -101,6 +101,7 @@ export function validateInventory(r) {
     if (typeof d.name !== "string" || !/^[\w .@()-]{1,128}$/.test(d.name)) fail("device name");
     if (!["Encrypted", "Unencrypted", "InProgress", "Unknown"].includes(d.encryption)) fail("encryption");
     if (d.lastSeen !== null && !Number.isFinite(Date.parse(d.lastSeen))) fail("lastSeen");
+    if (d.sensor !== undefined && !["reporting", "stale"].includes(d.sensor)) fail("sensor");
   }
   return r;
 }

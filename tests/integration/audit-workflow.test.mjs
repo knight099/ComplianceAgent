@@ -85,6 +85,14 @@ test("audit status follows the approved plan through evidence, findings and fixe
   assert.equal(laptops2.open, 1, "LT-1 still unencrypted");
   assert.equal(laptops2.unknown, 1, "LT-3 encryption not readable");
 
+  // CrowdStrike says LT-2's sensor reported later: that is not encryption evidence and must not replace it.
+  await scopedQuery("evidence", org2, "INSERT INTO collected_evidence(organization_id,id,observation) VALUES ($1,'ev-cs2',$2)",
+    [org2, JSON.stringify({ source: "LT-2", collector: "crowdstrike/1", observed: new Date(Date.now() + 2500).toISOString(), mode: "Imported", status: "Observed",
+      via: "crowdstrike:us1", facts: [{ signal: "edr-sensor", status: "reporting" }] })]);
+  s = await auditStatus(org2, new Date(Date.now() + 3500));
+  const laptops3 = s.findings.find((f) => f.id === "laptops");
+  assert.deepEqual([laptops3.open, laptops3.unknown], [1, 1], "the EDR record changed nothing in the encryption check");
+
   const other = await auditStatus("audit-other");
   assert.equal(other.plan, null, "plans are per organization");
 });

@@ -58,9 +58,13 @@ test("coverage counts every known system, and canaries catch blind spots", async
   assert.equal(r.find((x) => x.id === db.id).result, "missed", "the database scan did not find the planted Aadhaar");
   assert.equal(r.find((x) => x.id === lap.id).result, "found");
 
+  // A laptop known only to CrowdStrike joins the denominator, without encryption evidence.
+  await ev({ source: "CS-9", collector: "crowdstrike/1", via: "crowdstrike:us1", observed: ago(0.5), mode: "Imported", facts: [{ signal: "edr-sensor", status: "reporting" }] });
   c = await coverage(org, now);
+  assert.ok(c.laptops.notCovered.includes("CS-9"));
+  assert.ok(!c.systems.notCovered.includes("crowdstrike:us1"), "the EDR source counts through its laptops");
   assert.equal(c.systems.covered, 1, "payroll now reported");
-  assert.equal(c.headline, "Scanned 2 of an estimated 5 systems");
+  assert.equal(c.headline, "Scanned 2 of an estimated 6 systems");
 
   // Team members see their own systems only; canaries of other teams cannot be removed.
   c = await coverage(org, now, new Set(["LT-1", "payroll"]));
