@@ -11,3 +11,4 @@ backups/
 .complyos-admin
 deploy/monitoring/metrics-token
 __pycache__/
+!/demo_folder/**/.env
