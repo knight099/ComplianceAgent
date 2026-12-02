@@ -394,13 +394,55 @@ def legacy():
             out = tmp / (pathlib.Path(src).stem + "." + fmt.split(":")[0])
             write(dest, out.read_bytes())
 
+# ---------- the policy to upload live (kept outside the scanned folder) ----------
+POLICY_TITLE = "Northstar Finance - Data Handling Policy"
+POLICY_META = "Version 3.2 - effective 1 October 2026 - owner: Chief Information Security Officer"
+POLICY_RULES = [
+    "Aadhaar and PAN numbers may only be stored on laptops of HR and Payroll staff.",
+    "Bank account details, IFSC codes and IBANs may only be stored by Finance and Payroll staff.",
+    "GSTIN records may only be stored by Finance staff.",
+    "Customer contact details (email addresses and phone numbers) may only be stored by Sales, Support and HR staff.",
+    "Dates of birth and home addresses may only be stored by HR staff.",
+    "Payment card numbers must never be stored on laptops.",
+    "API keys, passwords, tokens and private keys must never be stored on laptops; they belong in the secrets vault.",
+    "Backups of personal data must not be kept on laptops.",
+    "Employees may only keep files from systems they have been granted access to.",
+    "Keep one copy of each file; duplicate copies of personal data must be deleted.",
+]
+
+def policy():
+    out = ROOT / "demo_policy" if OUT == ROOT / "demo_folder" else OUT.parent / "demo_policy"
+    out.mkdir(parents=True, exist_ok=True)
+    name = "Northstar Data Handling Policy"
+    md = "# %s\n\n%s\n\nThis policy applies to every company laptop.\n\n" % (POLICY_TITLE, POLICY_META)
+    md += "".join("%d. %s\n" % (i + 1, r) for i, r in enumerate(POLICY_RULES))
+    (out / (name + ".md")).write_text(md)
+    import docx
+    d = docx.Document()
+    d.add_heading(POLICY_TITLE, 1)
+    d.add_paragraph(POLICY_META)
+    d.add_paragraph("This policy applies to every company laptop.")
+    for r in POLICY_RULES:
+        d.add_paragraph(r, style="List Number")
+    (out / (name + ".docx")).write_bytes(saved(d.save))
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import getSampleStyleSheet
+    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
+    st = getSampleStyleSheet()
+    def pdf(buf):
+        story = [Paragraph(POLICY_TITLE, st["Title"]), Paragraph(POLICY_META, st["Normal"]), Spacer(1, 10),
+                 Paragraph("This policy applies to every company laptop.", st["Normal"]), Spacer(1, 10)]
+        story += [Paragraph("%d. %s" % (i + 1, r), st["Normal"]) for i, r in enumerate(POLICY_RULES)]
+        SimpleDocTemplate(buf, pagesize=A4).build(story)
+    (out / (name + ".pdf")).write_bytes(saved(pdf))
+
 def main():
     if OUT.exists():
         for child in OUT.iterdir():
             if child.name != ".gitkeep":
                 shutil.rmtree(child) if child.is_dir() else child.unlink()
     OUT.mkdir(parents=True, exist_ok=True)
-    for step in (hr, finance, sales, mail, engineering, shared, images, legacy):
+    for step in (hr, finance, sales, mail, engineering, shared, images, legacy, policy):
         step()
     files = sorted(p for p in OUT.rglob("*") if p.is_file() and p.name != ".gitkeep")
     print("%d files written to %s" % (len(files), OUT))

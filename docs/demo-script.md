@@ -53,6 +53,14 @@ Open **Live laptop scan**, press **Choose a folder to scan…** and pick `demo_f
 | Clean | 4 files: the roadmap, the offsite agenda, the security policy and the logo |
 | Not inspected | `Misc/offsite_venue.jpg` (needs OCR: install `tesseract`) and `Misc/telemetry_cache.bin` (no readable text). They are never counted as clean |
 
+### Audit the laptop against a policy and the user's access
+
+1. In **1 · Company policy**, press **Upload policy…** and pick a file from `demo_policy/` (Word, PDF or Markdown; any file type works). Or press **Use the sample policy**. The 10 rules appear. Each one quotes its line in the document.
+2. In **2 · Whose laptop**, pick the user. Their access comes from a mock identity directory: **Sam Mehta** (Sales) can open the CRM, the support desk and the shared drive, but not the HR share, payroll, finance, GitHub or the security mailbox.
+3. Scan `demo_folder`. Every file is judged as it arrives. **Breaks the policy** means the user's role may not hold that data. **No access to source** means the file came from a system the user cannot open, yet it is on their laptop. Each reason quotes the policy line it relies on.
+
+For Sam, `HR/employee_master.xlsx` shows: found without access to the HR file share, Aadhaar and PAN only for HR and Payroll, and IFSC codes only for Finance and Payroll. Switch to **Priya Iyer** (HR, Payroll) and the same file needs no access exception. Switch the user at any time: the audit updates without scanning again.
+
 ## Questions people often ask
 
 - **Does the AI change anything on its own?** No. The AI only builds the checklist. Changes need a request and a second person’s approval.

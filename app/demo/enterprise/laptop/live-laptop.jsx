@@ -1,10 +1,12 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import styles from "./laptop.module.css";
+import { auditFile, canOpen, personById, systems } from "../../../../lib/demo-laptop-policy.mjs";
 
 const secrets = new Set(["private key", "AWS access key", "GitHub token", "Slack token", "API key or password in code"]);
 const command = "scripts/demo/laptop-scan.sh ~/Documents/some-folder";
 const label = { waiting: "Waiting for the agent", scanning: "Scanning now", done: "Scan complete" };
+const verdictText = { violation: "Breaks the policy", "no-access": "No access to source", allowed: "Allowed", clean: "Clean", "not inspected": "Not inspected" };
 
 export default function LiveLaptop() {
   const [view, setView] = useState(null);
@@ -53,6 +55,26 @@ export default function LiveLaptop() {
     await fetch("/api/demo/laptop/scan", { method: "DELETE" });
   }
 
+  const [policyView, setPolicyView] = useState(null);
+  const [policyNote, setPolicyNote] = useState("");
+  useEffect(() => {
+    fetch("/api/demo/laptop/policy", { cache: "no-store" }).then((r) => r.json()).then(setPolicyView).catch(() => {});
+  }, []);
+  async function policyCall(init, busyNote) {
+    setPolicyNote(busyNote);
+    try {
+      const r = await fetch("/api/demo/laptop/policy", { method: "POST", ...init });
+      const v = await r.json().catch(() => ({}));
+      if (!r.ok) { setPolicyNote(v.error ?? "Could not read the policy."); return; }
+      setPolicyView(v);
+      setPolicyNote("");
+    } catch {
+      setPolicyNote("Could not reach the dashboard.");
+    }
+  }
+  const json = (body) => ({ headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const uploadPolicy = (file) => file && policyCall({ headers: { "Content-Type": "application/octet-stream", "x-file-name": encodeURIComponent(file.name) }, body: file }, "Reading " + file.name + "…");
+
   async function reset() {
     await fetch("/api/demo/laptop", { method: "POST", body: JSON.stringify({ reset: true }) });
   }
@@ -63,6 +85,12 @@ export default function LiveLaptop() {
   const status = view?.status ?? "waiting";
   const clean = s.clean ?? Math.max(0, (s.inspected ?? 0) - (s.with_findings ?? 0) - (s.duplicates ?? 0));
   const notInspected = Math.max(0, (s.files_seen ?? 0) - (s.inspected ?? 0));
+  const policy = policyView?.policy ?? null;
+  const person = personById(policyView?.person);
+  const audited = rows.map((r) => ({ ...r, audit: auditFile(r, person, policy) }));
+  const breaches = audited.filter((r) => r.audit.verdict === "no-access" || r.audit.verdict === "violation")
+    .sort((a, b) => (a.audit.verdict === "no-access" ? 0 : 1) - (b.audit.verdict === "no-access" ? 0 : 1));
+  const noAccess = audited.filter((r) => r.audit.verdict === "no-access").length;
 
   return (
     <main className={styles.live}>
@@ -92,12 +120,70 @@ export default function LiveLaptop() {
         </section>
       )}
 
+      <section className={styles.setup}>
+        <div className={styles.panel}>
+          <h2>1 · Company policy</h2>
+          {policy ? (
+            <>
+              <p className={styles.muted}><strong>{policy.name}</strong>: {policy.rules.length} rules found. Each quotes the policy line it comes from.</p>
+              <ol className={styles.rules}>
+                {policy.rules.map((r) => (
+                  <li key={r.id + r.line}><b>{r.text}</b>{r.categories?.length ? <span> · {r.categories.join(", ")}</span> : null}<q>{r.quote}</q><small>line {r.line}</small></li>
+                ))}
+              </ol>
+              {policy.notCovered.length > 0 && <p className={styles.muted}>Not covered by this policy: {policy.notCovered.join(", ")}.</p>}
+            </>
+          ) : (
+            <p className={styles.muted}>Upload the data-handling policy. Word, PDF, text or any other file: the agent's own readers extract the text, and each rule is quoted from the document.</p>
+          )}
+          <div className={styles.actions}>
+            <label className={styles.upload}>Upload policy…<input type="file" onChange={(e) => { uploadPolicy(e.target.files?.[0]); e.target.value = ""; }} /></label>
+            <button type="button" onClick={() => policyCall(json({ sample: true }), "Reading the sample policy…")}>Use the sample policy</button>
+            {policy && <button type="button" onClick={() => policyCall(json({ clear: true }), "")}>Remove</button>}
+          </div>
+          {policyNote && <p className={styles.muted} aria-live="polite">{policyNote}</p>}
+        </div>
+        <div className={styles.panel}>
+          <h2>2 · Whose laptop</h2>
+          <select value={person.id} onChange={(e) => policyCall(json({ person: e.target.value }), "")} aria-label="Laptop user">
+            {(policyView?.people ?? [person]).map((p) => <option key={p.id} value={p.id}>{p.name} · {p.title}</option>)}
+          </select>
+          <p className={styles.muted}>Access from the identity directory (Entra ID groups: {person.roles.join(", ")}).</p>
+          <ul className={styles.access}>
+            {Object.entries(systems).map(([id, sys]) => (
+              <li key={id} data-ok={canOpen(person, id)}><span aria-hidden="true">{canOpen(person, id) ? "✓" : "✕"}</span>{sys.name}<small>{canOpen(person, id) ? "has access" : "no access"}</small></li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
       <section className={styles.counters} aria-label="Scan progress">
         <div><strong>{s.files_seen ?? 0}</strong><span>files read</span></div>
         <div data-tone={s.with_findings ? "critical" : undefined}><strong>{s.with_findings ?? 0}</strong><span>with personal data or secrets</span></div>
         <div><strong>{clean}</strong><span>clean</span></div>
         <div data-tone={notInspected ? "warning" : undefined}><strong>{notInspected}</strong><span>not inspected</span></div>
+        {policy && <div data-tone={breaches.length ? "critical" : undefined}><strong>{breaches.length}</strong><span>break the policy</span></div>}
+        {policy && <div data-tone={noAccess ? "critical" : undefined}><strong>{noAccess}</strong><span>from systems {person.name.split(" ")[0]} cannot access</span></div>}
       </section>
+
+      {policy && breaches.length > 0 && (
+        <section className={styles.panel}>
+          <h2>Audit: {person.name}'s laptop against {policy.name}</h2>
+          <ul className={styles.breaches}>
+            {breaches.map((r) => (
+              <li key={r.seq} data-verdict={r.audit.verdict}>
+                <div className={styles.path}>{r.file.replace(/^folder-\d+\//, "")}</div>
+                <div className={styles.muted}>Source: {r.audit.source ?? "not mapped"}{r.audit.access === false ? " · " + person.name + " has no access" : r.audit.access ? " · has access" : ""}</div>
+                <ul>
+                  {r.audit.reasons.map((why, i) => (
+                    <li key={i}><b>{why.kind === "no-access" ? "Found on this laptop without access" : "Policy"}</b>: {why.text}<q>{why.rule.quote}</q><small>{why.rule.file}, line {why.rule.line}</small></li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {totals.length > 0 && (
         <section className={styles.panel}>
@@ -118,9 +204,9 @@ export default function LiveLaptop() {
         <h2>Files, as they are parsed</h2>
         {rows.length === 0 ? <p className={styles.muted}>No files yet.</p> : (
           <table>
-            <thead><tr><th>File</th><th>Type</th><th>Result</th><th>Found</th></tr></thead>
+            <thead><tr><th>File</th><th>Type</th><th>Result</th><th>Found</th>{policy && <th>Policy and access</th>}</tr></thead>
             <tbody>
-              {rows.map((r) => (
+              {audited.map((r) => (
                 <tr key={r.seq} data-status={r.status}>
                   <td className={styles.path}>{r.file}</td>
                   <td>{r.kind}</td>
@@ -130,6 +216,7 @@ export default function LiveLaptop() {
                       <span key={k} className={styles.chip} data-tone={secrets.has(k) ? "critical" : "warning"}>{k} ×{n}</span>
                     ))}
                   </td>
+                  {policy && <td data-verdict={r.audit.verdict}>{verdictText[r.audit.verdict]}{r.audit.reasons.length > 0 && <small> · {r.audit.reasons.length} rule{r.audit.reasons.length > 1 ? "s" : ""}</small>}</td>}
                 </tr>
               ))}
             </tbody>

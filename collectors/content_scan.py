@@ -319,7 +319,7 @@ def office_text(z, limit):
     for info in z.infolist():
         n = info.filename
         if n.endswith(".xml") and (n.startswith(("word/", "xl/sharedStrings", "xl/worksheets/", "ppt/slides/", "ppt/notesSlides/",
-                                                  "ppt/comments", "docProps/")) or n == "content.xml"):
+                                                  "ppt/comments")) or n == "content.xml"):
             if info.file_size > limit: continue
             xml = z.read(info).decode("utf-8", "replace")
             # Keep the layout readable: a table cell is followed by " : " (so "Date of birth" in one cell and
