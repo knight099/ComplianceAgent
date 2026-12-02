@@ -1,4 +1,5 @@
 import { requireOperator } from "../../../../lib/auth.mjs";
+import { visible, visibleSources } from "../../../../lib/teams.mjs";
 import { accessAt, timeline } from "../../../../lib/access-history.mjs";
 
 export const dynamic = "force-dynamic";
@@ -15,8 +16,16 @@ export async function GET(req) {
     return v && v.length <= max ? v : null;
   };
   try {
-    if (p.get("timeline") === "1") return reply(await timeline(operator.organization_id, text("employee")));
-    return reply(await accessAt(operator.organization_id, { at: text("at", 40) ?? undefined, target: text("target"), employee: text("employee"), system: text("system", 20) }));
+    // Team members see the history of their own team's systems only.
+    const mine = await visibleSources(operator);
+    if (p.get("timeline") === "1") {
+      const t = await timeline(operator.organization_id, text("employee"));
+      return reply({ ...t, intervals: t.intervals.filter((i) => visible(mine, i.source)),
+        events: t.events.filter((e) => visible(mine, e.source)) });
+    }
+    const r = await accessAt(operator.organization_id, { at: text("at", 40) ?? undefined, target: text("target"), employee: text("employee"), system: text("system", 20) });
+    return reply({ ...r, access: r.access.filter((a) => visible(mine, a.source)), sources: r.sources.filter((s) => visible(mine, s.source)),
+      notCovered: r.notCovered.filter((s) => visible(mine, s.source)) });
   } catch (e) {
     if (/^(Invalid date|Choose a person)/.test(e.message)) return reply({ error: e.message }, 400);
     throw e;

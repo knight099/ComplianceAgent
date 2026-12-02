@@ -116,6 +116,22 @@ Set `RELAY_SPOOL_DIR` to persistent storage accessible only to the relay service
 
 The relay queries PostgreSQL catalogs and does not read table contents or modify privileges. This implementation is for one organization per deployment. Separate databases, ingestion credentials and operator credentials are required for independent organizations. OIDC, per-relay PKI and approved remediation are future work.
 
+## Teams: each team connects and checks its own systems
+
+Departments usually own their own systems: IT the laptops and the endpoint manager, HR the payroll database and HR system, Engineering GitHub. ComplyOS follows that.
+
+- **Administrators** create teams in **Settings → Teams**, choose each person's role in a team (*manager* or *member*), and can move a system between teams.
+- **Team managers** use **My teams** to connect their team's systems: databases, GitHub, AWS, Entra ID, Microsoft 365. They can also enroll their team's laptops. They don't need to be organization administrators. A system they connect belongs to their team from the start. The relay settings they receive use credential references, so the system's credentials stay in the team's own secret store.
+- **Team members** see the compliance of their own team's systems:
+  - in **My teams**: open problems, removals in progress, and systems not reporting;
+  - in People, Operations, the data map, laptop scans and access history: only their team's systems.
+  They can request removals only on their own team's systems.
+- **Administrators, and people who are in no team**, see the whole organization, as before.
+
+Every team change is recorded in Settings history and the evidence vault: creating a team, changing membership, assigning a system, connecting for a team.
+
+API: `GET /api/v1/teams` returns each visible team's compliance. `POST /api/v1/teams` accepts `create_team`, `set_member` and `assign_source` (administrators), and `connect` and `enroll` (team managers).
+
 ## Keep system credentials in your own account
 
 ComplyOS never receives, stores or logs the credentials for your systems:
@@ -188,7 +204,35 @@ With SCIM, approval rights come from your identity provider's roles. You cannot 
 
 **Connect a system.** Choose PostgreSQL, GitHub, AWS, Entra ID or Microsoft 365 and enter its identifier: source name, organization, account ID or tenant. ComplyOS creates a read-only relay credential bound to that system and, if you ask, a separate executor credential for approved removals. It shows the exact settings, command and provider permissions to use on the relay host. Each credential is shown once. The table shows each connected system with its relays, executors and last collection.
 
-**Enroll a laptop.** Enter the laptop name, optionally the owner's employee ID and folders to scan, and download the enrollment file for IT. The laptop's results then appear on its owner's page in People. Laptop names are per organization. **Revoke** a lost, stolen or returned laptop, and its uploads are refused at once.
+**Connect systems (Integrations page).** The page opens with a checklist: HR, identity and code, Microsoft 365, databases, laptops. Pick a system: the page shows what ComplyOS reads, the steps to create a read-only credential in that system's own console, and the fields to fill in. **Connect and run the first check** saves it and runs the check at once, so you see straight away whether it works (and why not, in plain words: for example "the client secret is wrong or expired"). After that it runs every six hours, and on **Check now**.
+
+| System | What you paste |
+| --- | --- |
+| Zoho People | Client ID, client secret and a generated code from the Zoho API console (Self Client, scope `ZOHOPEOPLE.forms.READ`); ComplyOS exchanges the code once for a long-lived grant |
+| Workday | The JSON link of a custom report, and an Integration System User and password |
+| Darwinbox | API address, API key, dataset key, user and password |
+| GitHub | Organization name and a fine-grained token with Organization → Members: Read-only |
+| Entra ID, Microsoft 365 | Tenant ID, application (client) ID and client secret of an app registration with application permissions (`User.Read.All`; `Sites.Read.All` and `Files.Read.All`), admin-consented. One app can serve both |
+| Okta | Okta address and an API token created by a Read-only Administrator |
+| PostgreSQL, MySQL, SQL Server | Host, port, database name, read-only user and password (the page shows the SQL to create the login) |
+
+For GitHub, MySQL and SQL Server, add the employee-to-account match on the connection row; people without a match show as unknown. Entra and Okta match people by employee ID.
+
+**Databases inside your network.** When you choose a database, pick how ComplyOS reaches it:
+
+- **Directly**: the database accepts connections from ComplyOS. On the hosted service only public addresses are allowed (allow the addresses shown on the page through the database firewall), and encryption is required. A self-hosted server inside your network (`COMPLYOS_PRIVATE_NETWORK=1`, set by `./setup.sh`) can reach internal addresses.
+- **Through a relay**: fill in host, port, database and user, and download the relay. It is a small Docker package pre-set for that database and your account. On any Linux server with Docker that can reach the database, put the password (or a reference to your own vault such as `aws-sm:prod/complyos#password`) in `relay.env` and run `docker compose up -d`. The password never leaves your network, and the relay only connects out over HTTPS.
+
+**Deploy the laptop agent.** Create an installer (Windows, Mac or both, valid for up to a year, optionally limited to a number of laptops). You download one script per platform with a deployment key for your account inside. IT pushes it with the device management it already uses: Microsoft Intune (platform script, run as SYSTEM, 64-bit), ManageEngine Endpoint Central (custom script, run as System), Jamf Pro, Kandji or Mosyle (script run as root). On first run each laptop enrolls itself and gets its own key; it then reports disk encryption and local administrators every hour. The Mac agent needs no Python. **Stop new enrollments** blocks the installer without affecting laptops already enrolled. To uninstall, run the script with `-Uninstall` (Windows) or `uninstall` (Mac).
+
+Set up once on the server:
+
+- `COMPLYOS_SECRET_KEY` (64 hex characters, `openssl rand -hex 32`) encrypts the stored credentials with AES-256-GCM. `./setup.sh` and the hosted tenant script create it, one per customer. **Back it up with the database; without it stored connections cannot be opened.** The key never goes in the database.
+- `COMPLYOS_EGRESS_IPS`: this server's outbound addresses, shown to customers to allow through firewalls.
+
+What this changes: a relay never sends your credentials to ComplyOS; a direct connection does, and keeps them encrypted. Use a relay for private databases, or for any system whose credentials must stay inside your network. Every address a direct connection reaches is resolved and checked first, so a name that points at a private address is refused unless the server runs inside your network. A connection whose check reports a read failure (expired token, missing permission) shows **Needs attention** with the reason and retries within the hour. The check runs inside the application process; several replicas share the work through a database lock. Only administrators can create, run or remove connections, and each change is recorded in the settings history.
+
+**Enroll a single laptop (advanced).** Enter the laptop name, optionally the owner's employee ID and folders to scan, and download the enrollment file for IT. The laptop's results then appear on its owner's page in People. Laptop names are per organization. **Revoke** a lost, stolen or returned laptop, and its uploads are refused at once.
 
 **Settings history** records every change: who invited, connected, revoked or enrolled what, and when.
 
@@ -248,6 +292,37 @@ Relays and executors keep their own credentials. An administrator who was given 
 
 ComplyOS supports listing and filtering (`userName eq "…"`), creating, reading, replacing, updating (both Okta-style and Entra-style changes, including `"False"` text values), and deleting users. Deactivating or deleting a user revokes their access and ends their open sessions at once. Users created through SCIM have no password and can only sign in through SAML. Every SCIM change appears in **Settings history** and in the evidence vault.
 
+## Coverage: how much was actually scanned
+
+Every audit opens with "Scanned X of an estimated Y systems" (the audit page, step 3, and the first section of the signed report). The estimate is every laptop and system ComplyOS knows exists: laptops enrolled in ComplyOS, laptops listed by ManageEngine, systems with a relay credential, systems assigned to a team, and anything that ever sent evidence. A laptop counts as covered with encryption evidence from the last 7 days; a data system with a collection from the last 7 days. Known systems that went silent stay in the denominator and are named, so a smaller scan never looks like a cleaner one. Team members see coverage for their own team's systems.
+
+### Canary tests
+
+To prove the scanner finds what it should, plant a test value in a known place and record the place, never the value:
+
+1. Put a valid test identifier (for example a Verhoeff-valid test Aadhaar next to the word "Aadhaar") in a table, a SharePoint library or a file in a scanned laptop folder.
+2. On the audit page, open **Canary tests** and record the system, the location (`public.customers`, the library name, or the file as the laptop scan shows it, such as `folder-1/hr/test.xlsx`) and the kind of value (`aadhaar`, `pan`, `card`…).
+3. After the next scan of that place the canary shows **Found** or **Missed**. A miss is a blind spot (a sampled-out table, an unreadable file type, a folder outside the scan) and is printed in the audit report.
+
+Analysts and admins record canaries (`POST /api/v1/coverage`); team members only for their team's systems.
+
+## DPDP Rules 2025: safeguards and breaches
+
+The DPDP framework (Reports → Framework coverage) now maps the Rules notified in November 2025 alongside the Act. Confirm the legal mapping with counsel before relying on it.
+
+| Rule | What ComplyOS checks |
+| --- | --- |
+| 6(1)(a) encryption, masking | Sensitive production columns in clear, S3 buckets without default encryption, unencrypted laptops |
+| 6(1)(b) access control | Leaver and database access checks; two-person approval for removals |
+| 6(1)(c) logs and monitoring | Coverage (every known system reporting), activity log, evidence vault |
+| 6(1)(d) backups, continued processing | Not checked by ComplyOS; attach your own backup and restore evidence |
+| 6(1)(e) one-year retention | Gap if any retention period is shorter than 365 days |
+| 7 breach intimation | Breach register: the Board's detailed report within 72 hours of discovery |
+
+### Breach register
+
+Operations → Personal data breaches. Record the breach with its discovery time and the affected systems. ComplyOS shows the 72-hour deadline for the Board's report, marks it overdue once passed, and records when the Board and the affected people were told (ComplyOS does not send notices). Each breach shows an **impact estimate** from evidence already collected: rows with confirmed identifiers in production tables (with the 95% interval, rows not people), distinct identifiers on laptops, and public files with personal data. Systems with no evidence are named as unknown. The same estimate for every system, and the register, are in the signed audit report. Analysts and admins use the register (`GET/POST /api/v1/breaches`).
+
 ## Run an audit end to end
 
 **Audit** in the sidebar (`/audit`) follows the same six steps as the guided demo, using your real data:
@@ -277,6 +352,10 @@ In **Operations → Excess-access incidents**, expand an incident and use **Inve
 The model sees people and database accounts only as aliases such as `Person-1` and `Account-1`, and never receives incident notes. ComplyOS removes any finding that cites no evidence, and ignores any recommendation outside the fixed list. If the model is unavailable or answers badly, the rule-based investigation is shown, with the reason.
 
 API: `POST /api/v1/access-incidents/investigate` with `{"review","employee","resource"}` and optionally `provider`, `model` and `key`.
+
+### Investigate a person across every system
+
+On a person's page (People), **Investigate across all systems** reads the person's current access in every connected system, their access history, the removals so far, and what sensitive tables the databases they can still read hold. With built-in rules it lists open and unknown systems and recommends next steps. With an approved model, an agent reads the same evidence through read-only tools and must cite each finding. The model sees aliases (Person-1, Account-1, System-1), kinds of access and data categories only, never names, accounts, group names or values; the privacy guard masks again before anything is sent. Recommendations are proposals: removals still need a second person. Team members see only their team's systems. Each run is in the AI activity log (`POST /api/v1/people/investigate`).
 
 ## What the AI can and cannot see
 
@@ -378,6 +457,75 @@ The executor additionally needs:
 - `sso:DeleteAccountAssignment`, `identitystore:DeleteGroupMembership`;
 - `sts:GetCallerIdentity`.
 
+## Check MySQL for people who have left
+
+The MySQL relay finds leavers whose MySQL accounts can still sign in, and what each can read (global, schema, table and column privileges, directly or through roles). It reads the grant tables' privilege columns only; password hashes are never read.
+
+1. Create a read-only login:
+   ```sql
+   CREATE USER 'complyos'@'relay-host' IDENTIFIED BY '…' REQUIRE SSL;
+   GRANT SELECT ON mysql.user TO 'complyos'@'relay-host';  -- and mysql.db, mysql.tables_priv, mysql.columns_priv, mysql.role_edges, mysql.global_grants
+   GRANT SELECT ON payroll.* TO 'complyos'@'relay-host';   -- only for classification
+   ```
+2. Map leavers to accounts in a reviewed file: `{"E1001": "asha@%", "E1002": ["ravi@10.0.%", "ravi@localhost"]}`.
+3. On the relay (credentials as secret references):
+   ```sh
+   MYSQL_URL=aws-sm:complyos/payroll-mysql#url MYSQL_SOURCE=mysql:payroll \
+     node relay/mysql-access.mjs /secure/hr.csv /secure/mysql-accounts.json /secure/hr-scope.json --upload
+   MYSQL_SCHEMAS=payroll node relay/classify-mysql.mjs --upload
+   ```
+
+The connection always uses TLS; the server certificate is verified except on a loopback address (`MYSQL_CA_FILE` for a private CA, `MYSQL_TLS=insecure` only for a lab server). A locked or missing account is *no access*; a login that cannot read the grant tables gives *unknown*, never clean.
+
+**Removal** goes through the same two-person approval. The executor uses a separate login with `CREATE USER` and `CONNECTION_ADMIN` (`MYSQL_EXECUTOR_URL`); it locks the account (`ALTER USER … ACCOUNT LOCK`) and ends its open sessions. Nothing is dropped. Set `RECHECK_COMMAND="node relay/mysql-access.mjs …  --upload"` with `RECHECK_MYSQL_URL` and `RECHECK_RELAY_TOKEN` so the read-only login confirms it.
+
+## Check SQL Server for people who have left
+
+Same flow as MySQL. The relay finds leavers whose logins are still enabled and lists what each reaches: server roles and permissions, and in every database the user, its roles and explicit permissions. Access through a Windows group is noted but not expanded.
+
+1. Read-only login: `CREATE LOGIN complyos_reader …; GRANT VIEW ANY DEFINITION, CONNECT ANY DATABASE TO complyos_reader;` (and `db_datareader` in the databases to classify).
+2. Map leavers to logins: `{"E1001": "asha", "E1002": "CONTOSO\\ravi"}`.
+3. Run `SQLSERVER_URL=aws-sm:complyos/payroll-sqlserver#url SQLSERVER_SOURCE=sqlserver:payroll node relay/sqlserver-access.mjs /secure/hr.csv /secure/sqlserver-logins.json /secure/hr-scope.json --upload`, and `SQLSERVER_DATABASES=Payroll node relay/classify-sqlserver.mjs --upload`.
+
+Connections are always encrypted; the certificate is verified except on a loopback address (`SQLSERVER_TLS=insecure` for a lab server). Classification reports Transparent Data Encryption, Always Encrypted and masked columns, row-level security and column grants beside the content.
+
+**Removal**: an executor login with `ALTER ANY LOGIN` and `ALTER ANY CONNECTION` (`SQLSERVER_EXECUTOR_URL`) disables the login and ends its sessions after two-person approval. Nothing is dropped. The next read-only check verifies it (`RECHECK_SQLSERVER_URL`).
+
+## Check Okta for people who have left
+
+`OKTA_ORG_URL=https://acme.okta.com OKTA_API_TOKEN=aws-sm:complyos/okta-reader#token node relay/okta-access.mjs /secure/hr.csv /secure/hr-scope.json --upload`
+
+Leavers are matched by the HR employee ID in `profile.employeeNumber` (set `OKTA_EMPLOYEE_ATTRIBUTE` for another attribute). A user who can still sign in (any status except suspended, deprovisioned or staged; a locked-out user can unlock) is retained access, with their groups and assigned apps as paths. Deprovisioned users are found, not missed. Use a read-only administrator's token (or an OAuth service app with `okta.users.read` and `okta.groups.read`).
+
+**Removal**, after two-person approval, suspends the user (reversible with unsuspend) and clears their sessions and OAuth tokens. The executor token needs `okta.users.manage`. Nothing is deleted.
+
+## Check on-premises Active Directory for people who have left
+
+```sh
+AD_URL=ldaps://dc1.corp.example.com AD_SOURCE=ad:corp.example.com AD_BASE_DN="DC=corp,DC=example,DC=com" \
+AD_BIND_DN="CN=complyos,OU=Service,DC=corp,DC=example,DC=com" AD_BIND_PASSWORD=vault:secret/complyos/ad#password \
+  node relay/ad-access.mjs /secure/hr.csv /secure/hr-scope.json --upload
+```
+
+Accounts are matched by the HR employee ID in `employeeID` (`AD_EMPLOYEE_ATTRIBUTE` to change it). An enabled, unexpired account is retained access; its paths list every group it belongs to, including nested groups, with privileged groups (Domain Admins, Enterprise Admins, Administrators, operators) first. A normal domain user can read this; the connection is LDAPS (or StartTLS on `ldap://`) with the certificate verified (`AD_CA_FILE` for an internal CA).
+
+**Removal** after two-person approval sets the *account disabled* bit in `userAccountControl`. Nothing is deleted or moved and group memberships stay, so the account can be re-enabled. Kerberos tickets already issued stay valid until they expire (10 hours by default). Delegate the executor account only *Write userAccountControl* on the user OUs.
+
+## Snowflake
+
+The relay talks to Snowflake's SQL API over HTTPS with key-pair authentication: the private key stays in your secret store and signs a short-lived token on the relay. No driver is installed.
+
+```sh
+SNOWFLAKE_ACCOUNT=myorg-myaccount SNOWFLAKE_USER=COMPLYOS_READER SNOWFLAKE_ROLE=COMPLYOS_READ SNOWFLAKE_WAREHOUSE=COMPLYOS_WH \
+SNOWFLAKE_PRIVATE_KEY=aws-sm:complyos/snowflake-reader#private_key SNOWFLAKE_SOURCE=snowflake:myorg-myaccount \
+  node relay/snowflake.mjs leavers /secure/hr.csv /secure/snowflake-users.json /secure/hr-scope.json --upload
+SNOWFLAKE_DATABASES=HR,ANALYTICS node relay/snowflake.mjs classify --upload
+```
+
+- **Leavers**: a mapped user who is not disabled is retained access, with the roles granted to them. The read role needs `MANAGE GRANTS` to list every user's grants.
+- **Classification**: a reproducible sample per table (hash order with a recorded seed), checked on the relay; masking policies on sensitive columns are shown as protection when the role can read `SNOWFLAKE.ACCOUNT_USAGE` (otherwise protection is marked unknown, not clean).
+- **Removal** after two-person approval disables the user (running queries aborted, sign-in blocked). Nothing is dropped. The executor uses a separate service user whose role can modify users (usually `USERADMIN`).
+
 ## Check Entra ID accounts for people who have left
 
 With a Microsoft Graph token that has `User.Read.All`, run:
@@ -427,6 +575,75 @@ The executor's source must match the report source exactly (`github:<org>`, `aws
 | GitHub | Token with `admin:org` (or a GitHub App with Members: write) |
 | AWS IAM | AWS CLI profile allowing `iam:ListAccessKeys`, `iam:UpdateAccessKey`, `iam:DeleteLoginProfile`, `sts:GetCallerIdentity` |
 | Entra ID | Graph token with `User.EnableDisableAccount.All` and `User.RevokeSessions.All` in `ENTRA_ACCESS_TOKEN` |
+
+## Laptops from ManageEngine Endpoint Central
+
+IT can bring every managed laptop into the audit without installing the ComplyOS collector on each one. The relay reads Endpoint Central (read-only): laptop name, operating system, disk encryption (BitLocker or FileVault) and the agent's last contact. Each laptop then counts in the laptop encryption check and in the laptop coverage, exactly like a laptop that runs the collector.
+
+1. In **My teams** (IT's manager) or **Settings**, connect *ManageEngine Endpoint Central* with the server host name. This creates a relay credential bound to that server.
+2. On the relay, set the settings shown. Keep the key in your own secret store:
+   - On-premises: `ME_API_KEY=vault:secret/complyos/manageengine#key` (an API key of a technician with the read-only role).
+   - Cloud: `ME_ZOHO_REFRESH_TOKEN`, `ME_ZOHO_CLIENT_ID`, `ME_ZOHO_CLIENT_SECRET` and `ME_ZOHO_ACCOUNTS_URL` (for example `https://accounts.zoho.in` for India), with scopes `DesktopCentralCloud.Inventory.READ` and `DesktopCentralCloud.Common.READ`.
+3. Run `node relay/manageengine.mjs --upload` on a schedule.
+
+A laptop's evidence is dated by its own last contact, not by the upload, so a laptop that stopped checking in goes stale. When encryption cannot be read, the laptop is counted as *unknown*, never as encrypted. Endpoint Central's API paths differ between versions; set `ME_COMPUTERS_PATH` and `ME_ENCRYPTION_PATH` if yours differ from the 1.4 defaults.
+
+## Laptops from Jamf Pro and CrowdStrike Falcon
+
+- **Jamf Pro** (Macs): `JAMF_URL=https://acme.jamfcloud.com JAMF_CLIENT_ID=… JAMF_CLIENT_SECRET=vault:… node relay/endpoints.mjs jamf --upload`. An API client with *Read Computers*; reads FileVault state and last check-in (owner details are not requested). Macs then count in the encryption check and coverage like ManageEngine laptops.
+- **CrowdStrike Falcon**: `FALCON_CLOUD=eu1 FALCON_CLIENT_ID=… FALCON_CLIENT_SECRET=aws-sm:… node relay/endpoints.mjs crowdstrike --upload`. An API client with *Hosts: Read*. Falcon tells which workstations have the sensor and when it last reported (stale after 7 days); it does not report disk encryption, so its records are a separate signal: they add laptops to the coverage count and never replace encryption evidence from another source.
+
+## HR from Zoho People
+
+Every leaver check (PostgreSQL, Entra ID, AWS, GitHub) can read employees straight from Zoho People instead of an exported CSV. Put `zoho-people` where the HR file goes:
+
+```sh
+node relay/entra-access.mjs zoho-people /secure/hr-scope.json --upload
+node relay/aws-access.mjs zoho-people /secure/hr-scope.json /secure/aws-identities.json --upload
+```
+
+The scope file gives the `source` (and `resources` for databases). Settings on the relay, all values as references to your own secret store:
+
+| Setting | Example |
+| --- | --- |
+| `ZOHO_PEOPLE_URL` | `https://people.zoho.in` (or `.com`, `.eu`) |
+| `ZOHO_ACCOUNTS_URL` | `https://accounts.zoho.in` |
+| `ZOHO_CLIENT_ID`, `ZOHO_CLIENT_SECRET`, `ZOHO_REFRESH_TOKEN` | OAuth client with scope `ZOHOPEOPLE.forms.READ`; secret and token as `aws-sm:…`, `vault:…`, `azure-kv:…` or `local:…` |
+| `ZOHO_PEOPLE_LEAVER_STATUSES`, `ZOHO_PEOPLE_ACTIVE_STATUSES` | Optional, comma-separated; defaults cover Active, Terminated, Resigned, Exit, Left and similar |
+
+Only the employee ID, employment status and designation are kept; names, emails and every other field are dropped on the relay as each page arrives. If Zoho returns a status that is in neither list, the run stops and names it, so a leaver is never silently dropped. `node relay/zoho-people.mjs <source> > hr.json` writes the same feed to a file.
+
+## HR from Workday or Darwinbox
+
+Like Zoho People, put the system's name where the HR file goes: `node relay/entra-access.mjs workday /secure/hr-scope.json --upload` (or `darwinbox`). `node relay/hr-feed.mjs workday|darwinbox|zoho-people <source> > hr.json` writes the feed to a file. Only employee ID, status and role are kept; every other field is dropped on the relay. A status in neither list stops the run and is named.
+
+**Workday**: publish a custom report as a web service (RaaS) listing every worker with Employee ID, worker status and job profile, and give an Integration System User access to it.
+
+| Setting | Example |
+| --- | --- |
+| `WORKDAY_REPORT_URL` | `https://wd2-impl-services1.workday.com/ccx/service/customreport2/acme/ISU_ComplyOS/HR_Feed` |
+| `WORKDAY_USER`, `WORKDAY_PASSWORD` | the Integration System User; password as `vault:…` / `aws-sm:…` (or `WORKDAY_TOKEN` for OAuth) |
+| `WORKDAY_ID_FIELD`, `WORKDAY_STATUS_FIELD`, `WORKDAY_ROLE_FIELD` | report column names (defaults `Employee_ID`, `Worker_Status`, `Job_Profile`) |
+| `WORKDAY_LEAVER_STATUSES`, `WORKDAY_ACTIVE_STATUSES` | optional status lists |
+
+**Darwinbox**: the employee master API with the API key and dataset key Darwinbox issues.
+
+| Setting | Example |
+| --- | --- |
+| `DARWINBOX_URL` | the employee API address from your Darwinbox tenant |
+| `DARWINBOX_API_KEY`, `DARWINBOX_DATASET_KEY`, `DARWINBOX_USER`, `DARWINBOX_PASSWORD` | as secret references |
+| `DARWINBOX_LIST_FIELD`, `DARWINBOX_ID_FIELD`, `DARWINBOX_STATUS_FIELD`, `DARWINBOX_ROLE_FIELD` | response field names (defaults `employee_data`, `employee_id`, `employee_status`, `designation`); confirm against your tenant's API documentation |
+
+## Apps with access to Microsoft 365 (shadow SaaS)
+
+Every app someone consented to in the Microsoft tenant can keep reading mail or files long after anyone remembers it. The Entra relay lists them all, with what each can reach and who consented:
+
+```sh
+ENTRA_TENANT=contoso.onmicrosoft.com ENTRA_TENANT_ID=<tenant GUID> ENTRA_ACCESS_TOKEN=azure-kv:<vault>/complyos-entra-reader \
+  node relay/entra-apps.mjs --upload
+```
+
+It needs the Graph application permission `Application.Read.All` (and `Directory.Read.All` to read consent grants on some tenants). Microsoft's own apps are left out. An app is **high risk** when it can use mail, files, sites, chat or the directory, holds application permissions (which act without any signed-in user), or comes from an unverified third party with data access. Consent by individual users is shown as a count, never who. Results appear under Operations → Apps with access, in the team view of the team that owns the Entra tenant, and in the signed audit report. If consent grants cannot be read, the inventory is marked incomplete instead of showing no consents.
 
 ## Find and fix public Microsoft 365 files
 
@@ -637,6 +854,37 @@ This samples up to 50 text and Office files per library, using the same Graph pe
 Results appear in **Operations → Data map** and in the audit report. Each database table also shows whether an access review policy covers it. **Sensitive tables without an access review** are flagged, so you can add them to `policy.json` and ComplyOS starts checking who can read them. The classification feeds ISO 27001 A.5.9 and A.5.12 in Framework coverage.
 
 Name and pattern matching finds most structured personal data, but it is not perfect. A sample can miss a value that appears only once in a very large table, and weakly checked categories (email, phone) still need the 3-match threshold. Treat the data map as a starting point for the data owner's review. The laptop scanner and the relay use the same detectors. Shared test cases in `tests/fixtures/detector-vectors.json` keep the two in agreement.
+
+### Duplicates, test copies and keyed fingerprints
+
+Headline numbers count each place once and only production data:
+
+- **Environments.** Locations whose path or name says test, fixture, sample, staging, dev, QA, demo; backup, dump, snapshot, `_bak`; or archive, old, legacy are reported as *test*, *backup* or *archive* beside the headline, not in it. A database source named that way (for example `payroll-staging`) puts all its tables there. Backup copies still need an access review and still show in the data map.
+- **Duplicate files.** On laptops, a file with the same content as one already counted is marked as a duplicate and counted once.
+- **Keyed fingerprints.** File identity and distinct-value counts use HMAC-SHA256 with a secret that stays in your network, never a plain hash (a plain hash of an Aadhaar or card number can be reversed by trying every number). Laptops use their own enrolment key unless IT adds a shared `"value_key": "<64 hex characters>"` (from `openssl rand -hex 32`) to every laptop's `device.json`; then the same file is recognised as a duplicate across laptops. ComplyOS never receives the value key or any per-value fingerprint, only counts (for example "2 distinct Aadhaar numbers").
+
+### Protection beside content
+
+Content says *what* data is in a place; protection says *how exposed* it is. Both are shown side by side:
+
+- **Databases** (data map, report): whether the relay's connection to the database is encrypted (TLS) and the server's `ssl` setting; per sensitive table, row-level security, masking rules (PostgreSQL Anonymizer `MASKED WITH` labels), column-level grants and binary (likely application-encrypted) columns. Sensitive columns with none of these are listed as **in clear**. Read from the catalog only.
+- **Laptop files**: password-protected Office and PDF files are counted on each scan and marked on each finding. Encrypted Office files cannot be read without the password, so they are counted as not inspected rather than guessed.
+- **S3** (`relay/aws-access.mjs --s3`): default encryption (SSE-S3, SSE-KMS or none) and whether all four public-access-block settings are on, per bucket. Needs `s3:GetEncryptionConfiguration` and `s3:GetBucketPublicAccessBlock`.
+- **Microsoft 365 sharing**: the access list is the sharing review itself (links shared with anyone, their type and expiry).
+
+### Suggestions from names (AI on metadata only)
+
+In the data map, each database has **Suggestions from names**. It suggests categories for columns the rules did not classify, from table and column names and types only (for example `cust_uid_no` as a possible Aadhaar column), and sorts hits that need review into *template*, *test data*, *real record* or *unclear* from their context: location, environment, match ratio and the categories of neighbouring columns. No data value is read or sent; names still pass the privacy guard. Built-in rules answer without a model. Suggestions change nothing until a person acts on them, and each run is logged as AI activity.
+
+## Rate limits across replicas
+
+Write requests are rate limited per client address and route group (for example 120 per minute on `/api/v1/` writes, 20 per minute on AI requests). With a database, the windows are shared by every app replica in PostgreSQL, so running several replicas does not multiply the limit; the stored key is a hash of the route group and address, so client addresses are never stored. If the database cannot be reached, each replica falls back to its own window and logs a warning once a minute. `RATE_LIMIT_STORE=memory` keeps per-replica limits only; `RATE_LIMIT_DISABLED=1` turns limits off while investigating a false positive.
+
+## Tracing with OpenTelemetry
+
+Set `OTEL_EXPORTER_OTLP_ENDPOINT` (an OTLP/HTTP collector, for example `http://otel-collector:4318`) to trace the app, the collection monitor and relays. Relays and executors start tracing with `node --import ./lib/otel-register.mjs relay/…` (or `NODE_OPTIONS=--import=/opt/complyos/lib/otel-register.mjs`) and the same variable on the relay host; `OTEL_SERVICE_NAME` names each process. W3C trace context links a relay's upload to the app request that stored it, and database calls appear as child spans.
+
+Spans carry no personal data: before export, query strings and fragments are cut from URLs, SQL text and parameters, header values, user agents, user names and client or peer addresses are removed. Only methods, route paths, status codes, timings and system names remain. With the variable empty, nothing is loaded.
 
 ## Health checks and upgrades
 
@@ -945,6 +1193,6 @@ Expand a proposal to see the deadline, when a collector can next claim the work,
 
 Apply migration 023 and run the collection monitor for each monitored organization. The monitor checks once a minute. If a grant removal still lacks conclusive independent evidence after 15 minutes, the operator who queued execution sees it under **Operations → Collection alerts → Verifications assigned to you**. The link opens the corresponding grant proposal. Other operators in the organization can see the assignee in the shared alert list.
 
-To deliver notifications outside Operations, configure the existing signed monitor webhook with `ALERT_WEBHOOK_URL` and `ALERT_WEBHOOK_SECRET` before the monitor observes the transition. For events with `condition=verification_overdue`, route by the combination of `organizationId` and `recipient` (named login or OIDC subject). Use `proposalId` to link to `/operations#proposal-<proposalId>`. The receiver maps the operator identity to its email or messaging destination and deduplicates retries using `eventId`.
+To deliver notifications outside Operations, configure the existing signed monitor webhook with `ALERT_WEBHOOK_URL` and `ALERT_WEBHOOK_SECRET` before the monitor observes the transition. For events with `condition=verification_overdue`, route by the combination of `organizationId` and `recipient` (named login or OIDC subject). Use `proposalId` to link to `/operations/remediation#proposal-<proposalId>`. The receiver maps the operator identity to its email or messaging destination and deduplicates retries using `eventId`.
 
 An overdue episode generates one opening event. Repeated sweeps, collector retries and inconclusive reviews keep the episode open. A conclusive review generates one resolution event with the review receipt in `verificationReview`. Read the result in the proposal: the overdue alert can clear while the employee still has access.

@@ -163,8 +163,42 @@ async function m365(work, { token }, send) {
   return anyone.length ? "removed " + anyone.length + " anyone-with-the-link sharing link(s)" : "no public links found at execution time";
 }
 
+// MySQL: creds.mysql is a query function (sql, params) -> rows on the executor's own login.
+async function mysql(work, creds) {
+  if (typeof creds.mysql !== "function") throw Error("Configure MYSQL_EXECUTOR_URL");
+  const { lockMysqlAccount } = await import("./mysql/index.mjs");
+  return lockMysqlAccount(work.account, creds.mysql);
+}
+
+// SQL Server: creds.sqlserver is a query function on the executor's own login.
+async function sqlserver(work, creds) {
+  if (typeof creds.sqlserver !== "function") throw Error("Configure SQLSERVER_EXECUTOR_URL");
+  const { disableSqlServerLogin } = await import("./sqlserver/index.mjs");
+  return disableSqlServerLogin(work.account, creds.sqlserver);
+}
+
+async function okta(work, creds, send) {
+  const { suspendOktaUser } = await import("./okta/index.mjs");
+  return suspendOktaUser(work, { url: creds.oktaUrl, token: creds.token }, send);
+}
+
+// Active Directory: creds.directory is an LDAP directory bound as the executor's account.
+async function ad(work, creds) {
+  if (!creds.directory) throw Error("Configure AD_URL, AD_EXECUTOR_BIND_DN and AD_EXECUTOR_PASSWORD");
+  const { disableAdAccount } = await import("./ad/index.mjs");
+  return disableAdAccount(work.account, { baseDn: creds.baseDn }, creds.directory);
+}
+
+// Snowflake: creds.snowflake is a SQL API query function under the executor's role.
+async function snowflake(work, creds) {
+  if (typeof creds.snowflake !== "function") throw Error("Configure the Snowflake executor (SNOWFLAKE_EXECUTOR_USER and key)");
+  const { disableSnowflakeUser } = await import("./snowflake/index.mjs");
+  return disableSnowflakeUser(work.account, creds.snowflake);
+}
+
 const handlers = {
-  "m365.remove_anyone_links": m365, "github.remove_member": github, "aws.disable_credentials": aws, "entra.disable_account": entra };
+  "m365.remove_anyone_links": m365, "github.remove_member": github, "aws.disable_credentials": aws, "entra.disable_account": entra,
+  "mysql.lock_account": mysql, "sqlserver.disable_login": sqlserver, "okta.suspend_user": okta, "ad.disable_account": ad, "snowflake.disable_user": snowflake };
 
 export async function executeRemoval(work, creds, { send = fetch, run } = {}) {
   const handler = handlers[work.action];

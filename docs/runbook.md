@@ -51,7 +51,7 @@ Nightly at 02:15, from the installation’s crontab:
 15 2 * * * cd /opt/ComplianceAgent && BACKUP_PASSPHRASE_FILE=/etc/complyos-backup.key scripts/backup.sh /var/backups/complyos >> /var/log/complyos-backup.log 2>&1
 ```
 
-Each backup is one encrypted file with the database, the evidence volume and a checksum list. The script keeps the latest 14. **Copy them to separate storage** (S3, Azure Blob or a backup server) every night.
+Each backup is one encrypted file with the database, the evidence volume and a checksum list. Encryption is authenticated (AES-256-GCM in 1 MiB chunks, key derived from the passphrase with scrypt; `scripts/backup-crypt.mjs`): any change, truncation, reordering or added data makes the restore stop before it replaces anything. The passphrase must be at least 16 characters. Backups run Node on the host if it has Node 20 or newer, otherwise inside the app image. Backups made before December 2026 (AES-CBC) still restore, with a notice. The script keeps the latest 14. **Copy them to separate storage** (S3, Azure Blob or a backup server) every night.
 
 ## Restore
 

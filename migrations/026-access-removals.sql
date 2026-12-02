@@ -1,7 +1,7 @@
 -- Entra ID joins GitHub and AWS as a leaver access source.
 ALTER TABLE leaver_access_reports DROP CONSTRAINT IF EXISTS leaver_access_reports_system_check;
 ALTER TABLE leaver_access_reports ADD CONSTRAINT leaver_access_reports_system_check
-  CHECK (system IN ('github','aws','entra'));
+  CHECK (system IN ('github','aws','entra','mysql','sqlserver','okta','ad','snowflake'));
 
 -- Removal of a leaver's access in GitHub, AWS IAM or Entra ID.
 -- proposed -> approved | rejected ; approved -> leased -> executed | failed ;

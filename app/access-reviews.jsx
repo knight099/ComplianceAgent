@@ -89,7 +89,8 @@ function IncidentActivity({incident, onSaved}) {
   </>;
 }
 
-export default function AccessReviews() {
+export default function AccessReviews({ view = "all" }) {
+  const show = (part) => view === "all" || view === part;
   const [refresh, setRefresh] = useState(0);
   const [activityRefresh, setActivityRefresh] = useState(0);
   const [selected, setSelected] = useState("");
@@ -154,9 +155,9 @@ export default function AccessReviews() {
   const before = new Map(prior.data?.rows.map(row => [key(row), row]));
   const now = new Set(latest.data?.rows.map(key));
   return <section id="personal-data">
-    <h2>Personal-data access reviews</h2>
-    <button onClick={() => setRefresh(value => value + 1)}>Refresh reviews</button>
-    <section id="access-incidents">
+    {show("reviews") && <h2>Personal-data access reviews</h2>}
+    <button onClick={() => setRefresh(value => value + 1)}>Refresh</button>
+    {show("incidents") && <section id="access-incidents">
       <h3>Excess-access incidents</h3>
       {incidents.error && <p role="alert">Incidents unavailable. Refresh reviews to retry.</p>}
       {incidents.data?.length === 0 && <p>No excess-access findings in collected reviews.</p>}
@@ -171,8 +172,8 @@ export default function AccessReviews() {
           setSelected(incident.verification_review); setBaseline("");
         }}>View verification review</button></p>}
       </details>)}
-    </section>
-    <section id="grant-proposals">
+    </section>}
+    {show("remediation") && <section id="grant-proposals">
       <h3>Grant-removal proposals</h3>
       {proposalMessage && <p role="status">{proposalMessage}</p>}
       {proposals.error && <p role="alert">Grant proposals unavailable. Refresh reviews to retry.</p>}
@@ -205,7 +206,8 @@ export default function AccessReviews() {
           <button disabled={savingProposal} onClick={() => submitProposal({id:p.id,action:"rejected"})}>Reject proposal</button>
         </>}
       </details>)}
-    </section>
+    </section>}
+    {show("reviews") && <>
     {(index.error || latest.error || prior.error) && <p role="alert">Access review unavailable. Refresh to retry.</p>}
     {index.data && !runs.length && <p>No policy reviews submitted yet.</p>}
     {current && <>
@@ -256,6 +258,7 @@ export default function AccessReviews() {
       {prior.data?.rows.filter(row => !now.has(key(row))).map(row => <p key={key(row)}>
         {row.employeeId} · {row.resource.join(".")} · Outside current scope · Previously {row.outcome}
       </p>)}
+    </>}
     </>}
   </section>;
 }

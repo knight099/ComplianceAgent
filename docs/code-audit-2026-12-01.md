@@ -99,7 +99,7 @@ How each fix works:
 | 19 | In mock-demo mode the redirect uses the `Host` header, which allows an open redirect. Only applies with `COMPLYOS_MOCK_DEMO=1`. | `proxy.js` |
 | 20 | Laptop enrollment writes the key and its audit event in two separate transactions. | `lib/admin.mjs` `enrollLaptop` |
 | 21 | Settings' "last seen" per source takes whichever table was read last, not the newest time. | `lib/admin.mjs` `connectionStatus` |
-| 22 | Backups use AES-256-CBC without authentication. Integrity relies on the checksum list inside the archive. | `scripts/backup.sh:21` |
+| 22 | ~~Backups use AES-256-CBC without authentication. Integrity relies on the checksum list inside the archive.~~ Fixed: authenticated AES-256-GCM stream (`scripts/backup-crypt.mjs`). | `scripts/backup.sh` |
 | 23 | The OIDC config file is read from disk on every request. | `lib/oidc.mjs` |
 | 24 | The audit status hides a failing device-key query (`.catch(() => [])`). | `lib/audit-workflow.mjs` |
 | 25 | When no `X-Forwarded-For` header is present, all clients share the rate-limit bucket `direct`. Limits are also per replica. | `lib/rate-limit.mjs` |

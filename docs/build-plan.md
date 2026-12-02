@@ -26,42 +26,42 @@ Status: ✅ done · 🔨 in progress · ⬜ not started
 | # | Item | Done when |
 | --- | --- | --- |
 | B4 ✅ | **Credentials stay in the customer's account.** Every credential for a connection (database, AWS, Microsoft 365, Entra, ManageEngine, Zoho and others) is a *reference*, resolved only on the relay inside the customer's network:<br>- their AWS Secrets Manager;<br>- Azure Key Vault;<br>- HashiCorp Vault;<br>- an environment variable;<br>- a file;<br>- an encrypted local store on the relay host.<br>ComplyOS stores the reference, never the value. Values are kept out of logs and reports. | Relay commands accept `secret://` references; ComplyOS refuses anything that looks like a raw credential; tests prove no value reaches the server |
-| B5 ⬜ | **Teams own their systems.** For example IT owns laptops and ManageEngine, HR owns the payroll database and Zoho People, Engineering owns GitHub.<br>- A team's *connection managers* can connect and manage their team's systems without being organization admins.<br>- Team members see compliance for their own systems; admins see everything. | Team-scoped connections, findings and reports enforced in the API, with isolation tests |
-| B6 ⬜ | **ManageEngine Endpoint Central (Zoho) connector:** laptop inventory, BitLocker/FileVault state and last check-in, feeding the laptop checks and the coverage count | Simulated API tests; laptops from ManageEngine appear in the audit |
-| B7 ⬜ | **Zoho People connector (HR):** employees and leavers, as an HR source beside the CSV export | Simulated API tests; Zoho leavers drive the leaver checks |
+| B5 ✅ | **Teams own their systems.** For example IT owns laptops and ManageEngine, HR owns the payroll database and Zoho People, Engineering owns GitHub.<br>- A team's *connection managers* can connect and manage their team's systems without being organization admins.<br>- Team members see compliance for their own systems; admins see everything. | Team-scoped connections, findings and reports enforced in the API, with isolation tests |
+| B6 ✅ | **ManageEngine Endpoint Central (Zoho) connector:** laptop inventory, BitLocker/FileVault state and last check-in, feeding the laptop checks and the coverage count | Simulated API tests; laptops from ManageEngine appear in the audit |
+| B7 ✅ | **Zoho People connector (HR):** employees and leavers, as an HR source beside the CSV export | Simulated API tests; Zoho leavers drive the leaver checks |
 
 ## Phase C · Coverage, protection and exposure (about 2 weeks)
 
 | # | Item | Done when |
 | --- | --- | --- |
-| C1 ⬜ | **Coverage with a denominator.** Reports open with "scanned X of an estimated Y systems". The estimate draws on enrolled devices, directory devices and connected sources. A canary test mode checks for records the customer planted. | Coverage section first in the audit report; canary test passes |
-| C2 ⬜ | **Shadow SaaS inventory.** Apps with OAuth access to the tenant and their scopes, from Entra (`oauth2PermissionGrants`, service principals). | Findings for high-risk scopes |
-| C3 ⬜ | **Protection state as its own signal.**<br>- Database: TLS, encryption settings, and whether a sensitive column is masked.<br>- Files: password-protected Office and PDF files.<br>- Shares: access lists.<br>- S3: default encryption.<br>Content says *what* data is there; protection says *how exposed* it is. | Shown beside each sensitive location |
-| C4 ⬜ | **Keyed value hash, deduplication, environment split.** An HMAC of each match with a per-installation secret (never a plain hash, which can be brute-forced). Duplicate files are removed by content hash. Production, backup, test and archive locations are reported separately. | Duplicate copies counted once; test fixtures do not inflate headline numbers |
-| C5 ⬜ | **DPDP Rules 2025 controls.**<br>- Rule 6 safeguards: encryption or masking, access control, logging and monitoring, backups, one-year log retention.<br>- Breach notice within 72 hours.<br>- A breach-impact estimate per system.<br>Legal facts are to be confirmed by counsel before customer use. | DPDP framework extended; impact estimate in the report |
+| C1 ✅ | **Coverage with a denominator.** Reports open with "scanned X of an estimated Y systems". The estimate draws on enrolled devices, directory devices and connected sources. A canary test mode checks for records the customer planted. | Coverage section first in the audit report; canary test passes |
+| C2 ✅ | **Shadow SaaS inventory.** Apps with OAuth access to the tenant and their scopes, from Entra (`oauth2PermissionGrants`, service principals). | Findings for high-risk scopes |
+| C3 ✅ | **Protection state as its own signal.**<br>- Database: TLS, encryption settings, and whether a sensitive column is masked.<br>- Files: password-protected Office and PDF files.<br>- Shares: access lists.<br>- S3: default encryption.<br>Content says *what* data is there; protection says *how exposed* it is. | Shown beside each sensitive location |
+| C4 ✅ | **Keyed value hash, deduplication, environment split.** An HMAC of each match with a per-installation secret (never a plain hash, which can be brute-forced). Duplicate files are removed by content hash. Production, backup, test and archive locations are reported separately. | Duplicate copies counted once; test fixtures do not inflate headline numbers |
+| C5 ✅ | **DPDP Rules 2025 controls.**<br>- Rule 6 safeguards: encryption or masking, access control, logging and monitoring, backups, one-year log retention.<br>- Breach notice within 72 hours.<br>- A breach-impact estimate per system.<br>Legal facts are to be confirmed by counsel before customer use. | DPDP framework extended; impact estimate in the report |
 
 ## Phase D · More systems and smarter AI (about 4 weeks)
 
 | # | Item |
 | --- | --- |
-| D1 ⬜ | MySQL connector: grants, classification, two-person removal, re-check |
-| D2 ⬜ | SQL Server connector (same scope) |
-| D3 ⬜ | Okta connector: leavers, groups, deactivation |
-| D4 ⬜ | On-premises Active Directory connector (LDAP): leavers, groups, disabling accounts |
-| D5 ⬜ | AI investigator across all systems, using the access history (B1) |
-| D6 ⬜ | AI on metadata only: suggest classifications from column and table names; sort medium-confidence hits into template, test data or real record, using redacted context only |
+| D1 ✅ | MySQL connector: grants, classification, two-person removal, re-check |
+| D2 ✅ | SQL Server connector (same scope) |
+| D3 ✅ | Okta connector: leavers, groups and apps, suspension (reversible) with session clearing |
+| D4 ✅ | On-premises Active Directory connector (LDAP): leavers, groups, disabling accounts |
+| D5 ✅ | AI investigator across all systems, using the access history (B1) |
+| D6 ✅ | AI on metadata only: suggest classifications from column and table names; sort medium-confidence hits into template, test data or real record, using redacted context only |
 
 ## Phase E · Breadth and operations (about 3 weeks)
 
 | # | Item |
 | --- | --- |
-| E1 ⬜ | Snowflake connector |
-| E2 ⬜ | Workday and Darwinbox HR connectors |
-| E3 ⬜ | Jamf and CrowdStrike laptop evidence |
-| E4 ⬜ | OpenTelemetry tracing across app, relay and monitor |
-| E5 ⬜ | Shared rate limits across replicas (PostgreSQL) |
-| E6 ⬜ | Authenticated backup encryption |
-| E7 ⬜ | Load-test scripts (k6), ready for a production-size server |
+| E1 ✅ | Snowflake connector: leavers with roles, classification with masking policies, two-person disable (SQL API, key-pair JWT) |
+| E2 ✅ | Workday and Darwinbox HR connectors |
+| E3 ✅ | Jamf and CrowdStrike laptop evidence |
+| E4 ✅ | OpenTelemetry tracing across app, relay and monitor |
+| E5 ✅ | Shared rate limits across replicas (PostgreSQL) |
+| E6 ✅ | Authenticated backup encryption (AES-256-GCM stream, scrypt; tamper, truncation and reordering detected before restore) |
+| E7 ✅ | Load-test scripts (k6), ready for a production-size server: smoke, production and stress profiles with thresholds; smoke run in CI ([load-testing.md](load-testing.md)) |
 
 ## Not code (in parallel)
 

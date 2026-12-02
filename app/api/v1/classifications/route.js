@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { visible, visibleSources } from "../../../../lib/teams.mjs";
 import { futureDated, futureResponse } from "../../../../lib/report-time.mjs";
 import { authenticate, requireOperator } from "../../../../lib/auth.mjs";
 import { isGrantExecutor } from "../../../../lib/grant-executor-identity.mjs";
@@ -37,5 +38,6 @@ export async function POST(req) {
 export async function GET(req) {
   const operator = await requireOperator(req);
   if (operator instanceof Response) return operator;
-  return Response.json(await classificationOverview(operator.organization_id), { headers: { "Cache-Control": "no-store" } });
+  const mine = await visibleSources(operator);
+  return Response.json((await classificationOverview(operator.organization_id)).filter((c) => visible(mine, c.source)), { headers: { "Cache-Control": "no-store" } });
 }

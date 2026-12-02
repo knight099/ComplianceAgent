@@ -27,7 +27,11 @@ test("PostgreSQL tables are classified on the relay without exporting values", a
     INSERT INTO shop.products SELECT g, 'Widget ' || g, 'SKU-' || g FROM generate_series(1, 5) g;
     CREATE TABLE shop.tickets(id int, body text);
     INSERT INTO shop.tickets SELECT g, 'Printer jam on floor ' || g FROM generate_series(1, 400) g;
-    UPDATE shop.tickets SET body = 'Customer Aadhaar 2341 2341 2346 attached' WHERE id = 377;`);
+    UPDATE shop.tickets SET body = 'Customer Aadhaar 2341 2341 2346 attached' WHERE id = 377;
+    CREATE TABLE shop.customers_bak AS SELECT * FROM shop.customers;
+    ALTER TABLE shop.payroll ENABLE ROW LEVEL SECURITY;
+    DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='cls_reader') THEN CREATE ROLE cls_reader; END IF; END $$;
+    GRANT SELECT (id, customer_name) ON shop.customers TO cls_reader;`);
   const report = await classifyPostgres((sql, p) => pool.query(sql, p), { source: "shop-db", schemas: ["shop"], sampleRows: 50 });
   validateClassification(report);
   const by = Object.fromEntries(report.entries.map((e) => [e.location, e]));
@@ -40,6 +44,12 @@ test("PostgreSQL tables are classified on the relay without exporting values", a
   assert.equal(report.ruleset, "2026.12.3");
   assert.deepEqual(cols.customer_name.map((c) => c.category), ["person name"]);
   assert.equal(by["shop.payroll"].level, "financial");
+  // Protection, beside the content: payroll has row-level security; customers' PAN column is in clear.
+  assert.equal(by["shop.payroll"].protection.rowSecurity, true);
+  assert.deepEqual(by["shop.payroll"].protection.unprotectedColumns, []);
+  assert.deepEqual(by["shop.customers"].protection.columnGrants, ["customer_name"], "only sensitive columns with column grants are listed");
+  assert.ok(by["shop.customers"].protection.unprotectedColumns.includes("pan_no"));
+  assert.equal(report.protection.connection.tls, false, "the test connection is not encrypted, and the report says so");
   assert.equal(by["shop.products"].level, "none", "a product's name is not a person's name");
   // One Aadhaar number in 400 rows, deep in the table: the whole small table is sampled at random,
   // and a single checksum-valid value is reported even though it is far below the prevalence threshold.
@@ -85,13 +95,18 @@ test("PostgreSQL tables are classified on the relay without exporting values", a
   await scopedQuery("assessment", org, "INSERT INTO access_reviews(organization_id,id,source,observed_at,submitted_by,report) VALUES ($1,$2,'shop-db',now(),'r',$3)",
     [org, "c".repeat(64), JSON.stringify(review)]);
   const [overview] = await classificationOverview(org);
-  assert.deepEqual(overview.unreviewedSensitive, ["shop.payroll", "shop.tickets"]);
+  assert.deepEqual(overview.unreviewedSensitive, ["shop.customers_bak", "shop.payroll", "shop.tickets"], "a backup copy still needs an access review");
+  // The backup copy is reported, but not counted in the headline numbers.
+  assert.equal(overview.entries.find((e) => e.location === "shop.customers_bak").environment, "backup");
+  assert.equal(overview.byEnvironment.backup, 1);
+  assert.equal(overview.confirmed, overview.entries.filter((e) => e.environment === "production" && e.confidence === "confirmed").length);
+  assert.ok(overview.entries.find((e) => e.location === "shop.customers_bak").confidence === "confirmed", "same data, confirmed, yet outside the headline");
   assert.equal(overview.entries.find((e) => e.location === "shop.customers").confidence, "confirmed");
   assert.equal(overview.entries.find((e) => e.location === "shop.payroll").confidence, "needs review", "named salary column, no validated values");
   assert.equal(overview.entries.find((e) => e.location === "shop.customers").reviewed, true);
   const signals = await signalStatus(org);
   assert.equal(signals["check:classification"].status, "gap");
-  assert.match(signals["check:classification"].detail, /2 sensitive tables without an access review/);
+  assert.match(signals["check:classification"].detail, /3 sensitive tables without an access review/);
   await pool.query("DROP SCHEMA shop CASCADE");
   resetSigningKey();
 });

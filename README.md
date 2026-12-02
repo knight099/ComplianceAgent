@@ -118,7 +118,7 @@ The planned consolidated report will show findings, supporting evidence and cove
 | Identity management | Microsoft Entra ID, Active Directory, Okta | For Entra employee matching, supply a Microsoft Graph token in `ENTRA_ACCESS_TOKEN` with permission to read users and their employee IDs, then add `--entra` to the HR collection command. Native on-premises AD and Okta inventory connectors are planned. [Entra setup](docs/operator-guide.md#collect-from-hr-csv-and-entra-id) |
 | Endpoint detection and response (EDR) | CrowdStrike, Microsoft Defender for Endpoint, SentinelOne | Native connectors for endpoint sensor health and detections are planned. |
 | Data loss prevention (DLP) | Microsoft Purview, Forcepoint | Native connectors for DLP policy assignments and events are planned. |
-| Remote management | Microsoft Configuration Manager, ManageEngine, Tanium | IT can distribute the collector scripts through its existing deployment process. Native inventory and remote-action connectors are planned. |
+| Remote management | Microsoft Configuration Manager, ManageEngine, Tanium | IT can distribute the collector scripts through its existing deployment process. ManageEngine Endpoint Central inventory and encryption are read natively (`relay/manageengine.mjs`); Configuration Manager and Tanium are planned. |
 | VPN / Zero Trust | Zscaler, GlobalProtect, Netskope | Native connectors for device posture and network access decisions are planned. |
 | IT asset management | ServiceNow, Lansweeper | Export the issued laptops in scope and convert the export to the dated inventory JSON used below. Native APIs are planned. [Inventory file format](docs/laptop-audit.md#run-the-intune-audit) |
 | Security monitoring (SIEM) and ticketing | Splunk, Microsoft Sentinel, ServiceNow, Jira | Native integrations: the event stream goes to Splunk and Sentinel. Alerts and access removals become tickets that update and close themselves. [Integrations](docs/integrations.md) |
@@ -197,6 +197,7 @@ Details and file references: [code audit](docs/code-audit-2026-12-01.md).
 - [Invite people, connect systems and enroll laptops from Settings](docs/operator-guide.md#manage-your-organization-in-settings)
 - [Single sign-on (SAML) and user provisioning (SCIM) with Okta or Entra ID](docs/operator-guide.md#single-sign-on-saml-and-user-provisioning-scim)
 - [Operations runbook: HTTPS, backups, restore, upgrades](docs/runbook.md)
+- [Load testing with k6](docs/load-testing.md)
 - [Host ComplyOS for several customers](docs/hosting.md)
 - [High availability and monitoring](docs/high-availability.md)
 - [SIEM and ticketing integrations](docs/integrations.md)

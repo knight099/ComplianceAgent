@@ -68,3 +68,32 @@ test("signing detects any change and the offline verifier agrees", () => {
   assert.throws(() => execFileSync("node", ["scripts/verify-report.mjs", join(dir, "r.pdf"), join(dir, "sig.json"), join(dir, "key.pem")], { stdio: "pipe" }));
   resetSigningKey();
 });
+
+test("coverage comes first, with the denominator and canary results", () => {
+  const coverage = { headline: "Scanned 3 of an estimated 5 systems", estimated: 5, covered: 3, windows: { laptopPostureDays: 7, laptopScanDays: 30, systemDays: 7 },
+    laptops: { estimated: 3, posture: 2, scanned: 1, notCovered: ["LT-9"] }, systems: { estimated: 2, covered: 1, notCovered: ["github:acme"] } };
+  const canaries = [{ source: "payroll", location: "public.customers", category: "aadhaar", planted_at: "2026-11-29T00:00:00Z", scannedAt: "2026-11-30T00:00:00Z", result: "missed" }];
+  const { pdf, summary } = renderAuditPdf(data, { organization: "o", generatedBy: "a", reportId: "r-3", keyId: "k1", coverage, canaries });
+  const text = pdf.toString("latin1");
+  const at = (s) => text.indexOf(s);
+  assert.ok(at("Scanned 3 of an estimated 5 systems") > 0);
+  assert.ok(at("Scanned 3 of an estimated 5 systems") < at("Summary"), "coverage before the summary");
+  for (const s of ["LT-9", "github:acme", "MISSED", "public.customers"]) assert.ok(text.includes(s), s);
+  assert.deepEqual(summary.coverage, { estimated: 5, covered: 3 });
+});
+
+test("protection is shown beside each sensitive location", () => {
+  const d = { ...data, leaverReports: [{ ...data.leaverReports[0], storage: [{ bucket: "hr-exports", encryption: "none", kms: false, publicAccessBlocked: false }] }] };
+  const classifications = [{ source: "payroll", confirmed: 1, needsReview: 0, protection: { connection: { tls: false, serverSsl: "off" } },
+    entries: [{ location: "public.salaries", level: "financial", categories: ["salary"], confidence: "confirmed", reviewed: true,
+      protection: { rowSecurity: false, maskedColumns: [], columnGrants: [], binaryColumns: [], unprotectedColumns: ["salary"] } }] }];
+  const text = renderAuditPdf(d, { organization: "o", generatedBy: "a", reportId: "r-4", keyId: "k1", classifications }).pdf.toString("latin1");
+  for (const s of ["S3 bucket protection", "hr-exports", "NOT fully blocked", "in clear:", "NOT encrypted", "Password-"]) assert.ok(text.includes(s), s);
+});
+
+test("breach register and impact estimate in the report", () => {
+  const impact = { systems: [{ system: "payroll-db", kind: "database", observedAt: "2026-11-30T00:00:00Z", rows: { estimate: 10000, low: 10000, high: 10000, exact: true }, otherCopies: [{}] }], notCollected: [] };
+  const breaches = [{ title: "Payroll export emailed", discovered_at: "2026-11-27T00:00:00Z", deadline: "2026-11-30T00:00:00Z", board: "overdue", systems: ["payroll-db"] }];
+  const text = renderAuditPdf(data, { organization: "o", generatedBy: "a", reportId: "r-5", keyId: "k1", impact, breaches }).pdf.toString("latin1");
+  for (const s of ["Breach impact estimate", "Personal data breaches", "overdue", "Payroll export emailed"]) assert.ok(text.includes(s), s);
+});

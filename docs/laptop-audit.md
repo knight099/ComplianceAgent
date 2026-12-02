@@ -10,7 +10,7 @@ Status refers to code shipped in this repository. Live vendor qualification requ
 | Identity | Active Directory, Entra ID, Okta | Entra has an exact employee-ID lookup. The laptop audit matches the Entra device ID in Intune to the issued inventory. Native on-premises AD and Okta inventory are planned. OIDC operator sign-in is a separate integration. |
 | EDR | CrowdStrike, Microsoft Defender for Endpoint, SentinelOne | Planned. Defender sensor health is a separate signal from BitLocker. |
 | DLP | Microsoft Purview, Forcepoint | Planned. Proposed evidence includes policy assignment and enforcement outcome. |
-| Remote management | Microsoft Configuration Manager, ManageEngine, Tanium | Planned. IT can use its own deployment tooling to distribute collectors today. |
+| Remote management | Microsoft Configuration Manager, ManageEngine, Tanium | ManageEngine Endpoint Central: inventory, encryption and last contact read natively (`relay/manageengine.mjs`). Others planned; IT can distribute collectors with its own tooling. |
 | VPN / Zero Trust | Zscaler, GlobalProtect, Netskope | Planned. Proposed evidence includes posture verdict and protected application. |
 | IT asset management | ServiceNow, Lansweeper | Supply a dated JSON inventory from an owner-reviewed export. Native APIs are planned. |
 | SIEM | Splunk, Microsoft Sentinel | Native connectors are planned. The existing signed webhook delivers collection-health alerts to a configured receiver. |

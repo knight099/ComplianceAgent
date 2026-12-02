@@ -2,8 +2,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { Panel } from "../ui/workspace";
 import { PersonHistory } from "../access-history";
+import IncidentInvestigation from "../incident-investigation";
 
-const systemNames = { postgres: "PostgreSQL", github: "GitHub", aws: "AWS IAM", entra: "Microsoft Entra ID" };
+const systemNames = { postgres: "PostgreSQL", github: "GitHub", aws: "AWS IAM", entra: "Microsoft Entra ID", mysql: "MySQL", sqlserver: "SQL Server", okta: "Okta", ad: "Active Directory", snowflake: "Snowflake" };
 const stateText = {
   proposed: ["Waiting for approval", "warning"],
   approved: ["Approved, waiting for the executor", "warning"],
@@ -121,7 +122,7 @@ export default function Leavers() {
                     </td>
                     <td>
                       {s.system === "postgres" && s.decision === "ACCESS_RETAINED" && (
-                        <a href="/operations#access-incidents">Open in Operations →</a>
+                        <a href="/operations/incidents">Open in Operations →</a>
                       )}
                       {s.canPropose && meta.can_propose && (
                         <button disabled={busy} onClick={() => act({ op: "propose", employee: person.employeeId, system: s.system, source: s.source, reason: "Leaver still has " + s.paths.join(", ") })}>
@@ -147,6 +148,7 @@ export default function Leavers() {
             </details>
           )}
           <PersonHistory employee={person.employeeId} />
+          <IncidentInvestigation person={person.employeeId} />
           {person.laptops.length > 0 && (
             <>
               <h3>Laptops</h3>

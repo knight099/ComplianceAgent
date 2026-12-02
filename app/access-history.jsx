@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { Panel } from "./ui/workspace";
 
-const systemNames = { postgres: "PostgreSQL", github: "GitHub", aws: "AWS", entra: "Entra ID" };
+const systemNames = { postgres: "PostgreSQL", github: "GitHub", aws: "AWS", entra: "Entra ID", mysql: "MySQL", sqlserver: "SQL Server", okta: "Okta", ad: "Active Directory", snowflake: "Snowflake" };
 const when = (t) => (t ? new Date(t).toLocaleString() : "");
 const day = (t) => (t ? new Date(t).toLocaleDateString() : "");
 const tone = { access: "critical", "no access": "passing", unknown: "warning", "not listed": "unknown" };

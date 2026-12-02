@@ -32,3 +32,31 @@ test("client key uses the proxy-added forwarded address", () => {
   assert.equal(clientKey(h), "10.0.0.5");
   assert.equal(clientKey(new Headers()), "direct");
 });
+
+test("shared limiter: counts come from the shared store, keys are hashed, memory fallback on error", async () => {
+  const { createSharedLimiter } = await import("../lib/rate-limit.mjs");
+  const store = new Map();
+  const seen = [];
+  const hit = async (key, seconds) => {
+    seen.push(key);
+    const e = store.get(key) ?? { hits: 0, reset_at: new Date(Date.now() + seconds * 1000) };
+    e.hits++;
+    store.set(key, e);
+    return e;
+  };
+  // Two replicas share one store.
+  const a = createSharedLimiter(hit), b = createSharedLimiter(hit);
+  assert.equal((await a("/api/v1/|10.0.0.5", 3, 60)).allowed, true);
+  assert.equal((await b("/api/v1/|10.0.0.5", 3, 60)).allowed, true);
+  assert.equal((await a("/api/v1/|10.0.0.5", 3, 60)).allowed, true);
+  const blocked = await b("/api/v1/|10.0.0.5", 3, 60);
+  assert.equal(blocked.allowed, false, "the fourth request across both replicas is refused");
+  assert.ok(blocked.retryAfter >= 59 && blocked.retryAfter <= 60);
+  assert.ok(seen.every((k) => /^[a-f0-9]{64}$/.test(k) && !k.includes("10.0.0.5")), "addresses are hashed");
+  let errors = 0;
+  const down = createSharedLimiter(async () => { throw Object.assign(Error("connect ECONNREFUSED"), { code: "ECONNREFUSED" }); }, { onError: () => errors++ });
+  const r = await down("k", 1, 60);
+  assert.deepEqual([r.allowed, r.shared], [true, false]);
+  assert.equal((await down("k", 1, 60)).allowed, false, "the replica's own window still limits");
+  assert.equal(errors, 2);
+});

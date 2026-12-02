@@ -703,6 +703,10 @@ function Report({ data, busy, act }) {
           Audit run {when(auditAt)} · {analysis.controls.length} checks ·{" "}
           {scope.length} systems · {analysis.documents.length} policy documents
         </p>
+        <p>
+          <strong>Coverage: scanned {(scope.length + data.counts.devices - 1).toLocaleString()} of an estimated {(scope.length + data.counts.devices).toLocaleString()} systems.</strong>{" "}
+          {data.counts.devices.toLocaleString()} laptops are known (one has not reported, and is counted as not checked) and {scope.length} systems are connected. Nothing silent is counted as clean.
+        </p>
         <p data-tone={leaverOpen ? "warning" : "passing"}>
           {leaverOpen
             ? "The former employee case is still open."

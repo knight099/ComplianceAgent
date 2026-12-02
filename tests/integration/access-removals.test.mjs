@@ -171,3 +171,79 @@ test("approvals expire and a crashed executor's work is journaled and retried", 
   const ledger = await pool.query("SELECT count(*)::int AS n FROM evidence_ledger WHERE organization_id=$1 AND source_table='removal_attempts'", [org]);
   assert.ok(ledger.rows[0].n >= 4, "attempt starts and outcomes are recorded in the vault");
 });
+
+test("MySQL accounts go through the same two-person removal and verification", async () => {
+  const alice = { name: "alice", organization_id: org };
+  const bob = { name: "bob", organization_id: org };
+  const executor = { name: "my-exec", organization_id: org, source: "mysql:payroll" };
+  const my = (decision, observedAt) => ({
+    format: "complyos.leaver-access/v1", system: "mysql", source: "mysql:payroll", observedAt, coverage: { accounts: true, privileges: true, roles: true }, errors: [],
+    results: [{ employeeId: "E9", account: "asha@%", decision, ...(decision === "ACCESS_RETAINED" ? { paths: ["Account can sign in", "SELECT on schema payroll"] } : {}) }],
+  });
+  await upload(my("ACCESS_RETAINED", new Date().toISOString()));
+  const { id } = await proposeRemoval(alice, { employee: "E9", system: "mysql", source: "mysql:payroll", reason: "left" });
+  await decideRemoval(bob, { id, decision: "approve" });
+  const work = await leaseRemoval(executor);
+  assert.deepEqual([work.action, work.account], ["mysql.lock_account", "asha@%"]);
+  await completeRemoval(executor, { id, outcome: "executed", detail: "locked the account; ended 1 open session" });
+  assert.deepEqual(await upload(my("NO_ACCESS", new Date(Date.now() + 1000).toISOString())), { verified: 1, reopened: 0 });
+});
+
+test("SQL Server logins go through the same two-person removal and verification", async () => {
+  const alice = { name: "alice", organization_id: org };
+  const bob = { name: "bob", organization_id: org };
+  const executor = { name: "ms-exec", organization_id: org, source: "sqlserver:payroll" };
+  const ms = (decision, observedAt) => ({
+    format: "complyos.leaver-access/v1", system: "sqlserver", source: "sqlserver:payroll", observedAt, coverage: { logins: true, server: true, databases: true }, errors: [],
+    results: [{ employeeId: "E10", account: "CONTOSO\\ravi", decision, ...(decision === "ACCESS_RETAINED" ? { paths: ["Login can sign in"] } : {}) }],
+  });
+  await upload(ms("ACCESS_RETAINED", new Date().toISOString()));
+  const { id } = await proposeRemoval(alice, { employee: "E10", system: "sqlserver", source: "sqlserver:payroll" });
+  await decideRemoval(bob, { id, decision: "approve" });
+  const work = await leaseRemoval(executor);
+  assert.deepEqual([work.action, work.account], ["sqlserver.disable_login", "CONTOSO\\ravi"]);
+  await completeRemoval(executor, { id, outcome: "executed" });
+  assert.deepEqual(await upload(ms("NO_ACCESS", new Date(Date.now() + 1000).toISOString())), { verified: 1, reopened: 0 });
+});
+
+test("Okta users go through the same two-person removal and verification", async () => {
+  const executor = { name: "okta-exec", organization_id: org, source: "okta:acme.okta.com" };
+  const ok = (decision, observedAt) => ({
+    format: "complyos.leaver-access/v1", system: "okta", source: "okta:acme.okta.com", observedAt, coverage: { users: true, assignments: true }, errors: [],
+    results: [{ employeeId: "E11", account: "asha@acme.com", decision, ...(decision === "ACCESS_RETAINED" ? { paths: ["Okta user is ACTIVE and can sign in"] } : {}) }],
+  });
+  await upload(ok("ACCESS_RETAINED", new Date().toISOString()));
+  const { id } = await proposeRemoval({ name: "alice", organization_id: org }, { employee: "E11", system: "okta", source: "okta:acme.okta.com" });
+  await decideRemoval({ name: "bob", organization_id: org }, { id, decision: "approve" });
+  assert.equal((await leaseRemoval(executor)).action, "okta.suspend_user");
+  await completeRemoval(executor, { id, outcome: "executed" });
+  assert.deepEqual(await upload(ok("NO_ACCESS", new Date(Date.now() + 1000).toISOString())), { verified: 1, reopened: 0 });
+});
+
+test("Active Directory accounts go through the same two-person removal and verification", async () => {
+  const executor = { name: "ad-exec", organization_id: org, source: "ad:corp.example.com" };
+  const r = (decision, observedAt) => ({
+    format: "complyos.leaver-access/v1", system: "ad", source: "ad:corp.example.com", observedAt, coverage: { accounts: true, groups: true }, errors: [],
+    results: [{ employeeId: "E12", account: "asha", decision, ...(decision === "ACCESS_RETAINED" ? { paths: ["Account is enabled and can sign in to the domain"] } : {}) }],
+  });
+  await upload(r("ACCESS_RETAINED", new Date().toISOString()));
+  const { id } = await proposeRemoval({ name: "alice", organization_id: org }, { employee: "E12", system: "ad", source: "ad:corp.example.com" });
+  await decideRemoval({ name: "bob", organization_id: org }, { id, decision: "approve" });
+  assert.equal((await leaseRemoval(executor)).action, "ad.disable_account");
+  await completeRemoval(executor, { id, outcome: "executed" });
+  assert.deepEqual(await upload(r("NO_ACCESS", new Date(Date.now() + 1000).toISOString())), { verified: 1, reopened: 0 });
+});
+
+test("Snowflake users go through the same two-person removal and verification", async () => {
+  const executor = { name: "sf-exec", organization_id: org, source: "snowflake:myorg-acct" };
+  const r = (decision, observedAt) => ({
+    format: "complyos.leaver-access/v1", system: "snowflake", source: "snowflake:myorg-acct", observedAt, coverage: { users: true, grants: true }, errors: [],
+    results: [{ employeeId: "E13", account: "ASHA", decision, ...(decision === "ACCESS_RETAINED" ? { paths: ["User can sign in"] } : {}) }],
+  });
+  await upload(r("ACCESS_RETAINED", new Date().toISOString()));
+  const { id } = await proposeRemoval({ name: "alice", organization_id: org }, { employee: "E13", system: "snowflake", source: "snowflake:myorg-acct" });
+  await decideRemoval({ name: "bob", organization_id: org }, { id, decision: "approve" });
+  assert.equal((await leaseRemoval(executor)).action, "snowflake.disable_user");
+  await completeRemoval(executor, { id, outcome: "executed" });
+  assert.deepEqual(await upload(r("NO_ACCESS", new Date(Date.now() + 1000).toISOString())), { verified: 1, reopened: 0 });
+});

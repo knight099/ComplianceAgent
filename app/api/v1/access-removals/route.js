@@ -1,4 +1,5 @@
 import { requireOperator } from "../../../../lib/auth.mjs";
+import { visible, visibleSources } from "../../../../lib/teams.mjs";
 import { readJson } from "../../../../lib/read-json.mjs";
 import {
   RemovalError, actions, decideRemoval, individualSignIn, listRemovals, mayApprove, proposeRemoval, proposeSharingFix,
@@ -11,7 +12,8 @@ export async function GET(req) {
   const operator = await requireOperator(req);
   if (operator instanceof Response) return operator;
   const employee = new URL(req.url).searchParams.get("employee") ?? undefined;
-  const removals = await listRemovals(operator.organization_id, employee);
+  const mine = await visibleSources(operator);
+  const removals = (await listRemovals(operator.organization_id, employee)).filter((r) => visible(mine, r.source));
   const approver = mayApprove(operator);
   return reply({
     can_propose: individualSignIn(),
@@ -28,6 +30,10 @@ export async function POST(req) {
   const { value, error } = await readJson(req);
   if (error) return error;
   try {
+    // Team members act only on their own team's systems.
+    const mine = await visibleSources(operator);
+    if (["propose", "propose_sharing"].includes(value?.op) && !visible(mine, value.source))
+      return reply({ error: "That system belongs to another team" }, 403);
     if (value?.op === "propose") return reply(await proposeRemoval(operator, value), 201);
     if (value?.op === "propose_sharing") return reply(await proposeSharingFix(operator, value), 201);
     if (value?.op === "approve" || value?.op === "reject") {

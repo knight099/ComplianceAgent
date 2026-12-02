@@ -131,3 +131,27 @@ test("other IAM credentials count as retained access; the deny-all policy closes
   assert.ok(by.E2.notes.some((n) => /maximum session duration/.test(n)), "earlier role sessions are called out");
   assert.equal(by.E3.decision, "UNKNOWN", "a conditional deny is not a lock, and unreadable service credentials stay unknown");
 });
+
+test("S3 protection: default encryption and public access block per bucket", async () => {
+  const { bucketProtection } = await import("../connectors/aws/storage.mjs");
+  const err = (code) => Object.assign(Error("failed"), { stderr: "An error occurred (" + code + ")" });
+  const aws = async (svc, op, flag, bucket) => {
+    if (op === "get-bucket-encryption") {
+      if (bucket === "kms") return { ServerSideEncryptionConfiguration: { Rules: [{ ApplyServerSideEncryptionByDefault: { SSEAlgorithm: "aws:kms" } }] } };
+      if (bucket === "plain") throw err("ServerSideEncryptionConfigurationNotFoundError");
+      if (bucket === "denied") throw err("AccessDenied");
+      return { ServerSideEncryptionConfiguration: { Rules: [{ ApplyServerSideEncryptionByDefault: { SSEAlgorithm: "AES256" } }] } };
+    }
+    if (bucket === "kms") return { PublicAccessBlockConfiguration: { BlockPublicAcls: true, IgnorePublicAcls: true, BlockPublicPolicy: true, RestrictPublicBuckets: true } };
+    if (bucket === "plain") throw err("NoSuchPublicAccessBlockConfiguration");
+    if (bucket === "denied") throw err("AccessDenied");
+    return { PublicAccessBlockConfiguration: { BlockPublicAcls: true, IgnorePublicAcls: false, BlockPublicPolicy: true, RestrictPublicBuckets: true } };
+  };
+  const rows = await bucketProtection(["kms", "plain", "denied", "s3"], aws);
+  assert.deepEqual(rows, [
+    { bucket: "kms", encryption: "SSE-KMS", kms: true, publicAccessBlocked: true },
+    { bucket: "plain", encryption: "none", kms: false, publicAccessBlocked: false },
+    { bucket: "denied", encryption: "unknown", kms: false, publicAccessBlocked: null },
+    { bucket: "s3", encryption: "SSE-S3", kms: false, publicAccessBlocked: false },
+  ]);
+});

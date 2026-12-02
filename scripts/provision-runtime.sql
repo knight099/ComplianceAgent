@@ -28,5 +28,8 @@ GRANT EXECUTE ON FUNCTION public.authenticate_session(text), public.authenticate
 GRANT EXECUTE ON FUNCTION public.relay_enroll(text,text,text,text,text), public.authenticate_relay_key(text,text) TO complyos_app;
 GRANT EXECUTE ON FUNCTION public.device_key(text), public.metrics_snapshot(), public.relay_public_key(text), public.device_known(text) TO complyos_app;
 GRANT EXECUTE ON FUNCTION public.monitored_organizations() TO complyos_worker;
+GRANT EXECUTE ON FUNCTION public.rate_hit(text, integer) TO complyos_app;
+GRANT EXECUTE ON FUNCTION public.due_managed_connections() TO complyos_app;
+GRANT EXECUTE ON FUNCTION public.fleet_enroll(text, text, text, text) TO complyos_app;
 GRANT complyos_evidence, complyos_assessment, complyos_alert_reader TO complyos_app WITH INHERIT FALSE;
 GRANT complyos_monitor, complyos_delivery, complyos_integration TO complyos_worker WITH INHERIT FALSE;

@@ -5,6 +5,11 @@
 //   GITHUB_TOKEN=<admin:org token>        (github sources)
 //   ENTRA_ACCESS_TOKEN=<User.EnableDisableAccount.All token>   (entra sources)
 //   M365_ACCESS_TOKEN=<Files.ReadWrite.All token>             (m365 sources)
+//   MYSQL_EXECUTOR_URL=mysql://executor:...@db:3306/  (mysql sources; CREATE USER and CONNECTION_ADMIN only)
+//   OKTA_ORG_URL=https://acme.okta.com OKTA_API_TOKEN=<okta.users.manage>   (okta sources)
+//   AD_URL=ldaps://dc1 AD_BASE_DN=DC=corp,DC=example,DC=com AD_EXECUTOR_BIND_DN=... AD_EXECUTOR_PASSWORD=...  (ad sources; write userAccountControl only)
+//   SNOWFLAKE_ACCOUNT=... SNOWFLAKE_EXECUTOR_USER=... SNOWFLAKE_EXECUTOR_KEY=... SNOWFLAKE_EXECUTOR_ROLE=USERADMIN  (snowflake sources)
+//   SQLSERVER_EXECUTOR_URL=sqlserver://executor:...@db:1433/master  (sqlserver sources; ALTER ANY LOGIN, ALTER ANY CONNECTION)
 //   AWS profile with iam:UpdateAccessKey, iam:DeleteLoginProfile, iam:ListAccessKeys, iam:Update/ListServiceSpecificCredential(s),
 //   iam:Update/ListSSHPublicKey(s), iam:Update/ListSigningCertificate(s), iam:PutUserPolicy  (aws sources)
 //   node relay/remove-access.mjs [--once]
@@ -19,7 +24,7 @@ import { promisify } from "node:util";
 import { executeRemoval } from "../connectors/remove-access.mjs";
 import { resolveEnvSecrets } from "../lib/secrets.mjs";
 // Settings may hold references to the customer's secret store (aws-sm:, azure-kv:, vault:, local: …); read them here, on the relay.
-await resolveEnvSecrets(["EXECUTOR_TOKEN", "GITHUB_TOKEN", "ENTRA_ACCESS_TOKEN", "M365_ACCESS_TOKEN"]);
+await resolveEnvSecrets(["EXECUTOR_TOKEN", "GITHUB_TOKEN", "ENTRA_ACCESS_TOKEN", "M365_ACCESS_TOKEN", "MYSQL_EXECUTOR_URL", "RECHECK_MYSQL_URL", "SQLSERVER_EXECUTOR_URL", "RECHECK_SQLSERVER_URL", "OKTA_API_TOKEN", "RECHECK_OKTA_API_TOKEN", "AD_EXECUTOR_PASSWORD", "RECHECK_AD_BIND_PASSWORD", "SNOWFLAKE_EXECUTOR_KEY", "RECHECK_SNOWFLAKE_PRIVATE_KEY"]);
 
 const exec = promisify(execFile);
 const control = new URL(process.env.CONTROL_URL);
@@ -39,6 +44,13 @@ function recheck() {
     ENTRA_TENANT: process.env.ENTRA_TENANT, AWS_ACCOUNT_ID: process.env.AWS_ACCOUNT_ID,
     AWS_PROFILE: process.env.RECHECK_AWS_PROFILE,
     M365_ACCESS_TOKEN: process.env.RECHECK_M365_ACCESS_TOKEN, M365_TENANT: process.env.M365_TENANT,
+    MYSQL_URL: process.env.RECHECK_MYSQL_URL, MYSQL_SOURCE: process.env.MYSQL_SOURCE,
+    AD_URL: process.env.AD_URL, AD_BASE_DN: process.env.AD_BASE_DN, AD_SOURCE: process.env.AD_SOURCE,
+    AD_BIND_DN: process.env.RECHECK_AD_BIND_DN, AD_BIND_PASSWORD: process.env.RECHECK_AD_BIND_PASSWORD,
+    SNOWFLAKE_ACCOUNT: process.env.SNOWFLAKE_ACCOUNT, SNOWFLAKE_SOURCE: process.env.SNOWFLAKE_SOURCE, SNOWFLAKE_USER: process.env.RECHECK_SNOWFLAKE_USER,
+    SNOWFLAKE_PRIVATE_KEY: process.env.RECHECK_SNOWFLAKE_PRIVATE_KEY, SNOWFLAKE_ROLE: process.env.RECHECK_SNOWFLAKE_ROLE, SNOWFLAKE_WAREHOUSE: process.env.SNOWFLAKE_WAREHOUSE,
+    OKTA_ORG_URL: process.env.OKTA_ORG_URL, OKTA_API_TOKEN: process.env.RECHECK_OKTA_API_TOKEN,
+    SQLSERVER_URL: process.env.RECHECK_SQLSERVER_URL, SQLSERVER_SOURCE: process.env.SQLSERVER_SOURCE,
   };
   return new Promise((resolve) => {
     const child = spawn("sh", ["-c", command], { env, stdio: ["ignore", "ignore", "inherit"] });
@@ -69,8 +81,37 @@ async function once() {
     }
   }, 60000);
   try {
-    const token = { entra: process.env.ENTRA_ACCESS_TOKEN, m365: process.env.M365_ACCESS_TOKEN }[work.system] ?? process.env.GITHUB_TOKEN;
-    detail = await executeRemoval(work, { token }, { run });
+    const token = { entra: process.env.ENTRA_ACCESS_TOKEN, m365: process.env.M365_ACCESS_TOKEN, okta: process.env.OKTA_API_TOKEN }[work.system] ?? process.env.GITHUB_TOKEN;
+    if (work.system === "mysql") {
+      const { mysqlQuery } = await import("../connectors/mysql/connect.mjs");
+      const db = await mysqlQuery(process.env.MYSQL_EXECUTOR_URL);
+      try {
+        detail = await executeRemoval(work, { mysql: db.query }, { run });
+      } finally {
+        await db.end();
+      }
+    } else if (work.system === "sqlserver") {
+      const { sqlserverQuery } = await import("../connectors/sqlserver/connect.mjs");
+      const db = await sqlserverQuery(process.env.SQLSERVER_EXECUTOR_URL);
+      try {
+        detail = await executeRemoval(work, { sqlserver: db.query }, { run });
+      } finally {
+        await db.end();
+      }
+    } else if (work.system === "snowflake") {
+      const { snowflakeClient } = await import("../connectors/snowflake/api.mjs");
+      const query = snowflakeClient({ account: process.env.SNOWFLAKE_ACCOUNT, user: process.env.SNOWFLAKE_EXECUTOR_USER, privateKey: process.env.SNOWFLAKE_EXECUTOR_KEY,
+        role: process.env.SNOWFLAKE_EXECUTOR_ROLE, warehouse: process.env.SNOWFLAKE_WAREHOUSE });
+      detail = await executeRemoval(work, { snowflake: query }, { run });
+    } else if (work.system === "ad") {
+      const { adDirectory } = await import("../connectors/ad/connect.mjs");
+      const directory = await adDirectory(process.env.AD_URL, process.env.AD_EXECUTOR_BIND_DN, process.env.AD_EXECUTOR_PASSWORD);
+      try {
+        detail = await executeRemoval(work, { directory, baseDn: process.env.AD_BASE_DN }, { run });
+      } finally {
+        await directory.end();
+      }
+    } else detail = await executeRemoval(work, { token, oktaUrl: process.env.OKTA_ORG_URL }, { run });
   } catch (e) {
     outcome = "failed";
     detail = e.message;

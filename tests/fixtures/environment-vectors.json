@@ -1,0 +1,80 @@
+{
+  "environments": [
+    [
+      "public.customers",
+      "production"
+    ],
+    [
+      "folder-1/hr/payroll-2026.xlsx",
+      "production"
+    ],
+    [
+      "test_data.customers",
+      "test"
+    ],
+    [
+      "folder-1/src/tests/fixtures/users.csv",
+      "test"
+    ],
+    [
+      "public.customersStaging",
+      "test"
+    ],
+    [
+      "folder-2/Backups/payroll.xlsx",
+      "backup"
+    ],
+    [
+      "public.customers_bak",
+      "backup"
+    ],
+    [
+      "public.customers_backup_2024",
+      "backup"
+    ],
+    [
+      "folder-1/db dump/export.sql",
+      "backup"
+    ],
+    [
+      "Archive/2019/salaries.csv",
+      "archive"
+    ],
+    [
+      "legacy_hr.employees",
+      "archive"
+    ],
+    [
+      "public.contest_entries",
+      "production"
+    ],
+    [
+      "public.developer_accounts",
+      "production"
+    ],
+    [
+      "folder-1/latest/oldham-office.csv",
+      "production"
+    ]
+  ],
+  "fingerprints": [
+    {
+      "key": "6b6579",
+      "category": "aadhaar",
+      "value": "2345 6789 0124",
+      "hmac": "c51db63dea54cfd155e37612d184659b"
+    },
+    {
+      "key": "6b6579",
+      "category": "aadhaar",
+      "value": "234567890124",
+      "hmac": "c51db63dea54cfd155e37612d184659b"
+    },
+    {
+      "key": "6b6579",
+      "category": "email",
+      "value": "A.Person@Example.com",
+      "hmac": "b6950933edc8cc2d354d9ae501c3f353"
+    }
+  ]
+}

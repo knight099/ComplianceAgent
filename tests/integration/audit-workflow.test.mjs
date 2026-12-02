@@ -73,6 +73,26 @@ test("audit status follows the approved plan through evidence, findings and fixe
   assert.equal(laptops.unknown, 1, "the silent laptop is unknown");
   assert.equal(s.steps.fix, "current", "an unencrypted laptop keeps the fix step open");
 
+  // ManageEngine Endpoint Central reports LT-2 encrypted and a new LT-3 without readable encryption.
+  const me = (device, protection, os) => ({ source: device, collector: "manageengine/1", observed: new Date(Date.now() + 1500).toISOString(), mode: "Imported",
+    status: protection === "Unknown" ? "Unknown" : "Observed", via: "manageengine:it", os, facts: [{ signal: "disk-encryption", protection }] });
+  await scopedQuery("evidence", org2, "INSERT INTO collected_evidence(organization_id,id,observation) VALUES ($1,'ev-me2',$2),($1,'ev-me3',$3)",
+    [org2, JSON.stringify(me("LT-2", "Encrypted", "Windows 11")), JSON.stringify(me("LT-3", "Unknown", "macOS 15"))]);
+  s = await auditStatus(org2, new Date(Date.now() + 3000));
+  const dev2 = s.evidence.find((e) => e.id === "devices");
+  assert.deepEqual(dev2.missingSources, [], "ManageEngine evidence covers the enrolled laptop");
+  const laptops2 = s.findings.find((f) => f.id === "laptops");
+  assert.equal(laptops2.open, 1, "LT-1 still unencrypted");
+  assert.equal(laptops2.unknown, 1, "LT-3 encryption not readable");
+
+  // CrowdStrike says LT-2's sensor reported later: that is not encryption evidence and must not replace it.
+  await scopedQuery("evidence", org2, "INSERT INTO collected_evidence(organization_id,id,observation) VALUES ($1,'ev-cs2',$2)",
+    [org2, JSON.stringify({ source: "LT-2", collector: "crowdstrike/1", observed: new Date(Date.now() + 2500).toISOString(), mode: "Imported", status: "Observed",
+      via: "crowdstrike:us1", facts: [{ signal: "edr-sensor", status: "reporting" }] })]);
+  s = await auditStatus(org2, new Date(Date.now() + 3500));
+  const laptops3 = s.findings.find((f) => f.id === "laptops");
+  assert.deepEqual([laptops3.open, laptops3.unknown], [1, 1], "the EDR record changed nothing in the encryption check");
+
   const other = await auditStatus("audit-other");
   assert.equal(other.plan, null, "plans are per organization");
 });
