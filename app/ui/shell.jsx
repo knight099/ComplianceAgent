@@ -18,8 +18,9 @@ import {
   Settings,
   Bell,
   CircleUserRound,
+  Laptop,
 } from "lucide-react";
-import { demoLink, demoSteps } from "../demo/enterprise/screens";
+import { demoLink, demoSteps, presentationBase } from "../demo/enterprise/screens";
 import styles from "./workspace.module.css";
 
 const labels = {
@@ -141,6 +142,7 @@ export default function Shell({ children, logout, liveDemo, mockDemo }) {
           [FileCheck, Bot, Plug, ShieldAlert, Workflow, ChartColumn][index],
           demoLink(id),
         ]),
+        ["Live laptop scan", Laptop, presentationBase + "/laptop"],
       ]]]
     : groups.map(([title, items]) => [title, items.map(([id, Icon, href]) => [labels[id], Icon, href])]);
   if (liveDemo && !mockDemo)

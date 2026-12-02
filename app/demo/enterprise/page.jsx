@@ -1,5 +1,5 @@
 import { notFound, redirect } from "next/navigation";
-import LiveFlow from "./live/flow";
+import Session from "./session";
 import { demoLink, demoScreens } from "./screens";
 
 export default async function Page({ searchParams }) {
@@ -7,5 +7,5 @@ export default async function Page({ searchParams }) {
   const { screen } = await searchParams;
   if (Object.hasOwn(demoScreens, screen) && screen !== "overview")
     redirect(demoLink(screen));
-  return <LiveFlow screen="overview" />;
+  return <Session screen="overview" />;
 }

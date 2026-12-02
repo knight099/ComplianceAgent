@@ -1,0 +1,70 @@
+.flow,
+.evidenceFlow,
+.branches {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+  margin: 12px 0 16px;
+}
+.flow {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.flow li {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  gap: 6px;
+}
+.flow li .node {
+  flex: 1;
+}
+.arrow {
+  flex-shrink: 0;
+  align-self: center;
+  color: var(--muted);
+}
+.node {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--raised);
+  overflow-wrap: anywhere;
+}
+.node[data-complete="true"] {
+  border-inline-start: 3px solid var(--passing);
+}
+.node strong,
+.node span,
+.node small {
+  display: block;
+}
+.node span,
+.node small {
+  margin-top: 4px;
+  color: var(--muted);
+}
+.evidenceFlow {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.map {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+.branches {
+  width: 100%;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+}
+@media (max-width: 880px) {
+  .flow,
+  .evidenceFlow {
+    grid-template-columns: 1fr;
+  }
+  .flow li {
+    flex-direction: column;
+  }
+  .arrow {
+    transform: rotate(90deg);
+  }
+}
