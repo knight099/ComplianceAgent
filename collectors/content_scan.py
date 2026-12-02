@@ -14,7 +14,7 @@ Privacy rules, enforced here:
   Otherwise they are counted as "not inspected", never as clean.
 """
 import argparse, base64, datetime, fnmatch, hashlib, hmac, io, json, os, pathlib, re
-import shutil, subprocess, sys, time, urllib.request, zipfile
+import shutil, subprocess, sys, time, urllib.parse, urllib.request, zipfile
 
 COLLECTOR = "content-scan/1"
 
@@ -271,8 +271,45 @@ def read_text(path, kind, limit, tools):
         return out.stdout[:limit].decode("utf-8", "replace"), None
     return None, "unsupported"
 
+# ---------- live reporting (presentations) ----------
+class Live:
+    """Streams what the scan is doing to a dashboard as it happens, for demonstrations.
+
+    Sends the same privacy-limited facts as the final report: the file's path relative to the scanned
+    folder, its type and size, and the data categories with counts. Matched values and file contents
+    are never sent. Plain HTTP is accepted only for this computer (localhost); anything else needs HTTPS.
+    A dashboard that is not running never stops the scan.
+    """
+    def __init__(self, url, device, pace=0.0):
+        host = urllib.parse.urlparse(url).hostname or ""
+        if not (url.startswith("https://") or (url.startswith("http://") and host in ("localhost", "127.0.0.1", "::1"))):
+            raise ValueError("--live needs an HTTPS address, or http://localhost for a demonstration on this computer")
+        self.url, self.device, self.pace = url, device, pace
+        self.queue, self.snapshot, self.last, self.warned = [], None, 0.0, False
+
+    def add(self, event, stats=None, totals=None):
+        self.queue.append(event)
+        if stats is not None: self.snapshot = {"stats": dict(stats), "totals": dict(totals or {})}
+        if self.pace: time.sleep(self.pace)
+        if time.monotonic() - self.last > 0.3 or event.get("type") in ("start", "done"): self.flush()
+
+    def flush(self):
+        while self.queue or self.snapshot:
+            body = json.dumps({"device": self.device, "events": self.queue[:200], "progress": self.snapshot}).encode()
+            try:
+                urllib.request.urlopen(urllib.request.Request(self.url, body, {"Content-Type": "application/json"}), timeout=5).read()
+                del self.queue[:200]
+                self.snapshot = None if not self.queue else self.snapshot
+            except Exception as e:
+                self.queue = self.queue[-500:]
+                if not self.warned:
+                    self.warned = True
+                    print("live dashboard not reachable (%s); the scan continues" % type(e).__name__, file=sys.stderr)
+                break
+        self.last = time.monotonic()
+
 # ---------- scan ----------
-def scan(cfg, salt=b""):
+def scan(cfg, salt=b"", live=None):
     opts = cfg.get("content_scan") or {}
     # Fingerprints use the installation's value key when IT distributes one (the same key on every
     # laptop and relay, never sent to ComplyOS), so duplicates are recognised across machines;
@@ -297,6 +334,7 @@ def scan(cfg, salt=b""):
     # archive locations are reported beside them in other_totals.
     other_totals, seen_files, distinct = {}, set(), {}
     partial = False
+    if live: live.add({"type": "start", "roots": len(roots), "started": datetime.datetime.now(datetime.timezone.utc).isoformat()}, stats, totals)
     for root_label, root in enumerate(roots):
         base = pathlib.Path(os.path.expandvars(os.path.expanduser(root)))
         if not base.is_dir():
@@ -312,6 +350,9 @@ def scan(cfg, salt=b""):
                 if path.is_symlink() or any(fnmatch.fnmatch(str(path), p) for p in excludes): continue
                 kind = kind_of(path)
                 if not kind: continue
+                label = ("folder-%d/" % (root_label + 1)) + str(path.relative_to(base)).replace("\\", "/")
+                def tell(status, categories=None, **more):
+                    if live: live.add(dict(type="file", file=label, kind=kind, status=status, categories=categories or {}, **more), stats, totals)
                 stats["files_seen"] += 1
                 stats["by_kind"][kind] = stats["by_kind"].get(kind, 0) + 1
                 protected = protection_of(path, kind) if kind in ("office", "pdf") else None
@@ -320,23 +361,29 @@ def scan(cfg, salt=b""):
                     st = path.stat()
                     if st.st_size > max_bytes:
                         stats["skipped_large"] += 1
+                        tell("not inspected", reason="too large")
                         continue
                     if protected and kind == "office":
                         # Encrypted Office content cannot be read without the password: counted, not guessed.
                         stats["not_inspected"]["password-protected"] = stats["not_inspected"].get("password-protected", 0) + 1
+                        tell("not inspected", reason="password-protected")
                         continue
                     text, reason = read_text(path, kind, read_limit, tools)
                 except Exception:
                     stats["unreadable"] += 1
+                    tell("not inspected", reason="unreadable")
                     continue
                 if text is None:
                     stats["not_inspected"][reason] = stats["not_inspected"].get(reason, 0) + 1
+                    tell("not inspected", reason=reason)
                     continue
                 stats["inspected"] += 1
                 tiers, values = {}, {}
                 found = detect(text, tiers, values)
                 del text
-                if not found: continue
+                if not found:
+                    tell("clean")
+                    continue
                 with open(path, "rb") as f:
                     digest = hmac.new(value_key, f.read(max_bytes), hashlib.sha256).hexdigest()[:32]
                 rel = str(path.relative_to(base)).replace("\\", "/")
@@ -358,6 +405,7 @@ def scan(cfg, salt=b""):
                     bucket = other_totals.setdefault(env, {})
                     for k, v in found.items(): bucket[k] = bucket.get(k, 0) + v
                 del values
+                tell("duplicate" if duplicate else "findings", found, confidence=tiers, environment=env)
                 if len(findings) >= max_findings:
                     partial = True
                     continue
@@ -373,6 +421,7 @@ def scan(cfg, salt=b""):
                 continue
             break
     findings.sort(key=lambda f: -sum(f["categories"].values()))
+    if live: live.add({"type": "done", "partial": partial}, stats, totals)
     return {"roots": len(roots), "partial": partial, "ocr": bool(tools.get("tesseract")),
             "stats": stats, "totals": totals, "confidence": confidence, "ruleset": RULESET_VERSION, "findings": findings,
             "other_totals": other_totals,
@@ -384,12 +433,16 @@ def main():
     p.add_argument("config", help="enrollment JSON with device, key, optional url and content_scan settings")
     p.add_argument("output", help="where to write the signed bundle")
     p.add_argument("--print", action="store_true", help="also print the unsigned report (for IT testing)")
+    p.add_argument("--live", metavar="URL", help="also stream progress to a demonstration dashboard, e.g. http://localhost:3100/api/demo/laptop")
+    p.add_argument("--pace", type=float, default=0.0, metavar="SECONDS", help="with --live, wait this long after each file so a small folder is easy to watch")
     args = p.parse_args()
     try: os.nice(10)
     except Exception: pass
     cfg = json.loads(pathlib.Path(args.config).read_text())
     key = bytes.fromhex(cfg["key"])
-    result = scan(cfg, salt=key)
+    live = Live(args.live, cfg["device"], args.pace) if args.live else None
+    result = scan(cfg, salt=key, live=live)
+    if live: live.flush()
     report = dict(source=cfg["device"], owner=cfg.get("owner"), mode="Imported", status="Observed", collector=COLLECTOR,
                   observed=datetime.datetime.now(datetime.timezone.utc).isoformat(), facts=[result])
     payload = json.dumps(report).encode()
