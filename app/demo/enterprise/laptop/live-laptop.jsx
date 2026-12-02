@@ -61,7 +61,7 @@ export default function LiveLaptop() {
   const totals = Object.entries(view?.progress?.totals ?? {}).sort((a, b) => b[1] - a[1]);
   const top = Math.max(1, ...totals.map(([, n]) => n));
   const status = view?.status ?? "waiting";
-  const clean = Math.max(0, (s.inspected ?? 0) - (s.with_findings ?? 0) - (s.duplicates ?? 0));
+  const clean = s.clean ?? Math.max(0, (s.inspected ?? 0) - (s.with_findings ?? 0) - (s.duplicates ?? 0));
   const notInspected = Math.max(0, (s.files_seen ?? 0) - (s.inspected ?? 0));
 
   return (

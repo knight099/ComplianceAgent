@@ -1,0 +1,10 @@
+2026-11-30T09:00:11Z INFO  login ok user=aarav.s55@gmail.com ip=10.4.201.80
+2026-11-30T09:01:11Z INFO  login ok user=priya.m37@gmail.com ip=10.4.126.93
+2026-11-30T09:02:11Z INFO  login ok user=rohan.s50@gmail.com ip=10.4.218.47
+2026-11-30T09:03:11Z INFO  login ok user=ananya.m62@gmail.com ip=10.4.75.93
+2026-11-30T09:04:11Z INFO  login ok user=vikram.s63@gmail.com ip=10.4.206.70
+2026-11-30T09:05:11Z INFO  login ok user=meera.m25@gmail.com ip=10.4.201.7
+2026-11-30T09:06:11Z INFO  login ok user=kabir.s30@gmail.com ip=10.4.178.81
+2026-11-30T09:07:11Z INFO  login ok user=isha.m87@gmail.com ip=10.4.230.232
+2026-11-30T09:12:45Z ERROR payment failed card=5909 5239 6832 7157 reason=insufficient_funds
+2026-11-30T09:13:02Z WARN  retry customer mobile=+91 82853 02538

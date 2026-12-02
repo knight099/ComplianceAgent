@@ -37,7 +37,7 @@ export async function POST(req) {
   writeFileSync(config, JSON.stringify({
     device: hostname().split(".")[0].toUpperCase(),
     key: randomBytes(32).toString("hex"),
-    content_scan: { roots: [folder], max_file_mb: 20 },
+    content_scan: { roots: [folder], max_file_mb: 20, ocr: true },
   }), { mode: 0o600 });
   const child = spawn("python3", ["collectors/content_scan.py", config, join(dir, "report.bundle"),
     "--live", `http://${host}/api/demo/laptop`, "--pace", process.env.PACE ?? "0.3"],

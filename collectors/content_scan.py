@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 """ComplyOS endpoint data discovery.
 
-Scans the folders IT configures on a company laptop for personal data and secrets in
-documents, spreadsheets, code and (optionally) images, then sends a signed report.
+Scans the folders IT configures on a company laptop for personal data and secrets in every
+file there: documents, spreadsheets, presentations (current and legacy Office), PDFs, email
+(.eml, .mbox and their attachments), archives (.zip, .tar, .gz and the files inside them),
+code and configuration, and (optionally) images. Files of any other type are identified from
+their first bytes, and the readable text inside binary files is searched. Then it sends a
+signed report.
 
 Privacy rules, enforced here:
 - Only folders listed in the enrollment file are scanned. Symlinks are not followed.
@@ -10,8 +14,11 @@ Privacy rules, enforced here:
   data categories found, how many matches, file type, size, modified time and a hash.
 - Paths are reported relative to the configured folder, or as hashes when
   "paths": "hashed" is set.
-- Images are read only when OCR is enabled and the tesseract program is installed.
-  Otherwise they are counted as "not inspected", never as clean.
+- Images are read only when OCR is enabled and the tesseract program is installed; without it
+  only the text stored in the image (EXIF, PNG text, XMP) is searched, and an image with
+  nothing there is counted as "not inspected", never as clean. So is any file with no
+  readable text.
+- Archives and attachments are read in memory; nothing is unpacked to disk.
 """
 import argparse, base64, datetime, fnmatch, hashlib, hmac, io, json, os, pathlib, re
 import shutil, subprocess, sys, time, urllib.parse, urllib.request, zipfile
@@ -201,25 +208,74 @@ def value_fingerprint(key, category, value):
     return hmac.new(key, (category + ":" + normalize_value(value)).encode(), hashlib.sha256).hexdigest()[:32]
 
 # ---------- file types ----------
+# Every regular file in an approved folder is looked at. Known extensions pick the reader; anything
+# else is identified from its first bytes (zip, PDF, OLE, gzip, text), and binary files nobody has a
+# reader for are searched for the readable text inside them. A file with no readable text is counted
+# as "not inspected", never as clean.
 CODE = {".py",".js",".mjs",".cjs",".ts",".tsx",".jsx",".java",".kt",".go",".rb",".php",".cs",".c",".cc",".cpp",".h",
-        ".rs",".swift",".scala",".sh",".ps1",".sql",".tf",".yaml",".yml",".toml",".ini",".cfg",".conf",".properties",".env",".ipynb"}
-TEXT = {".txt",".csv",".tsv",".md",".json",".xml",".log",".html",".htm",".rtf"}
-OFFICE = {".docx",".xlsx",".pptx",".odt",".ods",".odp"}
+        ".rs",".swift",".scala",".sh",".ps1",".sql",".tf",".yaml",".yml",".toml",".ini",".cfg",".conf",".properties",".env",".ipynb",
+        ".bat",".cmd",".pl",".r",".lua",".gradle",".pem",".key",".crt",".pub",".tfvars"}
+TEXT = {".txt",".csv",".tsv",".md",".json",".xml",".log",".html",".htm",".rtf",".vcf",".ics",".jsonl",".ndjson",".srt",
+        ".tex",".rst",".text",".svg",".markdown",".mhtml",".eml.txt"}
+OFFICE = {".docx",".xlsx",".pptx",".odt",".ods",".odp",".docm",".xlsm",".pptm",".dotx",".xltx",".potx",".ott",".ots"}
+LEGACY = {".doc",".xls",".ppt",".msg",".pps",".dot",".xlt",".pub",".vsd",".wps",".xlsb"}
+EMAIL = {".eml",".mbox",".emlx"}
+ARCHIVE = {".zip",".jar",".tar",".tgz",".gz",".bz2",".xz",".tbz2",".txz"}
 IMAGES = {".png",".jpg",".jpeg",".tif",".tiff",".bmp",".gif",".webp",".heic"}
 PDF = {".pdf"}
 
 DEFAULT_EXCLUDES = ["*/.git/*", "*/node_modules/*", "*/.venv/*", "*/venv/*", "*/__pycache__/*", "*/.cache/*",
-                    "*/Library/*", "*/AppData/*", "*/.Trash/*", "*/$RECYCLE.BIN/*"]
+                    "*/Library/*", "*/AppData/*", "*/.Trash/*", "*/$RECYCLE.BIN/*",
+                    "*/.DS_Store", "*/Thumbs.db", "*/desktop.ini", "*/~$*", "*/.gitkeep", "*/._*"]
+
+OLE_MAGIC = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
+
+def kind_from_name(name):
+    lower = name.lower()
+    ext = os.path.splitext(lower)[1]
+    if os.path.basename(lower).startswith(".env"): return "code"
+    if lower.endswith((".tar.gz", ".tar.bz2", ".tar.xz")): return "archive"
+    for kind, exts in (("code", CODE), ("document", TEXT), ("office", OFFICE), ("legacy office", LEGACY),
+                       ("email", EMAIL), ("archive", ARCHIVE), ("pdf", PDF), ("image", IMAGES)):
+        if ext in exts: return kind
+    return None
+
+def kind_from_bytes(head):
+    """Identifies a file without a known extension from its first bytes."""
+    if head.startswith(b"%PDF"): return "pdf"
+    if head.startswith(OLE_MAGIC): return "legacy office"
+    if head.startswith(b"PK\x03\x04"): return "zip"
+    if head.startswith((b"\x1f\x8b", b"BZh", b"\xfd7zXZ")) or head[257:262] == b"ustar": return "archive"
+    if head.startswith((b"\x89PNG", b"\xff\xd8\xff", b"GIF8", b"II*\x00", b"MM\x00*")): return "image"
+    if re.match(rb"(?i)(from |return-path:|received:|delivered-to:|message-id:|mime-version:)", head[:200]) and b"\n" in head: return "email"
+    if head.startswith((b"\xff\xfe", b"\xfe\xff", b"\xef\xbb\xbf")): return "document"
+    if not head or b"\0" not in head[:4096]:
+        sample = head[:4096]
+        printable = sum(32 <= b < 127 or b in (9, 10, 13) or b >= 128 for b in sample)
+        if not sample or printable / len(sample) > 0.9: return "document"
+    return "other"
 
 def kind_of(path):
-    ext = path.suffix.lower()
-    if path.name.startswith(".env"): return "code"
-    if ext in CODE: return "code"
-    if ext in TEXT: return "document"
-    if ext in OFFICE: return "office"
-    if ext in PDF: return "pdf"
-    if ext in IMAGES: return "image"
-    return None
+    """Every file gets a kind. Known extensions first, then the file's own first bytes."""
+    kind = kind_from_name(path.name)
+    if kind in ("office", "legacy office", "archive", "pdf", "image", "email", None):
+        try:
+            with open(path, "rb") as f: head = f.read(4096)
+        except Exception:
+            return kind or "other"
+        sniffed = kind_from_bytes(head)
+        # A ".docx" that is really an OLE file is an encrypted Office file: keep "office" for that check.
+        if kind == "office" and sniffed == "legacy office": return "office"
+        if kind is None or (kind not in ("image", "archive") and sniffed in ("pdf", "legacy office", "zip", "archive")):
+            kind = sniffed
+    if kind == "zip":
+        try:
+            with zipfile.ZipFile(path) as z:
+                office = any(n.startswith(("word/", "xl/", "ppt/")) or n == "content.xml" for n in z.namelist())
+        except Exception:
+            office = False
+        kind = "office" if office else "archive"
+    return kind
 
 def protection_of(path, kind):
     """Whether an Office or PDF file is password-protected. An encrypted .docx/.xlsx/.pptx is an OLE
@@ -229,7 +285,7 @@ def protection_of(path, kind):
         with open(path, "rb") as f:
             head = f.read(4096)
             if kind == "office":
-                if head[:8] == b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1":
+                if head[:8] == OLE_MAGIC:
                     f.seek(0)
                     data = f.read(1024 * 1024)
                     return "password" if "EncryptionInfo".encode("utf-16-le") in data or b"EncryptedPackage" in data or "EncryptedPackage".encode("utf-16-le") in data else None
@@ -244,32 +300,225 @@ def protection_of(path, kind):
         return None
     return None
 
-def read_text(path, kind, limit, tools):
+# ---------- readers (all work on bytes, so archives and email attachments reuse them) ----------
+def decode_text(raw):
+    if raw.startswith((b"\xff\xfe", b"\xfe\xff")): return raw.decode("utf-16", "replace")
+    if raw[:4096].count(b"\0") > len(raw[:4096]) // 4 and len(raw) > 1:
+        # UTF-16 without a byte-order mark (Windows exports).
+        return raw.decode("utf-16-le" if raw[1:2] == b"\0" else "utf-16-be", "replace")
+    return raw.decode("utf-8-sig", "replace")
+
+def printable_strings(raw, minimum=4):
+    """The readable runs inside a binary file: 8-bit text and UTF-16 text (legacy Word, Excel, Outlook)."""
+    out = [m.group(0).decode("latin-1") for m in re.finditer(rb"[\x20-\x7e\t]{%d,}" % minimum, raw)]
+    out += [m.group(0).decode("utf-16-le", "replace") for m in re.finditer(rb"(?:[\x20-\x7e\t]\x00){%d,}" % minimum, raw)]
+    return "\n".join(out)
+
+def office_text(z, limit):
+    parts = []
+    for info in z.infolist():
+        n = info.filename
+        if n.endswith(".xml") and (n.startswith(("word/", "xl/sharedStrings", "xl/worksheets/", "ppt/slides/", "ppt/notesSlides/",
+                                                  "ppt/comments", "docProps/")) or n == "content.xml"):
+            if info.file_size > limit: continue
+            xml = z.read(info).decode("utf-8", "replace")
+            # Keep the layout readable: a table cell is followed by " : " (so "Date of birth" in one cell and
+            # the date in the next read as a label and its value), and paragraphs and rows end with " .",
+            # so a number at the end of one cell never runs into the number that starts the next.
+            xml = re.sub(r"</(?:w:p|a:p|text:p)>\s*(?=</(?:w:tc|table:table-cell)>)", " ", xml)
+            xml = re.sub(r"</(?:w:tc|table:table-cell|c)>", " : ", xml)
+            xml = re.sub(r"</(?:w:p|a:p|text:p|w:tr|table:table-row|row|si)>", " .\n", xml)
+            xml = re.sub(r"<[^>]+>", " ", xml)
+            xml = xml.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", '"').replace("&apos;", "'")
+            parts.append(re.sub(r"[ \t]+", " ", xml))
+    return " ".join(parts)
+
+def _pdf_unescape(s):
+    out, i = bytearray(), 0
+    esc = {b"n": b"\n", b"r": b"\r", b"t": b"\t", b"b": b"\b", b"f": b"\f", b"(": b"(", b")": b")", b"\\": b"\\"}
+    while i < len(s):
+        c = s[i:i + 1]
+        if c == b"\\" and i + 1 < len(s):
+            nxt = s[i + 1:i + 2]
+            if nxt in esc: out += esc[nxt]; i += 2; continue
+            m = re.match(rb"[0-7]{1,3}", s[i + 1:i + 4])
+            if m: out.append(int(m.group(0), 8) & 255); i += 1 + len(m.group(0)); continue
+            i += 2; continue
+        out += c; i += 1
+    return bytes(out)
+
+def pdf_text(raw):
+    """Text from a PDF without external programs: inflates content streams, maps glyph codes through
+    ToUnicode tables where fonts have them, and reads the strings drawn by text operators."""
+    import zlib
+    streams = []
+    for m in re.finditer(rb"(?<!end)stream\r?\n", raw):
+        end = raw.find(b"endstream", m.end())
+        if end < 0: break
+        data = raw[m.end():end]
+        header = raw[max(0, m.start() - 600):m.start()]
+        header = header[header.rfind(b"<<"):] if b"<<" in header else b""
+        filters = re.findall(rb"/(FlateDecode|Fl|ASCII85Decode|A85|ASCIIHexDecode|AHx|[A-Za-z0-9]+Decode)", header)
+        try:
+            for f in filters:
+                if f in (b"FlateDecode", b"Fl"): data = zlib.decompressobj().decompress(data)
+                elif f in (b"ASCII85Decode", b"A85"):
+                    data = data.strip()
+                    if data.startswith(b"<~"): data = data[2:]
+                    data = base64.a85decode(data.split(b"~>")[0], ignorechars=b" \t\r\n")
+                elif f in (b"ASCIIHexDecode", b"AHx"): data = bytes.fromhex(re.sub(rb"[^0-9A-Fa-f]", b"", data.split(b">")[0]).decode())
+                else: break  # image codecs (DCT, JPX, CCITT): no text inside
+        except Exception:
+            pass
+        streams.append(data)
+    cmap = {}
+    for s in streams:
+        if b"begincmap" not in s: continue
+        for block in re.findall(rb"beginbfchar(.*?)endbfchar", s, re.S):
+            for a, b in re.findall(rb"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>", block):
+                try: cmap[a.upper()] = bytes.fromhex(b.decode()).decode("utf-16-be", "replace")
+                except Exception: pass
+        for block in re.findall(rb"beginbfrange(.*?)endbfrange", s, re.S):
+            for a, b, c in re.findall(rb"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>", block):
+                lo, hi, start, width = int(a, 16), int(b, 16), int(c, 16), len(a)
+                for k in range(lo, min(hi, lo + 4096) + 1):
+                    cmap[("%0*X" % (width, k)).encode()] = chr(start + k - lo) if start + k - lo < 0x110000 else ""
+    width = len(next(iter(cmap))) if cmap else 4
+
+    def hexstr(h):
+        h = re.sub(rb"\s", b"", h).upper()
+        if cmap:
+            return "".join(cmap.get(h[i:i + width], "") for i in range(0, len(h), width))
+        try: return bytes.fromhex((h + b"0" * (len(h) % 2)).decode()).decode("latin-1")
+        except Exception: return ""
+
+    out = []
+    token = re.compile(rb"\((?:\\.|[^\\()]|\((?:\\.|[^\\()])*\))*\)|<[0-9A-Fa-f\s]*>(?!>)|\]\s*TJ|T\*|Tj|'|\"|Td|TD|Tm|ET", re.S)
+    for s in streams:
+        if b"BT" not in s: continue
+        line = []
+        for t in token.finditer(s):
+            v = t.group(0)
+            if v.startswith(b"("): line.append(_pdf_unescape(v[1:-1]).decode("latin-1"))
+            elif v.startswith(b"<"): line.append(hexstr(v[1:-1]))
+            elif v in (b"Td", b"TD", b"Tm", b"T*", b"'", b"\"", b"ET") or v.endswith(b"TJ") or v == b"Tj":
+                if v in (b"Td", b"TD", b"Tm", b"T*", b"ET", b"'", b"\""): line.append("\n")
+                else: line.append(" ")
+        out.append("".join(line))
+    return "\n".join(out)
+
+def email_text(raw, depth, tools, limit, budget):
+    import email, email.policy
+    messages = [raw]
+    if raw.startswith(b"From ") or b"\nFrom " in raw[:limit]:
+        messages = [m for m in re.split(rb"(?m)^From .*\r?\n", raw) if m.strip()]
+    parts = []
+    for one in messages[:500]:
+        msg = email.message_from_bytes(one, policy=email.policy.default)
+        for h in ("From", "To", "Cc", "Reply-To", "Subject"):
+            if msg.get(h): parts.append("%s: %s" % (h, msg.get(h)))
+        for part in msg.walk():
+            if part.is_multipart(): continue
+            payload = part.get_payload(decode=True) or b""
+            name = part.get_filename()
+            if name or part.get_content_maintype() not in ("text",):
+                text, _ = extract(name or "attachment", payload[:limit], depth + 1, tools, limit, budget)
+                if text: parts.append(text)
+            else:
+                parts.append(decode_text(payload[:limit]))
+    return "\n".join(parts)
+
+def archive_text(raw, name, depth, tools, limit, budget):
+    import tarfile, gzip, bz2, lzma
+    parts = []
+    def member(mname, data):
+        if budget[0] <= 0: return
+        budget[0] -= len(data)
+        text, _ = extract(mname, data, depth + 1, tools, limit, budget)
+        if text: parts.append(text)
+    if raw.startswith(b"PK\x03\x04"):
+        with zipfile.ZipFile(io.BytesIO(raw)) as z:
+            for info in z.infolist()[:2000]:
+                if info.is_dir() or info.flag_bits & 0x1: continue  # encrypted member: cannot be read
+                with z.open(info) as f: member(info.filename, f.read(limit))
+        return "\n".join(parts)
+    try:
+        with tarfile.open(fileobj=io.BytesIO(raw), mode="r:*") as t:
+            for info in t.getmembers()[:2000]:
+                if not info.isfile(): continue
+                f = t.extractfile(info)
+                if f: member(info.name, f.read(limit))
+        return "\n".join(parts)
+    except tarfile.TarError:
+        pass
+    for opener in (gzip.GzipFile, bz2.BZ2File, lzma.LZMAFile):
+        try:
+            with opener(fileobj=io.BytesIO(raw)) as f: data = f.read(limit)
+        except Exception:
+            continue
+        inner = re.sub(r"\.(gz|bz2|xz|tgz|tbz2|txz)$", "", name, flags=re.I) or "inner"
+        member(inner, data)
+        return "\n".join(parts)
+    return None
+
+def extract(name, raw, depth, tools, limit, budget):
+    """Text of one file given its name and bytes. Returns (text, None) or (None, reason)."""
+    kind = kind_from_name(name) or kind_from_bytes(raw[:4096])
+    if kind in ("office", "archive") or kind is None:
+        sniffed = kind_from_bytes(raw[:4096])
+        if sniffed in ("zip", "pdf", "legacy office", "archive"): kind = sniffed
+    try:
+        if kind in ("code", "document"):
+            return decode_text(raw[:limit]), None
+        if kind in ("office", "zip"):
+            with zipfile.ZipFile(io.BytesIO(raw)) as z:
+                names = z.namelist()
+                if any(n.startswith(("word/", "xl/", "ppt/")) or n == "content.xml" for n in names):
+                    return office_text(z, limit), None
+            if depth >= 3: return None, "nested too deep"
+            return archive_text(raw, name, depth, tools, limit, budget), None
+        if kind == "archive":
+            if depth >= 3: return None, "nested too deep"
+            text = archive_text(raw, name, depth, tools, limit, budget)
+            return (text, None) if text is not None else (None, "unreadable archive")
+        if kind == "email":
+            return email_text(raw, depth, tools, limit, budget), None
+        if kind == "pdf":
+            return pdf_text(raw), None
+        if kind == "legacy office":
+            return printable_strings(raw[:limit]), None
+        if kind == "image":
+            if tools.get("tesseract"):
+                out = subprocess.run([tools["tesseract"], "stdin", "-", "--psm", "3"], input=raw, capture_output=True, timeout=60)
+                return out.stdout[:limit].decode("utf-8", "replace"), None
+            return None, "OCR not enabled"
+        text = printable_strings(raw[:limit], 8)
+        return (text, None) if len(text) >= 32 else (None, "no readable text")
+    except Exception:
+        return None, "unreadable"
+
+def read_text(path, kind, limit, tools, max_bytes=None):
     """Returns text, or None with a reason when the file cannot be inspected."""
     if kind in ("code", "document"):
         with open(path, "rb") as f:
             raw = f.read(limit)
-        if b"\0" in raw[:4096]:
-            return None, "binary"
-        return raw.decode("utf-8", "replace"), None
-    if kind == "office":
-        parts = []
-        with zipfile.ZipFile(path) as z:
-            for info in z.infolist():
-                n = info.filename
-                if n.endswith(".xml") and (n.startswith(("word/", "xl/sharedStrings", "xl/worksheets/", "ppt/slides/")) or n == "content.xml"):
-                    if info.file_size > limit: continue
-                    parts.append(re.sub(r"<[^>]+>", " ", z.read(info).decode("utf-8", "replace")))
-        return " ".join(parts), None
-    if kind == "pdf":
-        if not tools.get("pdftotext"): return None, "pdf reader not installed"
+        return decode_text(raw), None
+    if kind == "pdf" and tools.get("pdftotext"):
         out = subprocess.run([tools["pdftotext"], "-q", "-l", "50", str(path), "-"], capture_output=True, timeout=60)
-        return out.stdout[:limit].decode("utf-8", "replace"), None
+        text = out.stdout[:limit].decode("utf-8", "replace")
+        if text.strip(): return text, None
     if kind == "image":
-        if not tools.get("tesseract"): return None, "OCR not enabled"
-        out = subprocess.run([tools["tesseract"], str(path), "-", "--psm", "3"], capture_output=True, timeout=60)
-        return out.stdout[:limit].decode("utf-8", "replace"), None
-    return None, "unsupported"
+        if tools.get("tesseract"):
+            out = subprocess.run([tools["tesseract"], str(path), "-", "--psm", "3"], capture_output=True, timeout=60)
+            return out.stdout[:limit].decode("utf-8", "replace"), None
+        # Without OCR only the text stored in the image (EXIF, PNG text chunks, XMP) can be read.
+        with open(path, "rb") as f:
+            meta = printable_strings(f.read(limit), 8)
+        found = detect(meta)
+        return (meta, None) if found else (None, "OCR not enabled")
+    with open(path, "rb") as f:
+        raw = f.read(max_bytes or limit)
+    return extract(path.name, raw, 0, tools, limit, [limit * 4])
 
 # ---------- live reporting (presentations) ----------
 class Live:
@@ -328,7 +577,7 @@ def scan(cfg, salt=b"", live=None):
     if opts.get("ocr"): tools["tesseract"] = shutil.which("tesseract")
 
     stats = {"files_seen": 0, "inspected": 0, "with_findings": 0, "skipped_large": 0, "unreadable": 0,
-             "not_inspected": {}, "by_kind": {}, "password_protected": 0, "duplicates": 0, "by_environment": {}}
+             "not_inspected": {}, "by_kind": {}, "password_protected": 0, "duplicates": 0, "by_environment": {}, "clean": 0}
     totals, findings, confidence = {}, [], {}
     # Headline totals count production files only, each distinct file once. Test, backup and
     # archive locations are reported beside them in other_totals.
@@ -349,7 +598,6 @@ def scan(cfg, salt=b"", live=None):
                 path = pathlib.Path(dirpath, name)
                 if path.is_symlink() or any(fnmatch.fnmatch(str(path), p) for p in excludes): continue
                 kind = kind_of(path)
-                if not kind: continue
                 label = ("folder-%d/" % (root_label + 1)) + str(path.relative_to(base)).replace("\\", "/")
                 def tell(status, categories=None, **more):
                     if live: live.add(dict(type="file", file=label, kind=kind, status=status, categories=categories or {}, **more), stats, totals)
@@ -368,7 +616,7 @@ def scan(cfg, salt=b"", live=None):
                         stats["not_inspected"]["password-protected"] = stats["not_inspected"].get("password-protected", 0) + 1
                         tell("not inspected", reason="password-protected")
                         continue
-                    text, reason = read_text(path, kind, read_limit, tools)
+                    text, reason = read_text(path, kind, read_limit, tools, max_bytes)
                 except Exception:
                     stats["unreadable"] += 1
                     tell("not inspected", reason="unreadable")
@@ -382,6 +630,7 @@ def scan(cfg, salt=b"", live=None):
                 found = detect(text, tiers, values)
                 del text
                 if not found:
+                    stats["clean"] += 1
                     tell("clean")
                     continue
                 with open(path, "rb") as f:

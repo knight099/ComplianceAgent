@@ -1,0 +1,7 @@
+# Secret scan settings: the default rules, plus one allowlisted folder.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "demo_folder holds made-up keys and tokens for the live laptop scan demo (scripts/demo/make-demo-folder.py)"
+paths = ['''^demo_folder/''']

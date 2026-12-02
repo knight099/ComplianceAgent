@@ -1,0 +1,47 @@
+{
+  "exported": "2026-11-29",
+  "refunds": [
+    {
+      "customer_id": "C-54858",
+      "name": "Aarav Sharma",
+      "card_number": "5555 5480 3378 8049",
+      "expiry": "10/31",
+      "email": "aarav.s31@gmail.com"
+    },
+    {
+      "customer_id": "C-61774",
+      "name": "Priya Menon",
+      "card_number": "5134 8013 2861 7195",
+      "expiry": "01/28",
+      "email": "priya.m24@gmail.com"
+    },
+    {
+      "customer_id": "C-74232",
+      "name": "Rohan Sharma",
+      "card_number": "5578 2772 8624 1364",
+      "expiry": "10/27",
+      "email": "rohan.s10@gmail.com"
+    },
+    {
+      "customer_id": "C-47270",
+      "name": "Ananya Menon",
+      "card_number": "4154 5087 6434 2174",
+      "expiry": "01/28",
+      "email": "ananya.m67@gmail.com"
+    },
+    {
+      "customer_id": "C-32637",
+      "name": "Vikram Sharma",
+      "card_number": "5169 1284 8902 3049",
+      "expiry": "02/29",
+      "email": "vikram.s32@gmail.com"
+    },
+    {
+      "customer_id": "C-71288",
+      "name": "Meera Menon",
+      "card_number": "4884 7837 5899 3103",
+      "expiry": "10/30",
+      "email": "meera.m92@gmail.com"
+    }
+  ]
+}

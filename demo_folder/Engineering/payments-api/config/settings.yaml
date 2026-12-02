@@ -1,0 +1,7 @@
+service: payments-api
+port: 8443
+notifications:
+  slack_token: "xoxb-nsf-eowzztedgrbjrdowxjkp"
+fraud_api:
+  url: https://fraud.vendor.example/v2
+  api_key: "fk_live_99031004c7bec7e5ae7b5ea217192652"

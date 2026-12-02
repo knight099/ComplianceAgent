@@ -12,7 +12,7 @@ python3 - "$work/device.json" "$@" <<'PY'
 import json, os, secrets, socket, sys
 out, roots = sys.argv[1], [os.path.abspath(p) for p in sys.argv[2:]]
 cfg = {"device": socket.gethostname().split(".")[0].upper(), "key": secrets.token_hex(32),
-       "content_scan": {"roots": roots, "max_file_mb": 20}}
+       "content_scan": {"roots": roots, "max_file_mb": 20, "ocr": True}}
 fd = os.open(out, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
 with os.fdopen(fd, "w") as f: json.dump(cfg, f)
 PY

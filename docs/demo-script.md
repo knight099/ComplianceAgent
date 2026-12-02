@@ -39,6 +39,20 @@ If you rehearsed earlier, click **Start over** on the start page (or **Start a n
 | 6 · Report (4:20) | Point at the **Coverage** line, scroll the report, click **Print or save as PDF** | “First line: how much was actually scanned, out of everything we know exists. A laptop that never reported counts as not checked, never as clean. Then each rule, the evidence, what was fixed and who approved it. Audit preparation becomes one click.” |
 | | Scroll to **Framework coverage** and **Signature and evidence** | “Each check maps to SOC 2, ISO 27001, PCI DSS, the DPDP Act and the DPDP Rules 2025, with a status from this audit. The report is signed, and this fingerprint changes if anything in it changes.” |
 
+## Live laptop scan with the demo folder
+
+`demo_folder/` holds 35 files belonging to the fictional Northstar Finance: Word, Excel, PowerPoint, legacy `.doc` and `.xls`, OpenDocument, PDF, email with an attachment, `.zip` and `.tar.gz` archives, a gzipped backup, CSV, TSV, JSON, HTML, RTF, a log, a vCard, `.env`, YAML, Python, SQL, an SSH key with no extension, images and an unknown binary. Every name, number, key and token is made up. Rebuild the folder with `python3 scripts/demo/make-demo-folder.py`.
+
+Open **Live laptop scan**, press **Choose a folder to scan…** and pick `demo_folder`, or run `scripts/demo/laptop-scan.sh demo_folder`. The agent reads every file type, including files inside archives and email attachments. Expect these results:
+
+| Result | Files |
+| --- | --- |
+| Personal data or secrets | 27 files: Aadhaar, PAN, GSTIN, IFSC, IBAN, card numbers, phone numbers, emails, dates of birth, addresses, AWS, GitHub and Slack keys, passwords in code and a private key |
+| Duplicate | `Downloads/employee_master (1).xlsx`, a second copy of the employee master. It is counted only once |
+| Backup | `Backups/employee_master_2025.csv.gz`. It is reported, but left out of the headline totals |
+| Clean | 4 files: the roadmap, the offsite agenda, the security policy and the logo |
+| Not inspected | `Misc/offsite_venue.jpg` (needs OCR: install `tesseract`) and `Misc/telemetry_cache.bin` (no readable text). They are never counted as clean |
+
 ## Questions people often ask
 
 - **Does the AI change anything on its own?** No. The AI only builds the checklist. Changes need a request and a second person’s approval.
