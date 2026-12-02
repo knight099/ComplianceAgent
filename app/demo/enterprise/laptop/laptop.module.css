@@ -118,3 +118,29 @@
 .access li small { white-space: nowrap; }
 .scroll td.path { min-width: 220px; word-break: normal; overflow-wrap: anywhere; }
 .scroll td:nth-child(2), .scroll td:nth-child(3) { white-space: nowrap; }
+
+/* Live audit flow */
+.flow { max-width: none; }
+.pathForm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: -4px 0 16px; font-size: .875rem; color: var(--muted); }
+.pathForm input { flex: 1 1 320px; min-width: 0; font-family: ui-monospace, monospace; }
+.findingHead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.findingHead .path { font-weight: 600; }
+.sev, .status { font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding: 1px 8px; border-radius: 99px; border: 1px solid currentColor; }
+.sev[data-sev="critical"] { color: var(--critical, #ff6b6b); }
+.sev[data-sev="high"] { color: var(--warning, #f0b429); }
+.status { text-transform: none; letter-spacing: 0; font-weight: 600; color: var(--muted); }
+.status[data-status="open"], .status[data-status="failed"] { color: var(--critical, #ff6b6b); }
+.status[data-status="requested"], .status[data-status="executed"] { color: var(--warning, #f0b429); }
+.status[data-status="approved"] { color: var(--text); }
+.status[data-status="verified"], .status[data-status="accepted"] { color: var(--passing); }
+.breaches > li[data-verdict="done"] { border-left-color: var(--passing); opacity: .85; }
+.trail { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: .8125rem; color: var(--muted); }
+.inline { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.inline input { min-width: min(100%, 280px); }
+.breaches .actions { margin-top: 8px; }
+.flow .scroll table { width: 100%; min-width: 720px; }
+.flow .scroll td, .flow .scroll th { padding: 8px 10px; vertical-align: top; }
+.flow .scroll td:first-child { min-width: 200px; }
+.flow .scroll td:nth-child(2) { min-width: 260px; }
+.flow .scroll th { white-space: nowrap; }
+.flow .scroll td { white-space: normal; }

@@ -1,9 +1,8 @@
-import { notFound } from "next/navigation";
-import LiveLaptop from "./live-laptop";
+import { notFound, redirect } from "next/navigation";
+import { demoLink } from "../screens";
 
-export const metadata = { title: "Live laptop scan" };
-
+// The live laptop scan is now step 3 of the audit.
 export default function LaptopPage() {
   if (process.env.COMPLYOS_MOCK_DEMO !== "1") notFound();
-  return <LiveLaptop />;
+  redirect(demoLink("audit"));
 }

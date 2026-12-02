@@ -1,13 +1,10 @@
-// Presentation only: the demo server runs on the presenter's own laptop, so "Choose a folder"
-// opens the operating system's folder picker and starts the real endpoint agent on that folder.
-import { execFile, spawn } from "node:child_process";
-import { randomBytes } from "node:crypto";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { hostname, tmpdir } from "node:os";
-import { basename, join } from "node:path";
+// Presentation only: the demo server runs on the presenter's own laptop. "Choose a folder" opens the
+// operating system's folder picker; a typed path works too. Either starts the real endpoint agent.
+import { execFile } from "node:child_process";
+import { basename } from "node:path";
+import { agentProblem, checkFolder, defaultFolder, live, running, startScan } from "../../../../../lib/demo-scan-runner.mjs";
 
 export const dynamic = "force-dynamic";
-const running = (globalThis.__laptopScan ??= { child: null });
 
 function pick() {
   const [cmd, args] =
@@ -20,39 +17,40 @@ function pick() {
   );
 }
 
-export async function POST(req) {
-  if (process.env.COMPLYOS_MOCK_DEMO !== "1") return new Response(null, { status: 404 });
-  const url = new URL(req.url);
+const local = (req) => {
   const host = req.headers.get("host") ?? "";
   // Only from this computer, and only from this site's own page.
-  if (!/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host) || req.headers.get("origin") !== "http://" + host)
-    return new Response(null, { status: 403 });
+  return /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host) && req.headers.get("origin") === "http://" + host;
+};
+
+export async function GET() {
+  if (process.env.COMPLYOS_MOCK_DEMO !== "1") return new Response(null, { status: 404 });
+  return Response.json({ running: Boolean(running.child), root: live().root, suggested: defaultFolder() }, { headers: { "Cache-Control": "no-store" } });
+}
+
+export async function POST(req) {
+  if (process.env.COMPLYOS_MOCK_DEMO !== "1") return new Response(null, { status: 404 });
+  if (!local(req)) return new Response(null, { status: 403 });
   if (running.child) return Response.json({ error: "A scan is already running." }, { status: 409 });
-
-  const folder = await pick();
-  if (!folder) return Response.json({ cancelled: true });
-
-  const dir = mkdtempSync(join(tmpdir(), "complyos-scan-"));
-  const config = join(dir, "device.json");
-  writeFileSync(config, JSON.stringify({
-    device: hostname().split(".")[0].toUpperCase(),
-    key: randomBytes(32).toString("hex"),
-    content_scan: { roots: [folder], max_file_mb: 20, ocr: true },
-  }), { mode: 0o600 });
-  const child = spawn("python3", ["collectors/content_scan.py", config, join(dir, "report.bundle"),
-    "--live", `http://${host}/api/demo/laptop`, "--pace", process.env.PACE ?? "0.3"],
-    { cwd: process.cwd(), stdio: "ignore" });
-  running.child = child;
-  const finish = () => { running.child = null; rmSync(dir, { recursive: true, force: true }); };
-  child.on("exit", finish);
-  child.on("error", finish);
+  if (agentProblem()) return Response.json({ error: agentProblem() }, { status: 503 });
+  const body = (req.headers.get("content-type") ?? "").startsWith("application/json") ? await req.json().catch(() => ({})) : {};
+  let folder;
+  if (body.folder !== undefined) {
+    folder = checkFolder(body.folder);
+    if (!folder) return Response.json({ error: "That is not a folder on this computer. Give its full path." }, { status: 422 });
+  } else {
+    const picked = await pick();
+    if (!picked) return Response.json({ cancelled: true });
+    folder = checkFolder(picked);
+    if (!folder) return Response.json({ error: "Could not open that folder." }, { status: 422 });
+  }
+  startScan(folder, req.headers.get("host"));
   return Response.json({ folder: basename(folder), started: true });
 }
 
 export async function DELETE(req) {
   if (process.env.COMPLYOS_MOCK_DEMO !== "1") return new Response(null, { status: 404 });
-  const host = req.headers.get("host") ?? "";
-  if (req.headers.get("origin") !== "http://" + host) return new Response(null, { status: 403 });
+  if (!local(req)) return new Response(null, { status: 403 });
   running.child?.kill();
   return Response.json({ ok: true });
 }

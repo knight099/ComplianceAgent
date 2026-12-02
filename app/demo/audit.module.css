@@ -109,3 +109,11 @@
 .more summary { cursor: pointer; font-weight: 600; }
 .pager { display: flex; justify-content: space-between; margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--line); }
 @media print { .noPrint, .stepper { display: none; } }
+.stepper a { overflow-wrap: normal; word-break: normal; }
+@media (max-width: 560px) {
+  .stepper { grid-template-columns: repeat(6, auto); justify-content: start; }
+  .stepper a { font-size: 0; gap: 0; padding: 6px; }
+  .stepper span { font-size: .75rem; }
+  .stepper [data-state=current] { grid-column: 1 / -1; order: -1; }
+  .stepper [data-state=current] a { font-size: .85rem; gap: 8px; padding: 8px 10px; }
+}

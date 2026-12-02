@@ -124,9 +124,9 @@ async function icon(Comp, color, size = 256) {
   s.addText("Live: Sam's laptop, a Sales Manager", { placeholder: "title" });
   const demo = [
     ["Upload the data-handling policy", "A Word document becomes 10 quoted rules"],
-    ["Pick whose laptop it is", "Sam: CRM yes; HR, payroll, finance no"],
+    ["Approve the plan for Sam", "Sam: CRM yes; HR, payroll, finance no"],
     ["Scan the demo folder", "35 files of every type, read live"],
-    ["Switch to Priya in HR", "Same files, different verdict, no new scan"],
+    ["Quarantine, then re-check", "Two approvals, then a second scan proves it"],
   ];
   for (let i = 0; i < 4; i++) {
     const y = 1.35 + i * 0.92;
@@ -142,15 +142,13 @@ async function icon(Comp, color, size = 256) {
     s.addText(stats[i][1], { x: x + 0.2, y: y + 0.95, w: 1.6, h: 0.6, fontSize: 12, color: C.background2, margin: 0, valign: "top", isTextBox: true, objectName: "Stat label " + (i + 1) });
   }
   s.addNotes(
-    "1:30 to 3:30. Switch to the browser: Live laptop scan. " +
-    "1) Upload policy: pick demo_policy / Northstar Data Handling Policy.docx. Say: it's an ordinary Word document; each rule quotes its sentence, so an auditor can trace every finding. " +
-    "2) Whose laptop: Sam Mehta, Sales Manager. Say: Sam can open the CRM, the support desk and the shared drive. Nothing in HR, payroll or finance. " +
-    "3) Choose a folder to scan: demo_folder. Say: it reads Word, Excel, PDFs, old .doc and .xls, emails and attachments, zips, code and images. Only names, types and counts are sent. " +
-    "Point at the counters: 35 files, 27 with personal data or secrets, 26 break the policy, 21 come from systems Sam cannot even open. " +
-    "Open the audit: HR/employee_master.xlsx. No access to the HR share, Aadhaar and PAN only for HR and Payroll, IFSC only for Finance and Payroll, each with the policy line. " +
-    "Point at the .env and the release archive: production keys, never allowed on a laptop. " +
-    "4) Switch the user to Priya Iyer (HR). Say: same laptop, no new scan; the HR files are now allowed. The audit depends on who you are. " +
-    "Switch back to the slides."
+    "1:30 to 3:45. Switch to the browser at /audits and click Start the audit. " +
+    "Step 1: Upload the policy, demo_policy / Northstar Data Handling Policy.docx. Say: an ordinary Word document; 10 rules, each quoting its sentence. " +
+    "Step 2: keep Sam Mehta, Sales Manager, and click Approve the plan. Say: Sam can open the CRM and the support desk, nothing in HR, payroll or finance; a person approves the plan before anything is looked at. " +
+    "Step 3: click Scan this folder. Say: it reads Word, Excel, PDFs, old .doc and .xls, emails, zips, code and images; only names, types and counts leave the laptop. Point at the counters: 35 files, 27 with personal data or secrets, 26 break the policy, 21 from systems Sam cannot open. Click See the findings. " +
+    "Step 4: point at the employee master backup: no access to the HR share, Aadhaar and PAN only for HR and Payroll, a backup copy, each with the policy line. Click Fix them. " +
+    "Step 5: on the first file, Request quarantine as Alex, Approve as Priya, Quarantine the file. Say: two people, every time; the file is gone from the folder. Then Request quarantine for all critical, Approve all, Carry out, and Re-check the folder. Say: we don't trust the change, we check it. " +
+    "Step 6: scroll the report: checks, failing files, who asked, who approved, the fingerprint. Switch back to the slides."
   );
 
   // 5 · Privacy
