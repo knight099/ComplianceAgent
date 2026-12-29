@@ -5,6 +5,7 @@
 // DB_PASSWORD may be a reference to your own secret store (aws-sm:…, azure-kv:…, vault:…, gcp-sm:…, file:…).
 // Optional leaver check (MySQL and SQL Server): HR_INPUT (an HR export path, or zoho-people|workday|darwinbox
 // with HR_SCOPE) and MAPPING_FILE (employee ID to database account, JSON).
+// Optional activity check (PostgreSQL): ACTIVITY=on reports bulk reads per login from pg_stat_statements.
 import { spawn } from "node:child_process";
 import { resolveEnvSecrets } from "../lib/secrets.mjs";
 
@@ -23,8 +24,11 @@ const minutes = Math.max(15, Number(env.INTERVAL_MINUTES || 360));
 function jobs() {
   if (engine === "postgres") {
     const ssl = plain ? "sslmode=disable" : tls ? "sslmode=no-verify" : "sslmode=verify-full";
-    return [["relay/classify-postgres.mjs", [env.SOURCE, "--schemas", env.DB_SCHEMAS || "public", "--upload"],
-      { SOURCE_DATABASE_URL: `postgres://${auth}@${env.DB_HOST}:${port}/${encodeURIComponent(env.DB_NAME)}?${ssl}` }]];
+    const url = { SOURCE_DATABASE_URL: `postgres://${auth}@${env.DB_HOST}:${port}/${encodeURIComponent(env.DB_NAME)}?${ssl}` };
+    const list = [["relay/classify-postgres.mjs", [env.SOURCE, "--schemas", env.DB_SCHEMAS || "public", "--upload"], url]];
+    if (env.ACTIVITY === "on")
+      list.push(["relay/postgres-reads.mjs", [env.SOURCE, "--schemas", env.DB_SCHEMAS || "public", "--state", env.STATE_DIR ? env.STATE_DIR + "/reads-state.json" : "reads-state.json", "--upload"], url]);
+    return list;
   }
   const url = `${engine}://${auth}@${env.DB_HOST}:${port}/${encodeURIComponent(env.DB_NAME)}`;
   const vars = engine === "mysql"

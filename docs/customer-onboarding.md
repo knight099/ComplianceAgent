@@ -30,6 +30,8 @@ The page opens with a checklist. For each system it shows what ComplyOS reads, t
 
 Teams can own their part: an administrator creates teams (IT, HR, Engineering) in My teams, and each team's managers connect their own systems.
 
+**Optional, the same day: data leaving the company.** On the Entra ID, Microsoft 365 and PostgreSQL connections, set **Activity checks** to On and add the extra read-only permission each one lists. Findings appear under **Operations → Data leaving**: sign-ins from personal devices, downloads of confidential files, mass downloads, downloads by people who have left, and bulk reads of sensitive tables. Tell employees first (see below).
+
 ## Day 2: first audit
 
 1. Audit → upload their policies (exit procedure, data protection policy). ComplyOS proposes the checks; a person approves the plan.

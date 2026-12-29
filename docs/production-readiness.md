@@ -45,7 +45,7 @@ Revised 29 December 2026. What exists today is in [status.md](status.md); the or
 | 2.10 | Hosted stack per customer | ✅ One script per customer, with its own database and encryption key |
 | 2.11 | Relay image customers can pull | ⬜ The relay package builds its image on the customer's server today |
 | 2.12 | Self-service sign-up and billing | ⬜ Customers are created by us with a script |
-| 2.13 | Detect confidential data leaving: sign-ins from unmanaged devices, downloads of confidential files, bulk reads of sensitive tables, USB policy, unmanaged devices | ⬜ Next to build |
+| 2.13 | Detect confidential data leaving | ✅ Sign-ins from unmanaged devices and the Conditional Access gap (Entra ID), confidential, mass and leaver downloads (Microsoft 365), bulk reads of sensitive tables (PostgreSQL); tested against simulated APIs and a real PostgreSQL. ⬜ Laptop USB policy, Okta sign-ins, MySQL and SQL Server reads |
 
 ### Stage 3 · Enterprise
 

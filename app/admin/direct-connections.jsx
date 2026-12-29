@@ -50,7 +50,7 @@ function RelayDownload({ provider, values, busy, setBusy, setError, setNotice })
     setBusy(true); setError(""); setNotice("");
     try {
       const res = await fetch("/api/v1/agents/relay", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ engine: provider, name: values.name, host: values.host, port: values.port, database: values.database, user: values.user, tls: values.tls }) });
+        body: JSON.stringify({ engine: provider, name: values.name, host: values.host, port: values.port, database: values.database, user: values.user, tls: values.tls, activity: values.activity }) });
       if (!res.ok) throw Error((await res.json().catch(() => ({}))).error || "Could not build the relay");
       const url = URL.createObjectURL(await res.blob());
       const a = document.createElement("a");
@@ -108,6 +108,13 @@ function Connect({ data, busy, run, setBusy, setError, setNotice }) {
           {c.steps && <><p><strong>Create the credential</strong></p><ol>{c.steps.map((s, i) => <li key={i}>{s}</li>)}</ol></>}
           {c.login && <><p><strong>Create a read-only login</strong> (your database administrator runs this):</p><pre style={{ whiteSpace: "pre-wrap" }}><code>{c.login}</code></pre></>}
           {c.note && <p><small>{c.note}</small></p>}
+          {c.activity && (
+            <details>
+              <summary><strong>Optional: {c.activity.label.toLowerCase()}</strong> (set Activity checks to On below)</summary>
+              <ol>{c.activity.steps.map((s, i) => <li key={i}>{s}</li>)}</ol>
+              <p><small>Results appear under Data leaving. Counts per person, device, file or table only; contents are never read.</small></p>
+            </details>
+          )}
           {(c.kind !== "database" || via === "direct") ? (
             <>
               <form onSubmit={(e) => {

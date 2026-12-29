@@ -19,6 +19,7 @@ import {
   Bell,
   CircleUserRound,
   Laptop,
+  ShieldOff,
 } from "lucide-react";
 import { demoLink, demoSteps, presentationBase } from "../demo/enterprise/screens";
 import styles from "./workspace.module.css";
@@ -38,6 +39,7 @@ const labels = {
   integrations: "Integrations",
   fleet: "Agent fleet",
   evidence: "Evidence",
+  activity: "Data leaving",
   reports: "Reports",
   copilot: "AI Copilot",
   settings: "Settings",
@@ -56,6 +58,7 @@ const groups = [
     ["remediation", Workflow, "/operations/remediation"],
     ["graph", Network, "/operations/graph"],
     ["evidence", Archive, "/operations/evidence"],
+    ["activity", ShieldOff, "/operations/activity"],
   ]],
   ["Monitoring", [
     ["alerts", Bell, "/operations/alerts"],

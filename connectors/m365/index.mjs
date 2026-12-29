@@ -181,13 +181,13 @@ export async function classifyLibraries({ token, tenant, filesPerLibrary = 50, m
   let complete = true;
   try {
     for await (const site of pages("/v1.0/sites/getAllSites?$select=id,displayName,webUrl&$top=200"))
-      for await (const d of pages(`/v1.0/sites/${encodeURIComponent(site.id)}/drives?$select=id,name`))
-        drives.push({ id: d.id, location: (site.displayName ?? "site") + " / " + d.name });
+      for await (const d of pages(`/v1.0/sites/${encodeURIComponent(site.id)}/drives?$select=id,name,webUrl`))
+        drives.push({ id: d.id, location: (site.displayName ?? "site") + " / " + d.name, url: typeof d.webUrl === "string" ? d.webUrl : undefined });
     if (includeOneDrive)
       for await (const u of pages("/v1.0/users?$select=id&$top=999")) {
         try {
-          const d = await get(new URL(`${graph}/v1.0/users/${encodeURIComponent(u.id)}/drive?$select=id`));
-          drives.push({ id: d.id, location: "OneDrive " + u.id.slice(0, 8) });
+          const d = await get(new URL(`${graph}/v1.0/users/${encodeURIComponent(u.id)}/drive?$select=id,webUrl`));
+          drives.push({ id: d.id, location: "OneDrive " + u.id.slice(0, 8), url: typeof d.webUrl === "string" ? d.webUrl : undefined });
         } catch {}
       }
   } catch (e) {
@@ -218,7 +218,8 @@ export async function classifyLibraries({ token, tenant, filesPerLibrary = 50, m
     const map = { email: "email", phone: "phone", aadhaar: "aadhaar", pan: "pan", ssn: "ssn", card: "card", iban: "bank account", "account number": "bank account",
       "private key": "secret", "aws key": "secret", token: "secret", "secret value": "secret", "connection secret": "secret", "bearer token": "secret" };
     const categories = [...new Set(Object.keys(counts).map((c) => map[c]).filter(Boolean))];
-    entries.push({ kind: "library", location: drive.location, files, inspected, level: levelFor(categories), categories,
+    // The library's web address lets file activity (downloads) be matched to it later.
+    entries.push({ kind: "library", location: drive.location, ...(drive.url ? { url: drive.url } : {}), files, inspected, level: levelFor(categories), categories,
       filesWith: Object.fromEntries(Object.entries(counts).filter(([c]) => map[c]).map(([c, n]) => [map[c], n])) });
   }
   return { format: classificationFormat, system: "m365", source: "m365:" + tenant, observedAt: new Date().toISOString(),

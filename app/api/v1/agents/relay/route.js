@@ -1,4 +1,4 @@
-// POST {engine, name, host, port, database, user, tls} -> complyos-relay.tar.gz for a system inside
+// POST {engine, name, host, port, database, user, tls, activity} -> complyos-relay.tar.gz for a system inside
 // the customer's network. Creates a relay credential bound to that one system (admins only).
 import { requireOperator } from "../../../../../lib/auth.mjs";
 import { readJson } from "../../../../../lib/read-json.mjs";
@@ -23,7 +23,7 @@ export async function POST(req) {
     const conn = await connectSystem(operator, { system: v.engine, value: String(v.name ?? "").trim() });
     const server = (process.env.PUBLIC_URL || new URL(req.url).origin).replace(/\/$/, "");
     const tgz = await relayPackage({ server, token: conn.relayToken, engine: v.engine, source: conn.source,
-      host: v.host.trim(), port: v.port ? String(v.port) : "", database: v.database.trim(), user: v.user.trim(), tls: v.tls === "any" ? "any" : "verify" });
+      host: v.host.trim(), port: v.port ? String(v.port) : "", database: v.database.trim(), user: v.user.trim(), tls: v.tls === "any" ? "any" : "verify", activity: v.activity === "on" ? "on" : "off" });
     return new Response(tgz, { headers: {
       "Content-Type": "application/gzip", "Content-Disposition": `attachment; filename="complyos-relay-${conn.source.replace(/[^A-Za-z0-9_.-]/g, "-")}.tar.gz"`,
       "Cache-Control": "no-store",

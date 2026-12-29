@@ -645,6 +645,27 @@ ENTRA_TENANT=contoso.onmicrosoft.com ENTRA_TENANT_ID=<tenant GUID> ENTRA_ACCESS_
 
 It needs the Graph application permission `Application.Read.All` (and `Directory.Read.All` to read consent grants on some tenants). Microsoft's own apps are left out. An app is **high risk** when it can use mail, files, sites, chat or the directory, holds application permissions (which act without any signed-in user), or comes from an unverified third party with data access. Consent by individual users is shown as a count, never who. Results appear under Operations → Apps with access, in the team view of the team that owns the Entra tenant, and in the signed audit report. If consent grants cannot be read, the inventory is marked incomplete instead of showing no consents.
 
+## Data leaving the company: sign-ins, downloads and bulk reads
+
+**Operations → Data leaving** shows confidential data that may be leaving the company's control. Turn each check on per connection in **Settings → Connections** by setting **Activity checks** to On. ComplyOS reads activity logs only and keeps counts per person, device, file and table: never file contents, message contents or row values.
+
+| Check | Connection | Extra read-only permission | Finding |
+| --- | --- | --- | --- |
+| Sign-ins from devices the company does not manage | Microsoft Entra ID | Graph `AuditLog.Read.All`, `Policy.Read.All` (sign-in logs need Entra ID P1 or P2) | Each person and personal or unknown device used to open Microsoft 365 or other company apps in the last 24 hours. High if HR lists the person as having left. |
+| No device policy | Microsoft Entra ID | as above | No enabled Conditional Access policy for all users and Office 365 requires a compliant or joined device. |
+| Confidential downloads | Microsoft 365 | Office 365 Management APIs `ActivityFeed.Read`, Graph `User.Read.All` | Files downloaded or synced from a library the data map marks as personal, financial or restricted. High when the device is not managed. |
+| Mass downloads | Microsoft 365 | as above | One person downloading `ACTIVITY_MASS_DOWNLOADS` files or more in a day (default 100). |
+| Downloads by leavers | Microsoft 365 | as above | Any download by an account HR lists as having left. |
+| Bulk reads | PostgreSQL (direct or relay) | `pg_stat_statements` extension and `GRANT pg_read_all_stats` | A login reading `ACTIVITY_BULK_ROWS` rows or more (default 10,000) from a sensitive table between two checks. Logins listed under **Service logins** (your applications) are not flagged, and nor is ComplyOS's own login. |
+
+How the pieces fit together:
+
+- **Which files and tables are confidential** comes from the data map (Microsoft 365 and database classification). Turn classification on first, otherwise downloads and reads cannot be matched.
+- **Who has left** comes from the HR connection, matched by the employee ID in Entra ID.
+- **The first bulk-read check** only records the totals. Counting starts from the second check, so reads before ComplyOS started watching are not reported. A reset of the database statistics is handled.
+- **Relays**: set `ACTIVITY=on` in `relay.env` (or tick the option before downloading the relay). The relay keeps its totals in the `state` volume.
+- **What it does not cover yet**: copies to USB drives on laptops (use your endpoint DLP or EDR), Okta sign-ins, and MySQL or SQL Server reads.
+
 ## Find and fix public Microsoft 365 files
 
 The sharing review finds SharePoint (and optionally OneDrive) files shared through an **Anyone with the link** link. For those files only, it reads the content on the relay and checks for personal data. Only categories and counts are sent to ComplyOS: file contents and matched values stay on the relay.
