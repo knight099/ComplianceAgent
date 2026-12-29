@@ -72,5 +72,6 @@ The connection row says why, in plain words, and retries within the hour:
 | "the client secret is wrong or expired" | Microsoft client secret expired (they last up to 24 months): create a new one and reconnect |
 | "Zoho did not accept the code" | The generated code is valid for 10 minutes: generate a new one |
 | "points to a private address. For a system inside your network, use a relay." | The database is internal: download the relay |
+| `docker compose up` cannot pull the relay image | The relay host needs outbound HTTPS to `ghcr.io`. Or the operator leaves `COMPLYOS_RELAY_IMAGE` empty, and the package then builds the image on the host (needs the npm registry instead). |
 | "Incomplete collection: … HTTP 403" | The credential lacks a permission: check the steps on the page |
 | A laptop never appears | The installer was not run as SYSTEM/root, or the deployment was stopped or used up |

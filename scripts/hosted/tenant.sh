@@ -62,6 +62,7 @@ case "$cmd" in
       echo "TENANT=$t"
       echo "PUBLIC_URL=https://$t.$domain"
       echo "COMPLYOS_IMAGE=$image"
+      echo "COMPLYOS_RELAY_IMAGE=${COMPLYOS_RELAY_IMAGE:-}"
     } > "$root/tenants/$t/.env"
     tc "$t" up -d --no-build --wait --wait-timeout 240
     password=$(tc "$t" run --rm -T migrate node scripts/identity.mjs issue operator "$admin" admin | tail -1)

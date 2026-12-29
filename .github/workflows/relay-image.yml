@@ -1,0 +1,68 @@
+name: Relay image
+# Builds the relay image customers pull (ghcr.io/<owner>/complyos-relay), checks it end to end
+# against a real PostgreSQL, and publishes it from main for amd64 and arm64.
+on:
+  pull_request:
+    branches: [main]
+    paths: ['relay/**', 'connectors/**', 'lib/**', 'packages/**', 'collectors/content_scan.py', 'package.json', '.github/workflows/relay-image.yml']
+  push:
+    branches: [main]
+    paths: ['relay/**', 'connectors/**', 'lib/**', 'packages/**', 'collectors/content_scan.py', 'package.json', '.github/workflows/relay-image.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    name: Build, check and publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: write
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: disposable-ci-password  # gitleaks:allow
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 3s --health-timeout 3s --health-retries 15
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Build for this machine
+        run: docker build -f relay/image/Dockerfile -t complyos-relay:check .
+      - name: Run once against PostgreSQL and a stand-in ComplyOS
+        run: |
+          set -euo pipefail
+          PGPASSWORD=disposable-ci-password psql -h localhost -U postgres -c "CREATE TABLE staff(id int, pan_no text); INSERT INTO staff SELECT g, 'ABCPE' || lpad(g::text,4,'0') || 'F' FROM generate_series(1,50) g;"
+          node -e 'require("http").createServer((q,s)=>{let b="";q.on("data",c=>b+=c);q.on("end",()=>{require("fs").appendFileSync("/tmp/uploads.jsonl",JSON.stringify({path:q.url,auth:q.headers.authorization,body:b})+"\n");s.setHeader("content-type","application/json");s.end(JSON.stringify({id:"stub"}))})}).listen(8099)' &
+          sleep 1
+          docker run --rm --network host -e DB_ENGINE=postgres -e DB_HOST=localhost -e DB_NAME=postgres -e DB_USER=postgres \
+            -e DB_PASSWORD=disposable-ci-password -e DB_TLS=none -e SOURCE=payroll -e CONTROL_URL=http://127.0.0.1:8099 \
+            -e RELAY_TOKEN=ci-relay-token -e RUN_ONCE=1 --read-only --tmpfs /tmp complyos-relay:check
+          node -e '
+            const lines = require("fs").readFileSync("/tmp/uploads.jsonl","utf8").trim().split("\n").map(JSON.parse);
+            const c = lines.find((l) => l.path === "/api/v1/classifications");
+            if (!c) throw Error("no classification upload");
+            if (c.auth !== "Bearer ci-relay-token") throw Error("wrong credential");
+            const r = JSON.parse(c.body);
+            if (r.source !== "payroll" || !r.entries.some((e) => e.location === "public.staff" && e.level !== "none")) throw Error("staff table not classified");
+            if (c.body.includes("ABCPE0001F")) throw Error("a data value left the relay");
+            console.log("relay image OK:", r.entries.length, "tables classified, no values uploaded");'
+      - name: Publish
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/complyos-relay"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx create --use --name multi
+          docker run --privileged --rm tonistiigi/binfmt --install arm64 >/dev/null
+          docker buildx build --platform linux/amd64,linux/arm64 -f relay/image/Dockerfile \
+            --label org.opencontainers.image.source="https://github.com/${GITHUB_REPOSITORY}" \
+            --label org.opencontainers.image.revision="${GITHUB_SHA}" \
+            -t "$image:latest" -t "$image:sha-${GITHUB_SHA::12}" --push .
+          echo "Published $image:latest and $image:sha-${GITHUB_SHA::12}" >> "$GITHUB_STEP_SUMMARY"

@@ -8,7 +8,7 @@ Revised 29 December 2026. What exists today is in [status.md](status.md); the or
 | --- | --- | --- |
 | Sales demo and expo | **Yes** | None. [Demo script](demo-script.md), [demo deck](expo/complyos-demo-5min.pptx) and [expo posters](expo/README.md). |
 | Read-only pilot, one customer | **Yes, with conditions** | Single sign-on configured for the customer (1.4), branch protection on `main` (1.1), and each connector the pilot uses checked on the customer's own systems (1.9). |
-| Paid launch (hosted) | **Close** | Connectors checked on real tenants (1.9), the relay image published (2.11), self-service sign-up and billing (2.12). |
+| Paid launch (hosted) | **Close** | Connectors checked on real tenants (1.9), the relay image made public (2.11), self-service sign-up and billing (2.12). |
 | Enterprise (banks, large finance) | **No** | SOC 2 Type I, external penetration test, data processing agreement (3.1), counsel's review of the DPDP mapping (3.10). |
 
 ## Launch checklist
@@ -43,7 +43,7 @@ Revised 29 December 2026. What exists today is in [status.md](status.md); the or
 | 2.8 | Onboarding from the browser | ✅ Guided connections with setup steps, database connections by host and password, laptop installers for Intune, ManageEngine, Jamf, Kandji and Mosyle, relay download for internal systems ([customer onboarding](customer-onboarding.md)) |
 | 2.9 | Teams own their systems | ✅ |
 | 2.10 | Hosted stack per customer | ✅ One script per customer, with its own database and encryption key |
-| 2.11 | Relay image customers can pull | ⬜ The relay package builds its image on the customer's server today |
+| 2.11 | Relay image customers can pull | ✅ Built, checked against PostgreSQL and published to GitHub Container Registry from `main`; packages pull it when `COMPLYOS_RELAY_IMAGE` is set. The package must be made public once on GitHub (*needs access*) |
 | 2.12 | Self-service sign-up and billing | ⬜ Customers are created by us with a script |
 | 2.13 | Detect confidential data leaving | ✅ Sign-ins from unmanaged devices and the Conditional Access gap (Entra ID), confidential, mass and leaver downloads (Microsoft 365), bulk reads of sensitive tables (PostgreSQL); tested against simulated APIs and a real PostgreSQL. ⬜ Laptop USB policy, Okta sign-ins, MySQL and SQL Server reads |
 

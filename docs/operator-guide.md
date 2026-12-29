@@ -645,6 +645,16 @@ ENTRA_TENANT=contoso.onmicrosoft.com ENTRA_TENANT_ID=<tenant GUID> ENTRA_ACCESS_
 
 It needs the Graph application permission `Application.Read.All` (and `Directory.Read.All` to read consent grants on some tenants). Microsoft's own apps are left out. An app is **high risk** when it can use mail, files, sites, chat or the directory, holds application permissions (which act without any signed-in user), or comes from an unverified third party with data access. Consent by individual users is shown as a count, never who. Results appear under Operations → Apps with access, in the team view of the team that owns the Entra tenant, and in the signed audit report. If consent grants cannot be read, the inventory is marked incomplete instead of showing no consents.
 
+## Publish the relay image
+
+Every push to `main` that changes the relay builds `ghcr.io/<owner>/complyos-relay` (`latest` and `sha-<commit>`, amd64 and arm64) after running it once against a real PostgreSQL (`.github/workflows/relay-image.yml`). The run checks that the relay classifies a table and uploads no data values.
+
+1. After the first run, open the package on GitHub (**Packages → complyos-relay → Package settings**) and set its visibility to **Public**, so customers can pull it without a GitHub login. The image holds no secrets: settings come from each customer's `relay.env`.
+2. On the ComplyOS server set `COMPLYOS_RELAY_IMAGE=ghcr.io/<owner>/complyos-relay:latest`, or pin a `sha-…` tag or digest. For hosted customers, export it before `tenant.sh create`.
+3. Downloaded relay packages then contain only `compose.yaml`, `relay.env` and a README. Customers update with `docker compose pull && docker compose up -d`.
+
+With `COMPLYOS_RELAY_IMAGE` empty, packages carry the code and build the image on the customer's host, as before.
+
 ## Data leaving the company: sign-ins, downloads and bulk reads
 
 **Operations → Data leaving** shows confidential data that may be leaving the company's control. Turn each check on per connection in **Settings → Connections** by setting **Activity checks** to On. ComplyOS reads activity logs only and keeps counts per person, device, file and table: never file contents, message contents or row values.
