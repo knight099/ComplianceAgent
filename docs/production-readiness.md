@@ -1,80 +1,66 @@
-# Production readiness and build plan
+# Production readiness
 
-Revised 30 November 2026. What exists today is in [status.md](status.md). This document says what is missing for each launch stage and in which order to build it.
+Revised 29 December 2026. What exists today is in [status.md](status.md); the order things were built in is in [build-plan.md](build-plan.md) (all items done). This document says what is still missing before each kind of customer, and why.
 
 ## Verdict
 
-| Stage | Ready? | Blocking items |
+| Stage | Ready? | Still needed |
 | --- | --- | --- |
-| Sales demo | **Yes** | None. Use the [demo script](demo-script.md). |
-| Read-only pilot, one customer, PostgreSQL | **Yes, with conditions** | OIDC sign-in configured for the customer, branch protection on `main`, live Entra/Intune qualification. |
-| Paid launch | **No** | Hosted offering, self-service onboarding, real cloud and Microsoft 365 connectors, auditor report. |
-| Enterprise (banks, large finance) | **No** | SOC 2, penetration test, signed evidence vault, SSO/SCIM, high availability. |
-
-## Done in this revision
-
-- `/api/health` endpoint. It returns `200` when the app and database respond and `503` otherwise, with no internal details.
-- Multi-stage Docker image with development dependencies removed. It runs as the unprivileged `node` user and has a container `HEALTHCHECK`.
-- Security headers on every response: `nosniff`, frame denial, no referrer, HSTS and a restricted permissions policy. The `X-Powered-By` header is removed.
-- Compose restarts the app and monitor automatically. Only the app container is health-checked.
-- The CI Compose test now also checks the health endpoint and that the app does not run as root.
-
-**Upgrade note for existing installations.** The app now runs as a non-root user. If the `evidence` volume was created by an earlier version, give it to that user once:
-
-```sh
-docker compose run --rm --user root --entrypoint chown app -R node:node /app/.data
-```
+| Sales demo and expo | **Yes** | None. [Demo script](demo-script.md), [demo deck](expo/complyos-demo-5min.pptx) and [expo posters](expo/README.md). |
+| Read-only pilot, one customer | **Yes, with conditions** | Single sign-on configured for the customer (1.4), branch protection on `main` (1.1), and each connector the pilot uses checked on the customer's own systems (1.9). |
+| Paid launch (hosted) | **Close** | Connectors checked on real tenants (1.9), the relay image published (2.11), self-service sign-up and billing (2.12). |
+| Enterprise (banks, large finance) | **No** | SOC 2 Type I, external penetration test, data processing agreement (3.1), counsel's review of the DPDP mapping (3.10). |
 
 ## Launch checklist
 
-✅ = built and tested. 🟡 = partly built. Items 1.2, 1.3, 1.6, 1.7 and 1.8 were verified in Docker: HTTPS through Caddy, `429` after the limit, request IDs in JSON logs, and a backup-then-restore round trip that brought back the backed-up data. Item 2.1 is available on the **Policies** page and `POST /api/v1/audit-plans`. Measure its accuracy with `node scripts/eval-planner.mjs` (see [AI robustness](#ai-robustness)); the 90% target still needs checking on real customer SOPs.
+✅ built and tested · 🟡 partly built · ⬜ not started. Items marked *needs access* cannot be finished from the code: they need repository admin rights, a customer's systems or an outside party.
 
-Items 1.1, 1.4, 1.5 and 1.9 need repository admin rights or customer systems, so they cannot be completed from the code alone.
+### Stage 1 · Pilot
 
-### Stage 1 · Pilot (target: 2–3 weeks)
-
-| # | Item | Owner | Done when |
-| --- | --- | --- | --- |
-| 1.1 | Protect `main`: require the six CI checks and one review | Repo admin | A failing check blocks merge |
-| 1.2 ✅ | Nightly encrypted PostgreSQL backup and a tested restore | Platform | Restore of last night’s backup brings back assessments and incidents |
-| 1.3 ✅ | HTTPS reverse proxy (Caddy or nginx) in front of the app | Platform | App reachable only on 443; port 3000 is loopback only (already the case) |
-| 1.4 | OIDC by default for any shared installation | Platform | `AUTH_MODE=oidc` in the pilot; shared password only on laptops |
-| 1.5 | Secrets from a secrets manager, with a rotation procedure for relay and executor tokens | Platform | Rotating a relay token takes under 10 minutes, documented |
-| 1.6 ✅ | Structured JSON logs with request IDs and error reporting | Engineering | An error in a route shows up with its request ID |
-| 1.7 ✅ | Rate limits on relay, device and AI routes | Engineering | Bursts get `429`, normal relay schedules are unaffected |
-| 1.8 ✅ | One-page runbook: install, upgrade, backup, restore, rotate, contacts | Engineering | A new engineer upgrades a test install using only the runbook |
-| 1.9 | Qualify Entra and Intune on the pilot customer’s tenant | Engineering + customer IT | Live results match the customer’s own export |
-
-### Stage 2 · Paid launch (target: 2–3 months)
-
-The guided demo promises these. Build them first so the product matches the demo.
-
-| # | Item | Done when |
+| # | Item | Status |
 | --- | --- | --- |
-| 2.1 ✅ | **AI policy-to-checklist agent.** Uses the customer’s model to read SOPs and regulations, proposes checks with line citations, and keeps the existing human approval. The keyword planner stays as the fallback. | On 10 real SOPs, at least 90% of checks cite the correct clause, and a reviewer approves before anything runs |
-| 2.2 🟡 | **AWS IAM connector** (users, roles, groups, S3 bucket policies) feeding access reviews. IAM users, keys, console passwords, groups and policies are built, fixture-tested and shown in Operations and to the investigator. Identity Center (SSO), assumable roles and S3 bucket policies are now covered too. Still to do: live qualification. | A leaver’s AWS role appears as a finding next to the PostgreSQL grant |
-| 2.3 🟡 | **GitHub connector** (org, team and repository access). Built, fixture-tested, uploaded to Operations and read by the investigator. Per-repository access, invitations and the removal action are now covered too. Still to do: qualification on a real organization. | Same as above for GitHub |
-| 2.4 ✅ | **Microsoft 365 connector** (SharePoint and OneDrive sharing links, sensitivity labels) | A public link on a labelled file becomes a finding |
-| 2.5 ✅ | **Entra remediation action** (remove group membership, disable account) through the same two-person flow | A leaver’s Entra access is removed and independently verified |
-| 2.6 ✅ | **Cross-system access graph** linking one person across HR, Entra, AWS, GitHub and PostgreSQL | The fix page lists all of a leaver’s access from real data |
-| 2.7 ✅ | **Auditor PDF report** generated on the server with an evidence hash | Auditor can check the PDF against stored evidence |
-| 2.8 ✅ | **Self-service onboarding**: create organization, invite operators, issue relay tokens, connect sources in the UI | A new customer reaches a first assessment without CLI commands |
-| 2.9 ✅ | **Live workspace uses the demo flow**: policies, plan, audit, findings, fix, report with real APIs | The real app and the demo look and work the same |
-| 2.10 ✅ | **Hosted control plane** per customer, relay stays in the customer network | New customer environment created from a script in under an hour |
+| 1.1 | Protect `main`: require the CI checks and one review | ⬜ *needs access* (repository admin) |
+| 1.2 | Nightly encrypted backup and a tested restore | ✅ Authenticated encryption (AES-256-GCM), restore tested in CI |
+| 1.3 | HTTPS reverse proxy in front of the app | ✅ |
+| 1.4 | Single sign-on for any shared installation | 🟡 OIDC and SAML with SCIM are built; to be configured for the pilot customer (*needs access*) |
+| 1.5 | Secrets in a secrets manager, with a rotation procedure | 🟡 Credentials can live in the customer's own vault (AWS, Azure, HashiCorp, GCP); written rotation procedure for relay and executor tokens still to do; `COMPLYOS_SECRET_KEY` cannot be rotated yet |
+| 1.6 | Structured logs with request IDs; tracing | ✅ JSON logs; OpenTelemetry tracing with personal data scrubbed |
+| 1.7 | Rate limits | ✅ Shared across replicas |
+| 1.8 | Runbook | ✅ [runbook.md](runbook.md) |
+| 1.9 | Check each connector on real systems | ⬜ *needs access*. Every cloud and HR connector is tested against simulated APIs only; MySQL, SQL Server and PostgreSQL were tested on real servers |
 
-### Stage 3 · Enterprise (target: 4–6 months)
+### Stage 2 · Paid launch
 
-| # | Item |
-| --- | --- |
-| 3.1 | SOC 2 Type I, external penetration test, DPA and retention settings |
-| 3.2 ✅ | Signed evidence vault: hash-chained evidence and decisions, signed checkpoints, auditor export and offline verification. Retention periods per evidence type and legal holds, with deletions recorded in the vault. |
-| 3.3 ✅ | SAML single sign-on (signature, audience, validity and replay checks; database-backed sessions) and SCIM 2.0 provisioning with immediate deprovisioning; two-person approval on every removal type. |
-| 3.4 ✅ | Crash-safe remediation: approval expiry, leased execution with an attempt journal, abandoned-attempt detection and idempotent retries, all recorded in the evidence vault. A separate workflow engine (Temporal) is not needed at current scale. |
-| 3.5 ✅ | Go relay (single binary, five platforms) with key-pair enrollment, signed requests with replay protection, revocation, encrypted offline spool and vendor-signed updates; macOS posture collector and launchd installer. |
-| 3.6 ✅ | Data discovery: automatic classification of PostgreSQL tables and SharePoint/OneDrive libraries on the relay (names and sampled values, categories only), with unreviewed sensitive tables flagged. |
-| 3.7 ✅ | Framework mapping: SOC 2, ISO 27001:2022, PCI DSS 4.0 and DPDP built in, with live coverage in the app and audit report; RBI and other frameworks via organization-uploaded mappings (template provided). |
-| 3.8 ✅ | High availability: stateless replicas behind a health-checked load balancer, monitor failover, database-backed device keys, documented RPO/RTO with managed PostgreSQL; Prometheus metrics, Caddy HTTP metrics and 12 alert rules; failover tested in CI with zero failed requests. Distributed tracing not added. |
-| 3.9 ✅ | Native SIEM and ticketing: Splunk HEC and Sentinel (Logs Ingestion API, ARM template) receive the evidence-vault and alert stream. ServiceNow and Jira tickets follow every alert and removal to closure, without duplicates after a crash. Retries back off, and status shows in Settings and metrics. Still to do: qualification on customer instances. |
+| # | Item | Status |
+| --- | --- | --- |
+| 2.1 | AI policy-to-checklist agent with human approval | ✅ (90% accuracy target still to measure on real customer policies) |
+| 2.2 | Leaver checks and two-person removal across systems | ✅ PostgreSQL, MySQL, SQL Server, Snowflake, Entra ID, Okta, Active Directory, AWS, GitHub |
+| 2.3 | HR feeds | ✅ CSV, Zoho People, Workday, Darwinbox |
+| 2.4 | Microsoft 365 sharing, app consents, data classification, protection state | ✅ |
+| 2.5 | Laptops | ✅ Encryption and local admins from the agent, ManageEngine, Jamf; CrowdStrike for coverage. 🟡 The file data scan is not yet in the device-management installers |
+| 2.6 | Access history and a cross-system investigator | ✅ |
+| 2.7 | Signed audit report with coverage first, framework mapping and DPDP Rules 2025 | ✅ |
+| 2.8 | Onboarding from the browser | ✅ Guided connections with setup steps, database connections by host and password, laptop installers for Intune, ManageEngine, Jamf, Kandji and Mosyle, relay download for internal systems ([customer onboarding](customer-onboarding.md)) |
+| 2.9 | Teams own their systems | ✅ |
+| 2.10 | Hosted stack per customer | ✅ One script per customer, with its own database and encryption key |
+| 2.11 | Relay image customers can pull | ⬜ The relay package builds its image on the customer's server today |
+| 2.12 | Self-service sign-up and billing | ⬜ Customers are created by us with a script |
+| 2.13 | Detect confidential data leaving: sign-ins from unmanaged devices, downloads of confidential files, bulk reads of sensitive tables, USB policy, unmanaged devices | ⬜ Next to build |
+
+### Stage 3 · Enterprise
+
+| # | Item | Status |
+| --- | --- | --- |
+| 3.1 | SOC 2 Type I, external penetration test, DPA | ⬜ *needs access* (outside parties) |
+| 3.2 | Signed evidence vault, retention, legal hold | ✅ |
+| 3.3 | SAML, SCIM, two-person approval on every removal | ✅ |
+| 3.4 | Crash-safe remediation | ✅ |
+| 3.5 | Go relay with key-pair enrollment and signed updates | ✅ |
+| 3.6 | Data discovery with confidence tiers, volume estimates and canary tests | ✅ |
+| 3.7 | Framework mapping (SOC 2, ISO 27001, PCI DSS, DPDP Act and Rules) | ✅ |
+| 3.8 | High availability, metrics, load tests | ✅ |
+| 3.9 | SIEM and ticketing (Splunk, Sentinel, ServiceNow, Jira) | ✅ Built; to be checked on customer instances |
+| 3.10 | Legal review of the DPDP mapping and of employee-monitoring wording | ⬜ *needs access* (counsel) |
 
 ## Fixes from the external code review (30 November 2026)
 
@@ -105,8 +91,8 @@ Every AI feature follows the same rules. Each is enforced in code and covered by
 
 ## Risks
 
-- **Connectors not yet run on real tenants.** GitHub, AWS, Entra, Intune, Saviynt and Microsoft 365 are built and tested against simulated APIs. Qualify each on the pilot customer's accounts before relying on it.
-- **Fixture-tested connectors.** Entra, Intune and Saviynt have not run against a live tenant. Qualify them during the pilot (item 1.9).
-- **Single host.** Backups exist but must be copied off the host every night (see the [runbook](runbook.md#back-up)).
-- **Two front ends.** The guided demo and the live Operations page differ. Item 2.9 merges them.
-- **Security tool, security review.** Customers will send security questionnaires early. Start SOC 2 readiness alongside the pilot.
+- **Connectors not yet run on real tenants.** Each one must be checked on the pilot customer's systems before results are relied on (1.9). Expect small differences in field names, especially Darwinbox and Workday, which differ per tenant.
+- **Laptop installers not yet run on real machines.** The Windows installer has not run on Windows, and the macOS agent ran with stand-ins for the macOS tools. Test both on one machine each before a rollout.
+- **Direct connections hold customer credentials.** They are encrypted with a key unique to each customer, but customers who require credentials to stay in their own account should use a relay. Losing `COMPLYOS_SECRET_KEY` makes stored connections unusable: back it up with the database.
+- **Employee monitoring.** Laptop checks and any future activity checks need the customer to tell employees what is monitored (see [customer onboarding](customer-onboarding.md#tell-employees-what-is-monitored)).
+- **Security questionnaires.** Customers will send them early. Start SOC 2 readiness alongside the pilot.

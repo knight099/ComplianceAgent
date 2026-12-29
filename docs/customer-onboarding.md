@@ -43,6 +43,24 @@ Teams can own their part: an administrator creates teams (IT, HR, Engineering) i
 - Direct connections keep the credential encrypted in ComplyOS. If a credential must never leave their network, use the relay: they keep the password, or a reference to their own vault, on their own server.
 - The laptop agent reads disk encryption and local administrators only. It does not read files, browsing or e-mail.
 
+## Tell employees what is monitored
+
+Before the laptop agent or any activity check goes live, the customer must tell its employees what is checked, why, and who can see the results. Under the DPDP Act the customer is the data fiduciary for its employees' data, and labour law and works agreements in some countries require notice or consultation. ComplyOS keeps what it collects to the minimum: settings, permissions and counts, never file contents, messages or browsing. But employees should still hear it from their employer first.
+
+Give the customer this text to adapt (have their counsel review it):
+
+> **Security and compliance checks on company systems and laptops**
+>
+> To protect customer and employee data and to meet our legal obligations, [Company] uses ComplyOS to check our systems and company laptops.
+>
+> - **On company laptops** it checks, every hour, whether the disk is encrypted and who has administrator rights. [If enabled: In folders chosen by IT it counts files that contain personal data or passwords, such as ID or card numbers. The contents are checked on the laptop and never sent.] It does not read your e-mail, messages, browsing or other files.
+> - **In company systems** (directory, cloud, databases, file sharing) it checks who has access to what, and finds access that should have been removed, for example after someone leaves.
+> - **Who sees the results:** the security and compliance team, and our auditors. Any change to access needs two people to approve it.
+> - **How long results are kept:** [retention period].
+> - **Questions:** [contact].
+
+Record when and how the notice was given; auditors may ask for it.
+
 ## When something does not work
 
 The connection row says why, in plain words, and retries within the hour:
